@@ -6,9 +6,10 @@ namespace Breaker.Vehicle
 {
     /// <summary>
     /// Every sound the truck makes, driven by what the simulation is doing rather than by the keys.
-    /// <para>Engine: five recorded speeds, each closed-throttle and full-load. The mechanical (off-load) layers sit
-    /// at the engine, the exhaust (on-load) layers at the tailpipe; both are cross-faded by crank speed and bent in
-    /// pitch, so a lugging engine really drops below its idle note and a stall is heard coming.</para>
+    /// <para>Engine: loops cut from field recordings at the speeds the engine was actually held at. They are
+    /// cross-faded by crank speed and bent in pitch between those speeds, so a lugging engine really drops below
+    /// its idle note and a stall is heard coming. The recordings are all off-load, so load is played: on the
+    /// overrun the engine is quieter and duller, under power it opens up.</para>
     /// <para>Around it: starter, first fires, run-down and stall shudder, turbo, air brakes and the governor
     /// blowing off, gearbox, tyres on hard ground and in mud, wind, the cab creaking on its mounts, relays,
     /// switches, wipers, the low-air buzzer and the door. From inside the cab the outside is muffled.</para>
@@ -17,8 +18,9 @@ namespace Breaker.Vehicle
     /// engine, cab, tyres, ambience), the big events duck everything else for a moment, distance rolls the top
     /// end off, and a loop that has faded to nothing is paused rather than left running.</para>
     /// Clip fields are filled by the scene builder from <c>Assets/_Project/Audio/Vehicles/Hauler</c>
-    /// (field <c>EngineStop</c> ⇄ <c>engine_stop.wav</c>, array <c>GearEngage</c> ⇄ <c>gear_engage_1.wav</c>…);
-    /// the clips come from <c>tools/audio/generate_hauler_audio.py</c>.
+    /// (field <c>EngineStop</c> ⇄ <c>engine_stop.wav</c>, array <c>GearEngage</c> ⇄ <c>gear_engage_1.wav</c>…,
+    /// engine loops <c>engine_&lt;rpm&gt;.wav</c>); the clips are cut from recordings by
+    /// <c>tools/audio/build_hauler_library.py</c>. A field with no recording behind it stays empty and silent.
     /// </summary>
     [RequireComponent(typeof(VehicleController))]
     [DefaultExecutionOrder(80)]
@@ -31,15 +33,19 @@ namespace Breaker.Vehicle
         public VehicleCtis Ctis;
         public HaulerDriverInput Driver;
 
-        [Header("Engine loops (same order as EngineRpm)")]
-        public float[] EngineRpm = { 600f, 900f, 1300f, 1800f, 2400f };
-        public AudioClip[] EngineOff = new AudioClip[5];
-        public AudioClip[] EngineOn = new AudioClip[5];
+        [Header("Engine loops (same order as EngineRpm, slowest first)")]
+        [Tooltip("Crank speed each loop was recorded at.")]
+        public float[] EngineRpm = new float[0];
+        public AudioClip[] EngineLoops = new AudioClip[0];
+        [Tooltip("Low-pass on the engine with the throttle closed (Hz). It opens fully under load.")]
+        public float OverrunCutoff = 2600f;
+        [Tooltip("How much quieter the engine is with the throttle closed (dB).")]
+        [Range(0f, 12f)] public float OverrunDb = 5f;
 
         [Header("Engine one-shots and loops")]
         public AudioClip Starter;
         public AudioClip[] StarterEngage = new AudioClip[0];
-        public AudioClip EngineStart;
+        public AudioClip[] EngineStart = new AudioClip[0];
         public AudioClip EngineStop;
         public AudioClip EngineStall;
         public AudioClip Turbo;
@@ -76,8 +82,7 @@ namespace Breaker.Vehicle
         [Range(0f, 1.5f)] public float Master = 1f;
         [Tooltip("Feedback for what the driver just did: brakes, gears, switches, door.")]
         [Range(-30f, 0f)] public float OneShotDb = -3f;
-        [Range(-30f, 0f)] public float EngineDb = -5f;
-        [Range(-30f, 0f)] public float ExhaustDb = -4f;
+        [Range(-30f, 0f)] public float EngineDb = -4f;
         [Range(-30f, 0f)] public float DrivelineDb = -9f;
         [Range(-30f, 0f)] public float TyreDb = -10f;
         [Range(-30f, 0f)] public float CabDb = -12f;
@@ -110,13 +115,15 @@ namespace Breaker.Vehicle
             public float Level;         // 0..1 before the mix and the inside/outside weighting
             public float Bus = 1f;      // linear gain of the voice's bus
             public bool Loop, Ducks;    // Ducks = pushed down while a big event plays
+            public bool Engine;         // also follows the throttle's low-pass
         }
 
         private static float Db(float db) => Mathf.Pow(10f, db / 20f);
         private readonly System.Collections.Generic.Dictionary<AudioClip[], int> _lastTake = new System.Collections.Generic.Dictionary<AudioClip[], int>();
         private float _duck;            // seconds of ducking left
+        private float _engineCutoff = 22000f;
 
-        private Voice[] _off, _on;
+        private Voice[] _eng;
         private Voice _starter, _turbo, _whine, _ctisHiss, _buzzer, _creak, _rattle, _roll, _mud, _scrub, _wind, _wiper;
         private Voice _shotEngine, _shotExhaust, _shotCab, _shotChassis;
         private readonly System.Collections.Generic.List<Voice> _all = new System.Collections.Generic.List<Voice>(40);
@@ -142,14 +149,11 @@ namespace Breaker.Vehicle
 
         private void Start()
         {
-            int n = Mathf.Min(EngineRpm.Length, Mathf.Min(EngineOff.Length, EngineOn.Length));
-            _off = new Voice[n];
-            _on = new Voice[n];
+            int n = Mathf.Min(EngineRpm.Length, EngineLoops.Length);
+            _eng = new Voice[n];
             for (int i = 0; i < n; i++)
-            {
-                _off[i] = Loop("engine_off_" + i, EngineOff[i], EnginePosition, true, 2.5f, 160f);
-                _on[i] = Loop("engine_on_" + i, EngineOn[i], ExhaustPosition, true, 3f, 260f);
-            }
+                _eng[i] = Loop("engine_" + i, EngineLoops[i], Vector3.Lerp(EnginePosition, ExhaustPosition, 0.35f), true, 3f, 260f);
+            if (n == 0) Debug.LogWarning($"{name}: VehicleAudio has no engine loops. Run tools/audio/build_hauler_library.py, then rebuild the test scene.", this);
             _starter = Loop("starter", Starter, EnginePosition, true, 2f, 90f);
             _turbo = Loop("turbo", Turbo, EnginePosition, true, 1.5f, 70f);
             _whine = Loop("gear_whine", GearWhine, GearboxPosition, true, 1.5f, 60f);
@@ -177,8 +181,7 @@ namespace Breaker.Vehicle
                 _lastGrind = sim.Transmission.GrindCount;
                 _lastCompression = new float[sim.Wheels.Length];
             }
-            foreach (Voice v in _off) v.Bus = Db(EngineDb);
-            foreach (Voice v in _on) v.Bus = Db(ExhaustDb);
+            foreach (Voice v in _eng) v.Bus = Db(EngineDb);
             _starter.Bus = _turbo.Bus = Db(EngineDb);
             _whine.Bus = _ctisHiss.Bus = Db(DrivelineDb);
             _roll.Bus = _mud.Bus = _scrub.Bus = Db(TyreDb);
@@ -293,7 +296,7 @@ namespace Breaker.Vehicle
         private void Update()
         {
             VehicleSim sim = Vehicle.Sim;
-            if (sim == null || _off == null) return;
+            if (sim == null || _eng == null) return;
             float dt = Time.deltaTime;
             EngineSim eng = sim.Engine;
             TransmissionSim tr = sim.Transmission;
@@ -320,21 +323,23 @@ namespace Breaker.Vehicle
             _firing = Mathf.MoveTowards(_firing, running ? 1f : 0f, dt / (running ? 0.18f : 0.45f));
             float load = running ? Mathf.Clamp01(eng.EffectiveThrottle) : 0f;
             _load = Mathf.Lerp(_load, load, 1f - Mathf.Exp(-dt * (load > _load ? 9f : 5f)));
-            float rpmNorm = Mathf.InverseLerp(EngineRpm[0], EngineRpm[EngineRpm.Length - 1], rpm);
-            float level = _firing * (0.55f + 0.45f * rpmNorm);
-            float onGain = Mathf.Sqrt(Mathf.Clamp01(0.12f + 0.88f * _load)), offGain = Mathf.Sqrt(Mathf.Clamp01(1f - 0.8f * _load));
-
-            int n = _off.Length, lo = 0;
+            int n = _eng.Length;
+            float rpmNorm = n > 1 ? Mathf.InverseLerp(EngineRpm[0], EngineRpm[n - 1], rpm) : 0f;
+            // Under power the engine is louder and brighter; on the overrun it falls back and dulls.
+            float open = Mathf.Sqrt(Mathf.Clamp01(_load));
+            // At tick-over there is no overrun: the recording is already an engine idling with the pedal up.
+            float overrun = Mathf.Clamp01(rpmNorm * 2.5f);
+            float level = _firing * (0.6f + 0.4f * rpmNorm) * Mathf.Lerp(1f, Db(-OverrunDb), (1f - open) * overrun);
+            _engineCutoff = Mathf.Lerp(22000f, OverrunCutoff * (1f + 1.5f * rpmNorm), (1f - open * open) * overrun);
+            int lo = 0;
             while (lo < n - 2 && rpm >= EngineRpm[lo + 1]) lo++;
-            float t = Mathf.Clamp01(Mathf.Log(Mathf.Max(rpm, 1f) / EngineRpm[lo]) / Mathf.Log(EngineRpm[lo + 1] / EngineRpm[lo]));
+            float t = n > 1 ? Mathf.Clamp01(Mathf.Log(Mathf.Max(rpm, 1f) / EngineRpm[lo]) / Mathf.Log(EngineRpm[lo + 1] / EngineRpm[lo])) : 0f;
             for (int i = 0; i < n; i++)
             {
-                float w = i == lo ? Mathf.Cos(t * Mathf.PI * 0.5f) : i == lo + 1 ? Mathf.Sin(t * Mathf.PI * 0.5f) : 0f;
-                float pitch = Mathf.Clamp(rpm / EngineRpm[i], 0.25f, 2.5f);
-                _off[i].Source.pitch = pitch;
-                _on[i].Source.pitch = pitch;
-                _off[i].Level = w * level * offGain;
-                _on[i].Level = w * level * onGain;
+                float w = n == 1 ? 1f : i == lo ? Mathf.Cos(t * Mathf.PI * 0.5f) : i == lo + 1 ? Mathf.Sin(t * Mathf.PI * 0.5f) : 0f;
+                _eng[i].Source.pitch = Mathf.Clamp(rpm / EngineRpm[i], 0.25f, 2.5f);
+                _eng[i].Level = w * level;
+                _eng[i].Engine = true;
             }
 
             if (running && !_wasRunning) Play(_shotExhaust, EngineStart, 0.9f);
@@ -457,7 +462,7 @@ namespace Breaker.Vehicle
                 Voice v = _all[i];
                 float vol = Mathf.Clamp01(v.Level * v.Bus * Master * (v.Outside ? outLevel : cabLevel) * (v.Ducks ? duck : 1f));
                 v.Source.volume = vol;
-                if (v.Filter != null) v.Filter.cutoffFrequency = cutoff;
+                if (v.Filter != null) v.Filter.cutoffFrequency = v.Engine ? Mathf.Min(cutoff, _engineCutoff) : cutoff;
                 if (!v.Loop || v.Source.clip == null) continue;
                 bool audible = vol > 0.0015f;
                 if (audible && !v.Source.isPlaying) v.Source.UnPause();

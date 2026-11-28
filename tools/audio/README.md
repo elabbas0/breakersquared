@@ -1,15 +1,10 @@
-# Hauler audio
+# Hauler sound library
 
-Two scripts, Python 3 and numpy only.
+    python tools/audio/build_hauler_library.py <folder with the source recordings>
 
-    python tools/audio/analyse_reference.py <folder of reference .wav>     # -> hauler_profile.json
-    python tools/audio/generate_hauler_audio.py                            # -> Assets/_Project/Audio/Vehicles/Hauler
+Cuts field recordings into the clips the game plays (`Assets/_Project/Audio/Vehicles/Hauler`) and writes
+`library.json` beside them with the origin of each clip. Needs Python 3, numpy and ffmpeg. Nothing is synthesised.
+Sources are matched by words in their file names; see the docstring. Keep the source recordings outside the
+repository, and only ship clips cut from recordings you have a licence for.
 
-`analyse_reference.py` measures reference recordings and stores only numbers: spectral envelopes, the strength of
-each engine order, how each band's noise pulses through an engine cycle, decay times. **Keep the recordings outside
-the repository** (the ones used were library previews, which may not be redistributed); the profile is committed,
-so the second script runs without them.
-
-`generate_hauler_audio.py` builds every clip from that profile and a firing-order model. Output is deterministic.
-Repeated one-shots are written in three takes (`gear_engage_1.wav` …). After regenerating, run
-**Breaker ▸ Hauler ▸ Build Test Scene** so the prefab picks the clips up. See `docs/HAULER_TESTING.md` ("Sound").
+After rebuilding, run **Breaker ▸ Hauler ▸ Build Test Scene** so the prefab picks the clips up.
