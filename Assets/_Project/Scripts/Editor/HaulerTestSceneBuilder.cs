@@ -362,6 +362,10 @@ namespace Breaker.EditorTools
             ctis.Cabin = cabin;
             var input = root.AddComponent<HaulerDriverInput>();
             input.Ctis = ctis;
+            var cabMount = root.AddComponent<VehicleCabMount>();
+            cabMount.Cab = FindDeep(model.transform, "cab");
+            cabMount.Seat = seat;
+            if (cabMount.Cab == null) Debug.LogWarning("[breaker²] No cab bone found: the cab will not sit on its mounts.");
             input.Cabin = cabin;
             input.Electrics = electrics;
 
