@@ -12,6 +12,8 @@ concurrency:
 
 env:
   UNITY_VERSION: 6000.3.29f1
+  # GameCI publishes Unity 6000.3 images only as image version 4; both actions still default to 3.
+  UNITY_IMAGE_VERSION: 4
 
 jobs:
   # Pure C# assemblies (Core, Vehicle.Sim) and their EditMode tests, compiled and run without Unity.
@@ -92,6 +94,7 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
+          containerRegistryImageVersion: ${{ env.UNITY_IMAGE_VERSION }}
           testMode: editmode
           githubToken: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v4
@@ -123,6 +126,7 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
+          containerRegistryImageVersion: ${{ env.UNITY_IMAGE_VERSION }}
           targetPlatform: StandaloneWindows64
           buildName: breaker2
       - uses: actions/upload-artifact@v4
