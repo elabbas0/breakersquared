@@ -103,6 +103,8 @@ The tire is a radial spring/damper (`k_t`, `c_t`). Past the sidewall limit, `R �
 * rolling resistance and surface multipliers (grip, rolling resistance), with sinkage in Milestone 4;
 * hooks for pressure (stiffness, radius, grip), which Milestone 5 drives.
 
+**Soft-tyre visuals (`TireCarcass`).** Tyre meshes are skinned to a ring of bones under the spinning wheel bone (32 on the hauler's 425/85 R21). `TireCarcass` takes the same per-ray penetrations the contact sampler already produced and returns one small pose per ring bone: radial flattening, patch tilt, sidewall bulge, lateral lean and wind-up. It is pure C#, allocation-free and visual only: `WheelSim` owns the forces, and because both read the same penetrations the flat spot on screen is the deflection the physics computed. Pressure (Milestone 5) feeds both through `StiffnessScale`. The rig, its bone list and the reference Python solver are in `tools/blender/kamaz_43114/`.
+
 **Drivetrain (`DrivetrainSim`).** Rotating bodies are the engine and each wheel. Massless components (clutch, gearbox, transfer case, differentials, brakes) are **velocity constraints solved with sequential impulses** (8 iterations). Friction-limited constraints (clutch capacity, brake torque, LSD/locker capacity) clamp their accumulated impulse, which gives exact lock-up with no oscillation:
 * clutch: `ω_e − G·ω_shaft = 0`, |T| ≤ pedal·T_clutchMax;
 * open diff: torque split is implicit in the Jacobian weights (`ω_in = s·ω_a + (1−s)·ω_b`);

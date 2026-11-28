@@ -1,0 +1,249 @@
+{
+ "subject": "KamAZ-43114 flatbed 6x6, manufacturer overall-dimension sheet (drawingdatabase.com/kamaz-43114, 43114.jpg)",
+ "image": "~/refs/kamaz_4310/truck_43114.jpg  (drawingdatabase.com/kamaz-43114 -> 43114.jpg, 2048x1256; use an absolute path, never commit the image)",
+ "frame": "+X forward, +Y left, +Z up, origin on the ground under the front axle centre",
+ "views": {
+  "side": {
+   "h_axis": "x",
+   "h0_px": 339.6,
+   "h_sign": -1,
+   "px_per_m": 162.1,
+   "v0_px": 530.0,
+   "v_sign": 1,
+   "px_per_m_v": 162.1,
+   "calibration": "mid/rear axle extension lines 881/1095 px = 1320 mm; ground line row 530; front axle = 881 - 3340 mm",
+   "bbox_h": [
+    1.66,
+    -6.4
+   ],
+   "bbox_v": [
+    0.0,
+    3.32
+   ],
+   "ground": true,
+   "outside": [
+    [
+     [
+      0.67,
+      0
+     ],
+     [
+      0.67,
+      0.6
+     ],
+     [
+      0.75,
+      0.68
+     ],
+     [
+      1.25,
+      0.84
+     ],
+     [
+      1.7,
+      0.84
+     ],
+     [
+      1.7,
+      0
+     ]
+    ],
+    [
+     [
+      -0.68,
+      0
+     ],
+     [
+      -0.68,
+      0.45
+     ],
+     [
+      -1.2,
+      0.5
+     ],
+     [
+      -1.7,
+      0.5
+     ],
+     [
+      -2.25,
+      0.5
+     ],
+     [
+      -2.66,
+      0.52
+     ],
+     [
+      -2.66,
+      0
+     ]
+    ],
+    [
+     [
+      -3.985,
+      0
+     ],
+     [
+      -4.015,
+      0
+     ],
+     [
+      -4.015,
+      0.3
+     ],
+     [
+      -3.985,
+      0.3
+     ]
+    ],
+    [
+     [
+      -5.31,
+      0
+     ],
+     [
+      -5.31,
+      0.6
+     ],
+     [
+      -5.5,
+      0.86
+     ],
+     [
+      -6.5,
+      0.86
+     ],
+     [
+      -6.5,
+      0
+     ]
+    ]
+   ]
+  },
+  "front": {
+   "h_axis": "y",
+   "h0_px": 1787.0,
+   "h_sign": 1,
+   "px_per_m": 161.6,
+   "v0_px": 534.0,
+   "v_sign": 1,
+   "px_per_m_v": 161.6,
+   "calibration": "2500 mm between 1585/1989 px; 3290 mm between rows 2/534; viewer faces the truck, so +Y (left) is image right",
+   "bbox_h": [
+    -1.47,
+    1.47
+   ],
+   "bbox_v": [
+    0.0,
+    3.3
+   ],
+   "ground": true,
+   "outside": [
+    [
+     [
+      -0.77,
+      0
+     ],
+     [
+      0.77,
+      0
+     ],
+     [
+      0.77,
+      0.37
+     ],
+     [
+      -0.77,
+      0.37
+     ]
+    ]
+   ]
+  },
+  "rear": {
+   "h_axis": "y",
+   "h0_px": 1787.5,
+   "h_sign": -1,
+   "px_per_m": 162.1,
+   "v0_px": 1177.0,
+   "v_sign": 1,
+   "px_per_m_v": 162.1,
+   "calibration": "2425 mm between 1591/1984 px; track 2010 between 1624/1950",
+   "bbox_h": [
+    1.47,
+    -1.47
+   ],
+   "bbox_v": [
+    0.0,
+    3.26
+   ],
+   "ground": true,
+   "outside": [
+    [
+     [
+      -0.77,
+      0
+     ],
+     [
+      0.77,
+      0
+     ],
+     [
+      0.77,
+      0.34
+     ],
+     [
+      -0.77,
+      0.34
+     ]
+    ]
+   ]
+  },
+  "top": {
+   "h_axis": "x",
+   "h0_px": 366.5,
+   "h_sign": -1,
+   "px_per_m": 161.7,
+   "v0_px": 992.0,
+   "v_sign": -1,
+   "px_per_m_v": 161.7,
+   "calibration": "axle lines 366.5/906.5/1120 px; bed 2320 mm between rows 804/1179 (both axes agree); image down = +Y (truck faces image-left, seen from above)",
+   "bbox_h": [
+    1.66,
+    -6.42
+   ],
+   "bbox_v": [
+    -1.47,
+    1.47
+   ],
+   "ground": false,
+   "outside": [
+    [
+     [
+      1.28,
+      -0.5
+     ],
+     [
+      1.495,
+      -0.5
+     ],
+     [
+      1.495,
+      0.5
+     ],
+     [
+      1.28,
+      0.5
+     ]
+    ]
+   ],
+   "exclude": [
+    "tilt_"
+   ]
+  }
+ },
+ "notes": [
+  "Top view is drawn from the bare-chassis sheet (frame ends at the chassis' 1335 mm rear overhang, platform rectangle 0.10 m further forward than in the side view) and without the tilt: the side view and its printed 1570 overhang win.",
+  "Side view bumper z 0.87..1.10, front view 0.90..1.135: split.",
+  "Front and rear views disagree on the tilt shoulder (3.07 vs 3.01)."
+ ]
+}
