@@ -11,6 +11,7 @@ domain over the whole loop (circular), which makes each loop seamless by constru
 Loops come at five engine speeds, each "off" (closed throttle: mechanical clatter, soft exhaust) and "on" (full
 load: hard exhaust pulses, combustion knock, intake). The game cross-fades by speed and load and bends the pitch.
 """
+import json
 import math
 import os
 import struct
@@ -119,16 +120,54 @@ def fade(x, a=0.004, r=0.02):
     return x * env
 
 
+# One-shots that are heard again and again come in three takes: the game never plays the same one twice running.
+VARIED = {"starter_engage", "air_brake_release", "park_brake_apply", "park_brake_release", "governor_purge", "gear_engage",
+          "gear_grind", "suspension_thump", "relay_tick", "relay_tock", "switch_click", "door_open", "door_close"}
+# Sounds made outside get a tail: the yard and the truck's own panels answer back.
+TAILED = {"air_brake_release", "park_brake_apply", "park_brake_release", "governor_purge", "engine_stall", "engine_stop",
+          "engine_start", "door_close", "suspension_thump", "gear_grind"}
+TAKES = 3
+take = 1
+
+
+def tail(x, level=0.14, length=0.32):
+    """Early reflections and a short diffuse decay after the dry sound."""
+    n = len(x) + int(length * SR)
+    dry = np.zeros(n)
+    dry[:len(x)] = x
+    m = int(length * SR)
+    ir = rng.standard_normal(m) * np.exp(-np.arange(m) / (0.07 * SR))
+    ir[:int(0.012 * SR)] = 0                                   # nothing comes back sooner than the nearest wall
+    for d, g in ((0.019, 0.5), (0.031, -0.35), (0.047, 0.3)):  # the ground and the truck's own panels
+        ir[int(d * SR)] += g * 8
+    wet = shape(conv(dry, ir), band(180, 4200, 1))
+    wet *= level * np.std(x) / (np.std(wet[:len(x)]) + 1e-12)
+    return dry + wet
+
+
 def write(name, x, rms=None, peak=0.95):
     x = np.asarray(x, dtype=float)
+    if name in VARIED:
+        if take > 1:                                            # another take: slightly different size and weight
+            r = float(rng.uniform(0.93, 1.07))
+            x = np.interp(np.arange(0, len(x) - 1, r), np.arange(len(x)), x)
+            tilt = float(rng.uniform(-2.0, 2.0))
+            x = shape(x, lambda f: (f / 1000.0) ** (tilt / 20.0 / np.log10(2)) if tilt else np.ones_like(f))
+        out_name = f"{name}_{take}"
+    elif take > 1:
+        return
+    else:
+        out_name = name
+    if name in TAILED:
+        x = fade(tail(x), 0.0005, 0.06)
     if rms:
         x = norm(x, rms, peak)
     x = np.clip(x, -1, 1)
     data = (x * 32767).astype("<i2").tobytes()
-    path = os.path.join(OUT, name + ".wav")
+    path = os.path.join(OUT, out_name + ".wav")
     with open(path, "wb") as f:
         f.write(b"RIFF" + struct.pack("<I", 36 + len(data)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, SR, SR * 2, 2, 16) + b"data" + struct.pack("<I", len(data)) + data)
-    report.append((name, len(x) / SR, float(np.sqrt(np.mean(x * x))), float(np.max(np.abs(x))), float(abs(x[0] - x[-1]))))
+    report.append((out_name, len(x) / SR, float(np.sqrt(np.mean(x * x))), float(np.max(np.abs(x))), float(abs(x[0] - x[-1]))))
 
 
 report = []
@@ -156,7 +195,7 @@ def engine_events(rpm, cycles, rough):
     return np.array(t), np.array(a), np.array(bank)
 
 
-def engine_loop(rpm, load, seconds=2.6):
+def engine_loop_model(rpm, load, seconds=2.6):
     cyc = 120.0 / rpm
     cycles = max(6, int(round(seconds / cyc)))
     n = int(round(cycles * cyc * SR))
@@ -206,6 +245,121 @@ def engine_loop(rpm, load, seconds=2.6):
     # the block and cab floor: a little body
     mix = shape(mix, mul(band(24, 9000, 1), peaks([(95, 3, 0.35), (190, 3, 0.25)], 1.0)))
     return mix
+
+
+# ------------------------------------------------------------------------------------------------ measured engine
+PROFILE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hauler_profile.json")))
+GRID = np.array(PROFILE["grid_hz"])
+
+
+def grid_gain(db):
+    """Envelope stored on GRID (dB, power density) -> amplitude gain function of frequency."""
+    db = np.asarray(db, dtype=float)
+    return lambda f: 10 ** (np.interp(np.log(np.clip(f, GRID[0], GRID[-1])), np.log(GRID), db) / 20.0)
+
+
+def measure(x, smooth_oct=0.5):
+    n = len(x)
+    X = np.abs(np.fft.rfft(x * np.hanning(n))) ** 2
+    f = freqs(n)
+    out = []
+    for g in GRID:
+        m = (f >= g * 2 ** (-smooth_oct / 2)) & (f < g * 2 ** (smooth_oct / 2))
+        out.append(X[m].mean() if m.any() else 1e-20)
+    out = 10 * np.log10(np.array(out) + 1e-20)
+    return out - out.max()
+
+
+def match(x, target_db, strength=1.0, limit=20.0, lo=0.0):
+    """Matching EQ: bend the long-term spectrum of x towards a measured envelope (above `lo` Hz)."""
+    d = np.clip((np.asarray(target_db) - measure(x)) * strength, -limit, limit)
+    d = d - np.mean(d)
+    d = np.where(GRID < lo, 0.0, d)
+    return shape(x, grid_gain(d))
+
+
+def model_phases(count):
+    """Phase of every engine order from the firing-order model: the measured spectrum says how loud each order is,
+    the model says where in the cycle its energy arrives (pulses, not a hum)."""
+    n = 4096
+    cyc = n / SR
+    x = np.zeros(n)
+    pulse = dexp(0.004 * cyc / 0.15, 0.011 * cyc / 0.15, 0.55)
+    for k, cyl in enumerate(FIRING):
+        late = 0.0011 if cyl > 4 else 0.0
+        x += CYL_GAIN[cyl - 1] * conv(impulses(n, [k * cyc / 8 + CYL_LATE[cyl - 1] * cyc / 0.15 + late * cyc / 0.15], [1.0]), pulse)
+    return np.angle(np.fft.rfft(x))[1:count + 1]
+
+
+def engine_loop(rpm, load, seconds=2.6):
+    """One seamless loop at a steady speed. Harmonic part: every order of the engine cycle at its measured strength.
+    Noise part: the measured spectrum, pulsing through the cycle band by band as the measured engine does."""
+    idle = PROFILE["idle"]
+    cyc = 120.0 / rpm
+    cycles = max(6, int(round(seconds / cyc)))
+    n = int(round(cycles * cyc * SR))
+    fc = SR * cycles / n
+    rn = float(np.clip((rpm - idle["rpm"]) / (2050.0 - idle["rpm"]), 0.0, 1.25))
+    bright = float(np.clip(0.55 * load + 0.45 * rn, 0.0, 1.0))
+    tt = t_axis(n)
+
+    # ---- harmonic part
+    odb = np.array(idle["orders_db"], dtype=float)
+    k = np.arange(1, len(odb) + 1)
+    f_k, f_idle = k * fc, k * idle["cycle_hz"]
+    a_db = odb - 3.0 * np.log2(f_k / f_idle)                                 # the source rolls off: orders weaken as they climb
+    a_db += load * np.clip(3.5 * np.log2(np.maximum(f_k, 150.0) / 150.0), 0, 12)   # load hardens the pulses
+    a_db -= np.where(k % 8 == 0, 0.0, np.where(k % 4 == 0, 2.0, 5.0)) * rn   # the burble smooths out with speed
+    a_db += np.where(k % 8 == 0, 3.0 * load, 0.0)
+    a_db = np.where(f_k > 1800.0, -120.0, a_db)
+    ph = model_phases(len(odb))
+    X = np.zeros(n // 2 + 1, dtype=complex)
+    X[k * cycles] = 10 ** (a_db / 20.0) * np.exp(1j * ph)
+    harm = np.fft.irfft(X, n)
+    # the governor hunts: speed wanders a fraction of a percent, so no order is a pure tone
+    dev = (0.0045 - 0.002 * rn) * (1.0 - 0.4 * load)
+    T = n / SR
+    wander = dev * T / (2 * np.pi) * (np.sin(2 * np.pi * tt / T + 0.7) + 0.5 * np.sin(2 * np.pi * 3 * tt / T + 2.1) + 0.3 * np.sin(2 * np.pi * 7 * tt / T))
+    harm = np.interp((tt + wander) * SR, np.arange(n), harm, period=n)
+    slow = shape(rng.standard_normal(n), lambda f: (f < 4.0).astype(float))
+    harm *= 1.0 + 0.12 * slow / (np.max(np.abs(slow)) + 1e-9)
+
+    # ---- noise part
+    env_db = (1 - bright) * np.array(idle["envelope_db"]) + bright * np.array(PROFILE["load"]["envelope_db"])
+    env_db = env_db + np.where(GRID < 80, -6.0 * np.log2(80.0 / GRID), 0.0)   # the recording's wind rumble is not the engine
+    base = shape(rng.standard_normal(n), grid_gain(env_db))
+    Xn = np.fft.rfft(base)
+    f = freqs(n)
+    mod = np.array(idle["modulation"], dtype=float)
+    depth = 1.15 - 0.45 * min(1.0, rn)                                        # firing strokes blur together with speed
+    out = np.zeros(n)
+    covered = np.zeros(len(f), dtype=bool)
+    phase_bin = (tt / (n / SR / cycles)) % 1.0 * mod.shape[1]
+    cyc_gain = np.repeat(1.0 + rng.normal(0, 0.08, cycles), int(np.ceil(n / cycles)))[:n]
+    for b, (lo, hi) in enumerate(PROFILE["mod_bands_hz"]):
+        m = (f >= lo) & (f < hi)
+        covered |= m
+        part = np.fft.irfft(np.where(m, Xn, 0), n)
+        prof = np.interp(phase_bin, np.arange(mod.shape[1] + 1), np.append(mod[b], mod[b][0]))
+        out += part * np.clip(1.0 + depth * (prof - 1.0), 0.05, None) * cyc_gain
+    out += np.fft.irfft(np.where(covered, 0, Xn), n)
+
+    nh = 10 ** ((idle["noise_to_harmonic_db"] + 2.5 + 3.0 * bright) / 20.0)
+    mix = harm / (np.std(harm) + 1e-12) + nh * out / (np.std(out) + 1e-12)
+    return shape(mix, band(24, 15000, 2))
+
+
+def run_through(loop, seconds, speed, level):
+    """Play an engine loop at a changing speed: speed(u) and level(u) are functions of u = 0..1 through the clip."""
+    n = int(seconds * SR)
+    u = np.arange(n) / n
+    pos = np.cumsum(speed(u))
+    return np.interp(pos, np.arange(len(loop)), loop, period=len(loop)) * level(u)
+
+
+def tone_noise(n, partials, q=45):
+    """Whines and whistles as narrow bands of noise rather than pure tones: no machine holds a perfect pitch."""
+    return shape(rng.standard_normal(n), peaks([(f, q, g) for f, g in partials], 0.0))
 
 
 def crank_loop(rpm=150.0, cycles=3):
@@ -291,7 +445,7 @@ def main():
         write(f"engine_off_{rpm}", engine_loop(rpm, 0.0), 0.11)
         write(f"engine_on_{rpm}", engine_loop(rpm, 1.0), 0.14)
 
-    write("starter", crank_loop(), 0.17)
+    write("starter", match(crank_loop(), PROFILE["starter"]["envelope_db"], 0.75, lo=70), 0.17)
     # solenoid throws the pinion into the ring gear
     n = int(0.22 * SR)
     eng = np.zeros(n)
@@ -305,10 +459,23 @@ def main():
     cough = norm(thumps(ts, np.array([0.7, 1.0, 0.6, 1.1, 0.9, 1.0, 0.9, 0.8, 0.7, 0.6]), n, 35, 420, 0.02), 0.2, 9)
     env = conv(impulses(n, ts, np.ones(len(ts))), decay(0.03))
     cough += 0.5 * norm(shape(noise(n, 1) * env, band(200, 2600, 1)), 0.2, 9)
-    write("engine_start", fade(cough * np.exp(-t_axis(n) / 0.45), 0.002, 0.2), 0.17)
+    catch = run_through(engine_loop(700, 0.8, 3.0), 1.1, lambda u: 0.22 + 0.95 * np.minimum(1, u / 0.55) ** 1.5 - 0.12 * np.clip((u - 0.6) / 0.4, 0, 1),
+                        lambda u: np.minimum(1, u / 0.25) * (1 - 0.55 * np.clip((u - 0.55) / 0.45, 0, 1)))
+    start = 0.8 * norm(catch, 0.2, 9) + 0.5 * norm(match(cough * np.exp(-t_axis(n) / 0.45), PROFILE["idle"]["envelope_db"], 0.6), 0.2, 9)
+    write("engine_start", fade(start, 0.002, 0.25), 0.17)
 
-    write("engine_stop", rundown(0.075, 1.22, 7, 0.8, 1.5), 0.15)
-    write("engine_stall", rundown(0.10, 1.38, 5, 1.6, 1.4), 0.19)
+    idle_loop = engine_loop(700, 0.0, 3.0)
+    n = int(1.5 * SR)
+    down = run_through(idle_loop, 1.5, lambda u: np.clip(1 - u / 0.62, 0.0, 1) ** 0.8 * 0.9 + 0.02, lambda u: np.clip(1 - u / 0.62, 0, 1) ** 0.6)
+    stop = 0.9 * norm(down, 0.2, 9) + 0.45 * norm(match(rundown(0.075, 1.22, 7, 0.8, 1.5), PROFILE["idle"]["envelope_db"], 0.5), 0.2, 9)
+    write("engine_stop", fade(stop, 0.002, 0.1), 0.15)
+    lug = engine_loop(600, 1.0, 3.0)
+    n = int(1.4 * SR)
+    # a stall is not a smooth run-down: the crank is dragged from stroke to stroke, slower each time
+    down = run_through(lug, 1.4, lambda u: np.clip(1 - u / 0.5, 0, 1) ** 1.3 * (0.75 + 0.25 * np.cos(2 * np.pi * 9 * u ** 0.7)) + 0.015,
+                       lambda u: np.clip(1 - u / 0.5, 0, 1) ** 0.4)
+    stall = norm(down, 0.2, 9) + 0.7 * norm(match(rundown(0.10, 1.38, 5, 1.6, 1.4), PROFILE["idle"]["envelope_db"], 0.5), 0.2, 9)
+    write("engine_stall", fade(stall, 0.002, 0.1), 0.19)
 
     write("air_brake_release", hiss(0.55, 0.004, 0.11), 0.10)
     write("park_brake_apply", hiss(1.1, 0.006, 0.26, lo=900, tone=2600), 0.13)
@@ -323,14 +490,14 @@ def main():
     # Turbocharger: a narrow whistle with air rushing around it. The game bends its pitch with boost.
     n = int(2.0 * SR)
     tt = t_axis(n)
-    wh = sum(np.sin(2 * np.pi * (f * tt + 0.6 * np.sin(2 * np.pi * 2.5 * tt + i))) * g for i, (f, g) in enumerate(((3000, 1.0), (6000, 0.35), (4500, 0.2))))
-    write("turbo", 0.5 * wh / 1.5 + norm(shape(noise(n), peaks([(3000, 9, 1.0), (6000, 9, 0.4)], 0.05)), 0.35, 9), 0.06)
+    wh = norm(tone_noise(n, ((3000, 1.0), (6000, 0.3), (4500, 0.15)), 60), 1.0, 9)
+    write("turbo", wh + 0.8 * norm(shape(noise(n), mul(band(1200, 9000, 1), peaks([(3000, 5, 1.0)], 0.3))), 1.0, 9), 0.06)
 
     # Gearbox: straight-cut whine (pitch follows road speed), the clunk of a gear going home, and a missed shift.
     n = int(2.0 * SR)
     tt = t_axis(n)
-    tw = sum(np.sin(2 * np.pi * (f * tt) + 0.3 * np.sin(2 * np.pi * 11 * tt + i)) * g for i, (f, g) in enumerate(((420, 1.0), (840, 0.55), (1260, 0.3), (630, 0.25))))
-    write("gear_whine", tw + 0.5 * norm(shape(noise(n, 1), band(250, 2200, 1)), 1.0, 9), 0.08)
+    tw = norm(tone_noise(n, ((420, 1.0), (840, 0.6), (1260, 0.35), (630, 0.3), (1680, 0.2)), 35), 1.0, 9)
+    write("gear_whine", tw + 0.8 * norm(shape(noise(n, 1), band(200, 2600, 1)), 1.0, 9), 0.08)
     n = int(0.3 * SR)
     clunk = thumps([0.004, 0.05], [1.0, 0.55], n, 60, 500, 0.012) * 3 + metal_hits(n, [0.004, 0.05], [1.0, 0.6], [(640, 0.02, 1), (1480, 0.012, 0.7), (2900, 0.006, 0.4)])
     write("gear_engage", fade(clunk), 0.13)
@@ -360,7 +527,7 @@ def main():
     rt = np.sort(rng.uniform(0, 3.0, 150))
     rattle = metal_hits(n, rt, rng.uniform(0.2, 1.0, len(rt)) ** 2, [(1900, 0.004, 1), (3300, 0.003, 0.8), (5200, 0.002, 0.6), (760, 0.008, 0.5)])
     rattle += 0.6 * conv(impulses(n, rt[::3], rng.uniform(0.3, 1, len(rt[::3]))), np.sin(2 * np.pi * 240 * np.arange(int(0.03 * SR)) / SR) * decay(0.006, 0.03))
-    write("cab_rattle", rattle, 0.08)
+    write("cab_rattle", match(rattle, PROFILE["chain"]["envelope_db"], 0.8, lo=900), 0.08)
     n = int(0.45 * SR)
     th = thumps([0.005], [1.0], n, 30, 220, 0.035) * 4 + 0.3 * metal_hits(n, [0.012, 0.03], [1, 0.5], [(520, 0.03, 1), (1300, 0.012, 0.5)])
     write("suspension_thump", fade(th, 0.001, 0.1), 0.15)
@@ -424,15 +591,14 @@ def main():
     op[int(0.01 * SR):int(0.01 * SR) + len(k)] += k
     op += 0.6 * metal_hits(n, [0.06], [1.0], [(430, 0.05, 1), (1120, 0.02, 0.5)])
     hinge = np.sin(2 * np.pi * np.cumsum(np.linspace(310, 420, n)) / SR) * np.where((t_axis(n) > 0.12) & (t_axis(n) < 0.42), np.sin(np.pi * (t_axis(n) - 0.12) / 0.3) ** 2, 0)
-    write("door_open", fade(op + 0.12 * hinge), 0.09)
+    write("door_open", fade(match(op + 0.12 * hinge, PROFILE["door_open"]["envelope_db"], 0.8)), 0.09)
     n = int(0.7 * SR)
     sl = thumps([0.01], [1.0], n, 35, 300, 0.04) * 5 + metal_hits(n, [0.01, 0.035], [1, 0.4], [(260, 0.07, 1), (610, 0.04, 0.8), (1450, 0.02, 0.5), (3100, 0.008, 0.3)])
     rt = 0.02 + np.cumsum(rng.uniform(0.01, 0.03, 9))
     sl += 0.3 * metal_hits(n, rt, np.linspace(1, 0.1, 9), [(2100, 0.004, 1), (3900, 0.003, 0.6)])
-    write("door_close", fade(sl, 0.001, 0.15), 0.17)
+    write("door_close", fade(match(sl, PROFILE["door_close"]["envelope_db"], 0.8), 0.001, 0.15), 0.17)
 
-    smoke_texture(os.path.join(OUT, "..", "..", "..", "Art", "Effects", "smoke_puff.png"))
-
+def summary():
     print(f"{'file':24s} {'sec':>5s} {'rms':>6s} {'peak':>6s} {'seam':>7s}")
     for name, sec, rms, peak, seam in report:
         print(f"{name:24s} {sec:5.2f} {rms:6.3f} {peak:6.3f} {seam:7.4f}")
@@ -472,4 +638,11 @@ def smoke_texture(path, n=128):
 
 
 if __name__ == "__main__":
-    main()
+    os.makedirs(OUT, exist_ok=True)
+    for old in os.listdir(OUT):
+        if old.endswith(".wav"):
+            os.remove(os.path.join(OUT, old))
+    for take in range(1, TAKES + 1):
+        main()
+    smoke_texture(os.path.join(OUT, "..", "..", "..", "Art", "Effects", "smoke_puff.png"))
+    summary()

@@ -389,14 +389,25 @@ namespace Breaker.EditorTools
             }
             foreach (System.Reflection.FieldInfo f in typeof(VehicleAudio).GetFields())
             {
-                if (f.FieldType != typeof(AudioClip)) continue;
+                bool takes = f.FieldType == typeof(AudioClip[]) && f.Name != nameof(VehicleAudio.EngineOff) && f.Name != nameof(VehicleAudio.EngineOn);
+                if (f.FieldType != typeof(AudioClip) && !takes) continue;
                 var sb = new System.Text.StringBuilder();
                 foreach (char ch in f.Name)
                 {
                     if (char.IsUpper(ch) && sb.Length > 0) sb.Append('_');
                     sb.Append(char.ToLowerInvariant(ch));
                 }
-                f.SetValue(audio, Clip(sb.ToString(), ref found, ref missing));
+                if (!takes) { f.SetValue(audio, Clip(sb.ToString(), ref found, ref missing)); continue; }
+                var list = new List<AudioClip>();
+                for (int take = 1; take <= 8; take++)
+                {
+                    var c = AssetDatabase.LoadAssetAtPath<AudioClip>($"{AudioDir}/{sb}_{take}.wav");
+                    if (c == null) break;
+                    list.Add(c);
+                    found++;
+                }
+                if (list.Count == 0) missing++;
+                f.SetValue(audio, list.ToArray());
             }
             if (missing > 0)
                 Debug.LogWarning($"[breaker²] {missing} hauler sound(s) missing under {AudioDir}. Generate them with tools/audio/generate_hauler_audio.py (or pull Git LFS).");

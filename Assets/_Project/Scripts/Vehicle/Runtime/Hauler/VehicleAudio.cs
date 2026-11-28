@@ -12,9 +12,13 @@ namespace Breaker.Vehicle
     /// <para>Around it: starter, first fires, run-down and stall shudder, turbo, air brakes and the governor
     /// blowing off, gearbox, tyres on hard ground and in mud, wind, the cab creaking on its mounts, relays,
     /// switches, wipers, the low-air buzzer and the door. From inside the cab the outside is muffled.</para>
+    /// <para>Mix: one-shots that are heard often have several takes and never play the same one twice running,
+    /// each with a little pitch scatter. Buses sit at fixed levels below the loudest (feedback one-shots, then the
+    /// engine, cab, tyres, ambience), the big events duck everything else for a moment, distance rolls the top
+    /// end off, and a loop that has faded to nothing is paused rather than left running.</para>
     /// Clip fields are filled by the scene builder from <c>Assets/_Project/Audio/Vehicles/Hauler</c>
-    /// (field <c>ParkBrakeApply</c> ⇄ <c>park_brake_apply.wav</c>); the clips come from
-    /// <c>tools/audio/generate_hauler_audio.py</c>.
+    /// (field <c>EngineStop</c> ⇄ <c>engine_stop.wav</c>, array <c>GearEngage</c> ⇄ <c>gear_engage_1.wav</c>…);
+    /// the clips come from <c>tools/audio/generate_hauler_audio.py</c>.
     /// </summary>
     [RequireComponent(typeof(VehicleController))]
     [DefaultExecutionOrder(80)]
@@ -34,46 +38,57 @@ namespace Breaker.Vehicle
 
         [Header("Engine one-shots and loops")]
         public AudioClip Starter;
-        public AudioClip StarterEngage;
+        public AudioClip[] StarterEngage = new AudioClip[0];
         public AudioClip EngineStart;
         public AudioClip EngineStop;
         public AudioClip EngineStall;
         public AudioClip Turbo;
 
         [Header("Air")]
-        public AudioClip AirBrakeRelease;
-        public AudioClip ParkBrakeApply;
-        public AudioClip ParkBrakeRelease;
-        public AudioClip GovernorPurge;
+        public AudioClip[] AirBrakeRelease = new AudioClip[0];
+        public AudioClip[] ParkBrakeApply = new AudioClip[0];
+        public AudioClip[] ParkBrakeRelease = new AudioClip[0];
+        public AudioClip[] GovernorPurge = new AudioClip[0];
         public AudioClip CtisHiss;
         public AudioClip AirBuzzer;
 
         [Header("Driveline")]
         public AudioClip GearWhine;
-        public AudioClip GearEngage;
-        public AudioClip GearGrind;
+        public AudioClip[] GearEngage = new AudioClip[0];
+        public AudioClip[] GearGrind = new AudioClip[0];
 
         [Header("Chassis and cab")]
         public AudioClip CabCreak;
         public AudioClip CabRattle;
-        public AudioClip SuspensionThump;
+        public AudioClip[] SuspensionThump = new AudioClip[0];
         public AudioClip TyreRoll;
         public AudioClip TyreMud;
         public AudioClip TyreScrub;
         public AudioClip Wind;
-        public AudioClip RelayTick;
-        public AudioClip RelayTock;
-        public AudioClip SwitchClick;
+        public AudioClip[] RelayTick = new AudioClip[0];
+        public AudioClip[] RelayTock = new AudioClip[0];
+        public AudioClip[] SwitchClick = new AudioClip[0];
         public AudioClip Wiper;
-        public AudioClip DoorOpen;
-        public AudioClip DoorClose;
+        public AudioClip[] DoorOpen = new AudioClip[0];
+        public AudioClip[] DoorClose = new AudioClip[0];
 
-        [Header("Mix")]
+        [Header("Mix (dB below full scale)")]
         [Range(0f, 1.5f)] public float Master = 1f;
-        [Range(0f, 1.5f)] public float EngineVolume = 0.9f;
-        [Range(0f, 1.5f)] public float ExhaustVolume = 1f;
-        [Range(0f, 1.5f)] public float TyreVolume = 0.7f;
-        [Range(0f, 1.5f)] public float CabVolume = 0.8f;
+        [Tooltip("Feedback for what the driver just did: brakes, gears, switches, door.")]
+        [Range(-30f, 0f)] public float OneShotDb = -3f;
+        [Range(-30f, 0f)] public float EngineDb = -5f;
+        [Range(-30f, 0f)] public float ExhaustDb = -4f;
+        [Range(-30f, 0f)] public float DrivelineDb = -9f;
+        [Range(-30f, 0f)] public float TyreDb = -10f;
+        [Range(-30f, 0f)] public float CabDb = -12f;
+        [Range(-30f, 0f)] public float AmbientDb = -15f;
+        [Tooltip("How far a stall, a door slam or the parking brake pushes everything else down (dB), and for how long (s).")]
+        [Range(0f, 12f)] public float DuckDb = 5f;
+        public float DuckTime = 0.6f;
+        [Tooltip("Pitch scatter between takes of the same one-shot (±).")]
+        [Range(0f, 0.1f)] public float PitchScatter = 0.035f;
+        [Tooltip("Distance over which the top end of outside sounds rolls off (m).")]
+        public Vector2 DistanceFilter = new Vector2(12f, 140f);
         [Tooltip("Low-pass cut-off for outside sounds heard from the driver's seat (Hz).")]
         public float InsideCutoff = 1500f;
         [Tooltip("How much quieter the outside is from inside (0 = silent, 1 = no change).")]
@@ -93,7 +108,13 @@ namespace Breaker.Vehicle
             public AudioLowPassFilter Filter;
             public bool Outside;
             public float Level;         // 0..1 before the mix and the inside/outside weighting
+            public float Bus = 1f;      // linear gain of the voice's bus
+            public bool Loop, Ducks;    // Ducks = pushed down while a big event plays
         }
+
+        private static float Db(float db) => Mathf.Pow(10f, db / 20f);
+        private readonly System.Collections.Generic.Dictionary<AudioClip[], int> _lastTake = new System.Collections.Generic.Dictionary<AudioClip[], int>();
+        private float _duck;            // seconds of ducking left
 
         private Voice[] _off, _on;
         private Voice _starter, _turbo, _whine, _ctisHiss, _buzzer, _creak, _rattle, _roll, _mud, _scrub, _wind, _wiper;
@@ -156,6 +177,14 @@ namespace Breaker.Vehicle
                 _lastGrind = sim.Transmission.GrindCount;
                 _lastCompression = new float[sim.Wheels.Length];
             }
+            foreach (Voice v in _off) v.Bus = Db(EngineDb);
+            foreach (Voice v in _on) v.Bus = Db(ExhaustDb);
+            _starter.Bus = _turbo.Bus = Db(EngineDb);
+            _whine.Bus = _ctisHiss.Bus = Db(DrivelineDb);
+            _roll.Bus = _mud.Bus = _scrub.Bus = Db(TyreDb);
+            _buzzer.Bus = _wiper.Bus = Db(CabDb);
+            _creak.Bus = _rattle.Bus = _wind.Bus = Db(AmbientDb);
+            _shotEngine.Bus = _shotExhaust.Bus = _shotChassis.Bus = _shotCab.Bus = Db(OneShotDb);
             _wasPark = Cabin == null || Cabin.ParkBrakeApplied;
             _wasLoading = Cabin != null && Cabin.Air != null && Cabin.Air.Loading;
             _wasOccupied = Driver != null && Driver.Occupied;
@@ -190,10 +219,13 @@ namespace Breaker.Vehicle
             Voice v = Make(name, at, outside, min, max);
             v.Source.clip = clip;
             v.Source.loop = true;
+            v.Loop = true;
+            v.Ducks = true;
             if (clip != null)
             {
                 v.Source.time = UnityEngine.Random.value * clip.length * 0.9f;   // loops of one family must not line up
                 v.Source.Play();
+                v.Source.Pause();                                                 // silent until it has something to say
             }
             return v;
         }
@@ -205,9 +237,22 @@ namespace Breaker.Vehicle
             return v;
         }
 
-        private static void Play(Voice v, AudioClip clip, float volume = 1f)
+        private void Play(Voice v, AudioClip clip, float volume = 1f, bool duck = false)
         {
-            if (v != null && clip != null && volume > 0.01f) v.Source.PlayOneShot(clip, Mathf.Clamp01(volume));
+            if (v == null || clip == null || volume <= 0.01f) return;
+            v.Source.pitch = 1f + UnityEngine.Random.Range(-PitchScatter, PitchScatter);
+            v.Source.PlayOneShot(clip, Mathf.Clamp01(volume));
+            if (duck) _duck = Mathf.Max(_duck, DuckTime);
+        }
+
+        /// <summary>Play one take of a sound, never the one that played last.</summary>
+        private void Play(Voice v, AudioClip[] takes, float volume = 1f, bool duck = false)
+        {
+            if (takes == null || takes.Length == 0) return;
+            _lastTake.TryGetValue(takes, out int last);
+            int i = takes.Length == 1 ? 0 : (last + 1 + UnityEngine.Random.Range(0, takes.Length - 1)) % takes.Length;
+            _lastTake[takes] = i;
+            Play(v, takes[i], volume, duck);
         }
 
         private int SwitchHash()
@@ -288,15 +333,15 @@ namespace Breaker.Vehicle
                 float pitch = Mathf.Clamp(rpm / EngineRpm[i], 0.25f, 2.5f);
                 _off[i].Source.pitch = pitch;
                 _on[i].Source.pitch = pitch;
-                _off[i].Level = w * level * offGain * EngineVolume;
-                _on[i].Level = w * level * onGain * ExhaustVolume;
+                _off[i].Level = w * level * offGain;
+                _on[i].Level = w * level * onGain;
             }
 
             if (running && !_wasRunning) Play(_shotExhaust, EngineStart, 0.9f);
             if (!running && _wasRunning)
             {
                 bool stalled = eng.StallCount != _lastStall;
-                Play(_shotEngine, stalled ? EngineStall : EngineStop, stalled ? 1f : 0.8f);
+                Play(_shotEngine, stalled ? EngineStall : EngineStop, stalled ? 1f : 0.8f, stalled);
             }
             _lastStall = eng.StallCount;
             _wasRunning = running;
@@ -333,12 +378,12 @@ namespace Breaker.Vehicle
                     _brakePeak = 0f;
                 }
                 bool park = Cabin.ParkBrakeApplied;
-                if (park != _wasPark) Play(_shotChassis, park ? ParkBrakeApply : ParkBrakeRelease, 0.9f);
+                if (park != _wasPark) Play(_shotChassis, park ? ParkBrakeApply : ParkBrakeRelease, 0.9f, park);
                 _wasPark = park;
                 bool loading = Cabin.Air.Loading;
                 if (_wasLoading && !loading && running) Play(_shotChassis, GovernorPurge, 0.9f);
                 _wasLoading = loading;
-                _buzzer.Level = Vehicle.Ignition && Cabin.Air.LowPressure ? 0.5f : 0f;
+                _buzzer.Level = Vehicle.Ignition && Cabin.Air.LowPressure ? 0.8f : 0f;
             }
             bool moving = Ctis != null && Ctis.System != null && Ctis.System.Active;
             _ctisHiss.Level = Mathf.MoveTowards(_ctisHiss.Level, moving ? 0.45f : 0f, dt * 3f);
@@ -358,20 +403,20 @@ namespace Breaker.Vehicle
             }
             if (ground > 0f) { mud /= ground; slip /= ground; tread /= ground; }
             float contact = ground / Mathf.Max(1, sim.Wheels.Length);
-            _roll.Level = contact * Mathf.Clamp01(tread / 14f) * (1f - 0.75f * mud) * TyreVolume;
+            _roll.Level = contact * Mathf.Clamp01(tread / 14f) * (1f - 0.75f * mud);
             _roll.Source.pitch = Mathf.Clamp(0.55f + tread / 22f, 0.5f, 1.8f);
-            _mud.Level = contact * mud * Mathf.Clamp01((tread + slip) / 3.5f) * TyreVolume;
+            _mud.Level = contact * mud * Mathf.Clamp01((tread + slip) / 3.5f);
             _mud.Source.pitch = Mathf.Clamp(0.75f + tread / 14f, 0.7f, 1.5f);
-            _scrub.Level = contact * (1f - mud) * Mathf.Clamp01((slip - 0.6f) / 5f) * TyreVolume;
+            _scrub.Level = contact * (1f - mud) * Mathf.Clamp01((slip - 0.6f) / 5f);
             _scrub.Source.pitch = Mathf.Clamp(0.8f + slip / 14f, 0.8f, 1.5f);
-            _wind.Level = Mathf.Pow(Mathf.Clamp01((speed - 6f) / 22f), 1.5f) * 0.6f;
+            _wind.Level = Mathf.Pow(Mathf.Clamp01((speed - 6f) / 22f), 1.5f);
 
             // ---- cab
             float activity = CabMount != null ? CabMount.Activity : 0f, shake = CabMount != null ? CabMount.Shake : 0f;
-            _creak.Level = Mathf.Lerp(_creak.Level, Mathf.Clamp01(activity * 1.6f) * CabVolume, 1f - Mathf.Exp(-dt * 6f));
+            _creak.Level = Mathf.Lerp(_creak.Level, Mathf.Clamp01(activity * 1.6f), 1f - Mathf.Exp(-dt * 6f));
             _creak.Source.pitch = 0.9f + 0.25f * activity;
             float idleShake = _firing * Mathf.Clamp01(1.5f - rpm / 600f) * 0.5f;       // a lumpy idle shakes everything loose
-            _rattle.Level = Mathf.Lerp(_rattle.Level, Mathf.Clamp01(shake * 1.3f + idleShake + Mathf.Clamp01(tread / 30f) * 0.15f) * CabVolume, 1f - Mathf.Exp(-dt * 10f));
+            _rattle.Level = Mathf.Lerp(_rattle.Level, Mathf.Clamp01(shake * 1.3f + idleShake + Mathf.Clamp01(tread / 30f) * 0.15f), 1f - Mathf.Exp(-dt * 10f));
             _thumpCooldown -= dt;
             if (_thump > 1.1f && _thumpCooldown <= 0f)
             {
@@ -388,7 +433,7 @@ namespace Breaker.Vehicle
             }
             int hash = SwitchHash();
             if (hash != _switchHash) { Play(_shotCab, SwitchClick, 0.7f); _switchHash = hash; }
-            _wiper.Level = Cabin != null && Cabin.Wipers && Vehicle.Ignition ? 0.5f : 0f;
+            _wiper.Level = Cabin != null && Cabin.Wipers && Vehicle.Ignition ? 0.8f : 0f;
             _wiper.Source.pitch = 1.05f;
 
             if (Driver != null && Driver.Occupied != _wasOccupied)
@@ -397,16 +442,26 @@ namespace Breaker.Vehicle
                 _doorCloseAt = Time.time + 0.55f;
                 _wasOccupied = Driver.Occupied;
             }
-            if (_doorCloseAt > 0f && Time.time >= _doorCloseAt) { Play(_shotCab, DoorClose, 1f); _doorCloseAt = -1f; }
+            if (_doorCloseAt > 0f && Time.time >= _doorCloseAt) { Play(_shotCab, DoorClose, 1f, true); _doorCloseAt = -1f; }
 
-            // ---- mix: outside sounds are muffled from the seat, cab sounds are faint from outside
-            float cutoff = Mathf.Lerp(22000f, InsideCutoff, _inside);
+            // ---- mix: outside sounds are muffled from the seat, cab sounds are faint from outside, distance takes
+            // the top end off, big events push the rest down for a moment, and silent loops are parked.
+            float away = _listener != null ? Vector3.Distance(_listener.position, transform.TransformPoint(EnginePosition)) : 0f;
+            float far = Mathf.InverseLerp(DistanceFilter.x, DistanceFilter.y, away);
+            float cutoff = Mathf.Min(Mathf.Lerp(22000f, InsideCutoff, _inside), Mathf.Lerp(22000f, 2200f, Mathf.Sqrt(far)));
             float outLevel = Mathf.Lerp(1f, InsideLevel, _inside), cabLevel = Mathf.Lerp(0.2f, 1f, _inside);
+            _duck = Mathf.Max(0f, _duck - dt);
+            float duck = Mathf.Lerp(1f, Db(-DuckDb), Mathf.Clamp01(_duck / Mathf.Max(0.05f, DuckTime * 0.5f)));
             for (int i = 0; i < _all.Count; i++)
             {
                 Voice v = _all[i];
-                v.Source.volume = Mathf.Clamp01(v.Level * Master * (v.Outside ? outLevel : cabLevel));
+                float vol = Mathf.Clamp01(v.Level * v.Bus * Master * (v.Outside ? outLevel : cabLevel) * (v.Ducks ? duck : 1f));
+                v.Source.volume = vol;
                 if (v.Filter != null) v.Filter.cutoffFrequency = cutoff;
+                if (!v.Loop || v.Source.clip == null) continue;
+                bool audible = vol > 0.0015f;
+                if (audible && !v.Source.isPlaying) v.Source.UnPause();
+                else if (!audible && v.Source.isPlaying) v.Source.Pause();
             }
         }
     }
