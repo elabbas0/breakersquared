@@ -85,6 +85,10 @@ namespace Breaker.Vehicle.Sim
         public float StiffnessScale = 1f;
         public float RadiusScale = 1f;
         public float GripScale = 1f;
+        /// <summary>Tyre-pressure effects (CTIS): extra μ multiplier, rolling resistance multiplier, relaxation length multiplier.</summary>
+        public float PressureGripScale = 1f;
+        public float RollingScale = 1f;
+        public float RelaxationScale = 1f;
 
         public WheelSim(in TireParams tire, in SuspensionParams suspension)
         {
@@ -167,8 +171,8 @@ namespace Breaker.Vehicle.Sim
 
             float vsx = vx - AngularVelocity * RollingRadius; // longitudinal slip velocity
             float absVx = Math.Abs(vx);
-            float sx = Math.Max(0.01f, Tire.RelaxationLengthLong);
-            float sy = Math.Max(0.01f, Tire.RelaxationLengthLat);
+            float sx = Math.Max(0.01f, Tire.RelaxationLengthLong * RelaxationScale);
+            float sy = Math.Max(0.01f, Tire.RelaxationLengthLat * RelaxationScale);
 
             // σ·dκ/dt + |Vx|·κ = −Vsx  and  σ·d(tanα)/dt + |Vx|·tanα = −Vy, integrated implicitly (unconditionally stable).
             SlipRatio = (SlipRatio - dt / sx * vsx) / (1f + dt * absVx / sx);
@@ -176,7 +180,7 @@ namespace Breaker.Vehicle.Sim
             SlipRatio = MathX.Clamp(SlipRatio, -3f, 3f);
             TanSlipAngle = MathX.Clamp(TanSlipAngle, -3f, 3f);
 
-            float grip = _c.Surface.Grip * GripScale;
+            float grip = _c.Surface.Grip * GripScale * PressureGripScale;
             Model.Evaluate(SlipRatio, MathF.Atan(TanSlipAngle), NormalForce, grip, out float fx, out float fy, out float mz);
 
             // Low-speed damping: removes the spring-like standstill oscillation of the relaxation model.
@@ -295,6 +299,6 @@ namespace Breaker.Vehicle.Sim
 
         /// <summary>Rolling resistance torque capacity (N·m), applied as a friction constraint.</summary>
         public float RollingResistanceTorque =>
-            Tire.RollingResistance * _c.Surface.RollingResistance * NormalForce * RollingRadius;
+            Tire.RollingResistance * _c.Surface.RollingResistance * RollingScale * NormalForce * RollingRadius;
     }
 }
