@@ -69,7 +69,8 @@ namespace Breaker.EditorTools
                 EditorUtility.DisplayProgressBar("breaker²", "Scene", 0.65f);
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
                 Light sun = Object.FindFirstObjectByType<Light>();
-                if (sun != null && sun.type == LightType.Directional) sun.transform.rotation = Quaternion.Euler(38f, -50f, 0f);
+                foreach (var oldVolume in Object.FindObjectsByType<UnityEngine.Rendering.Volume>(FindObjectsSortMode.None)) Object.DestroyImmediate(oldVolume.gameObject);
+                HaulerLighting.Build(sun != null && sun.type == LightType.Directional ? sun : null, GenDir);
                 BuildGround(surf);
 
                 var truck = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
@@ -357,7 +358,10 @@ namespace Breaker.EditorTools
             var mud = root.AddComponent<VehicleMud>();
             mud.Vehicle = controller;
             mud.Model = model.transform;
+            var ctis = root.AddComponent<VehicleCtis>();
+            ctis.Cabin = cabin;
             var input = root.AddComponent<HaulerDriverInput>();
+            input.Ctis = ctis;
             input.Cabin = cabin;
             input.Electrics = electrics;
 

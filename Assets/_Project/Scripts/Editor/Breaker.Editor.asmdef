@@ -5,7 +5,9 @@
         "Breaker.Core",
         "Breaker.Vehicle.Sim",
         "Breaker.Vehicle",
-        "Breaker.DebugTools"
+        "Breaker.DebugTools",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.HighDefinition.Runtime"
     ],
     "includePlatforms": [
         "Editor"
