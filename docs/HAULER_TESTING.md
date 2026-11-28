@@ -108,3 +108,10 @@ By design, for now:
   but you operate them from the keyboard.
 * **No sound.**
 * **The third-person camera is a test tool**, not part of the game.
+
+## Tyres do not turn or deform
+
+If the rims spin and the tyres stand still, Unity imported the truck without its skin weights. Select
+`Assets/_Project/Art/Vehicles/Kamaz43114/kamaz_43114_game.fbx`, open the **Rig** tab, set **Animation Type** to
+**Generic** and **Avatar Definition** to **No Avatar**, press **Apply**, then run **Breaker ▸ Hauler ▸ Build Test Scene**
+again. The builder sets this itself and logs `Soft tyres: 6 skinned tyre meshes found` when it worked.

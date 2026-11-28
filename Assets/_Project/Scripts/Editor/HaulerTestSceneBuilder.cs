@@ -126,7 +126,11 @@ namespace Breaker.EditorTools
             if (importer.importCameras) { importer.importCameras = false; dirty = true; }
             if (importer.importLights) { importer.importLights = false; dirty = true; }
             if (importer.importAnimation) { importer.importAnimation = false; dirty = true; }
-            if (importer.animationType != ModelImporterAnimationType.None) { importer.animationType = ModelImporterAnimationType.None; dirty = true; }
+            // Generic, not None: with no rig type Unity throws the skin weights away and imports the tyres, springs and
+            // mud flaps as rigid meshes, so their bones move and the mesh does not.
+            if (importer.animationType != ModelImporterAnimationType.Generic) { importer.animationType = ModelImporterAnimationType.Generic; dirty = true; }
+            if (importer.avatarSetup != ModelImporterAvatarSetup.NoAvatar) { importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar; dirty = true; }
+            if (importer.skinWeights != ModelImporterSkinWeights.Standard) { importer.skinWeights = ModelImporterSkinWeights.Standard; dirty = true; }
             if (importer.importBlendShapes) { importer.importBlendShapes = false; dirty = true; }
             if (importer.meshCompression != ModelImporterMeshCompression.Off) { importer.meshCompression = ModelImporterMeshCompression.Off; dirty = true; }
             if (!importer.optimizeBones) { /* keep every bone: the rig finds them by name */ }
@@ -277,6 +281,21 @@ namespace Breaker.EditorTools
             var model = (GameObject)PrefabUtility.InstantiatePrefab(asset);
             model.name = "Model";
             model.transform.SetParent(root.transform, false);
+            HaulerGlassMaterials.Apply(model, GenDir + "/Materials");
+
+            // The rig is posed by VehicleRig, never by an Animator.
+            foreach (Animator an in model.GetComponentsInChildren<Animator>(true)) an.enabled = false;
+            int softTyres = 0;
+            foreach (SkinnedMeshRenderer smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                smr.updateWhenOffscreen = true;      // bones move far from the bind pose: keep the bounds honest
+                if (smr.name.StartsWith("tire_")) softTyres++;
+            }
+            if (softTyres < 6)
+                Debug.LogError($"[breaker²] Only {softTyres} of 6 tyres came in skinned: they will not turn or deform. " +
+                               "Select the FBX, Rig tab, Animation Type = Generic, Avatar Definition = No Avatar, Apply, then build again.");
+            else
+                Debug.Log($"[breaker²] Soft tyres: {softTyres} skinned tyre meshes found.");
 
             // Align the model to the vehicle frame from its own bones, so nothing depends on how the FBX axes came in.
             Transform a1 = FindDeep(model.transform, "axle_1"), a2 = FindDeep(model.transform, "axle_2"), a3 = FindDeep(model.transform, "axle_3");
