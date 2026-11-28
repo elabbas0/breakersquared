@@ -1,0 +1,132 @@
+name: CI
+
+on:
+  push:
+    branches: [main, Development, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UNITY_VERSION: 6000.3.29f1
+
+jobs:
+  # Pure C# assemblies (Core, Vehicle.Sim) and their EditMode tests, compiled and run without Unity.
+  # Needs no licence, so it works on every push and on pull requests from forks.
+  sim-tests:
+    name: Sim tests (no Unity)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Write the check project
+        run: |
+          mkdir -p "$RUNNER_TEMP/check"
+          cat > "$RUNNER_TEMP/check/Check.csproj" <<XML
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <TargetFramework>net8.0</TargetFramework>
+              <LangVersion>9.0</LangVersion>
+              <Nullable>disable</Nullable>
+              <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+              <IsPackable>false</IsPackable>
+            </PropertyGroup>
+            <ItemGroup>
+              <Compile Include="$GITHUB_WORKSPACE/Assets/_Project/Scripts/Core/**/*.cs" />
+              <Compile Include="$GITHUB_WORKSPACE/Assets/_Project/Scripts/Vehicle/Sim/**/*.cs" />
+              <Compile Include="$GITHUB_WORKSPACE/Assets/_Project/Tests/EditMode/**/*.cs" />
+              <PackageReference Include="NUnit" Version="3.14.0" />
+              <PackageReference Include="NUnit3TestAdapter" Version="4.5.0" />
+              <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.9.0" />
+            </ItemGroup>
+          </Project>
+          XML
+      - name: Build and test
+        run: dotnet test "$RUNNER_TEMP/check/Check.csproj" --logger "console;verbosity=normal"
+
+  # Everything below needs the Unity licence secrets (UNITY_LICENSE, UNITY_EMAIL, UNITY_PASSWORD).
+  # Without them the Unity jobs are skipped instead of failing.
+  unity-gate:
+    name: Unity licence present?
+    runs-on: ubuntu-latest
+    outputs:
+      licensed: ${{ steps.check.outputs.licensed }}
+      has_scene: ${{ steps.check.outputs.has_scene }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          if [ -n "$UNITY_LICENSE" ]; then echo "licensed=true" >> "$GITHUB_OUTPUT"; else echo "licensed=false" >> "$GITHUB_OUTPUT"; fi
+          if grep -q "path: Assets/.*\.unity" ProjectSettings/EditorBuildSettings.asset; then
+            echo "has_scene=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_scene=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No scene in EditorBuildSettings yet: the Windows build is skipped."
+          fi
+
+  unity-tests:
+    name: Unity EditMode tests
+    needs: unity-gate
+    if: needs.unity-gate.outputs.licensed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-tests-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/**') }}
+          restore-keys: Library-tests-
+      - uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          testMode: editmode
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unity-test-results
+          path: artifacts
+
+  build-windows:
+    name: Windows build (.exe)
+    needs: unity-gate
+    if: needs.unity-gate.outputs.licensed == 'true' && needs.unity-gate.outputs.has_scene == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-win64-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/**') }}
+          restore-keys: Library-win64-
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          targetPlatform: StandaloneWindows64
+          buildName: breaker2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: breaker2-windows
+          path: build/StandaloneWindows64
+          retention-days: 14
