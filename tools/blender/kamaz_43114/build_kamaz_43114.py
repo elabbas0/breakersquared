@@ -57,6 +57,7 @@ TILT_EAVE, TILT_SHOULDER, TILT_RIDGE = 2.540, 3.035, 3.195   # ridge: 3.18 in th
 SPARE_C = (-0.970, -0.600, 1.845)     # [top] x -0.76..-1.18, y -1.22..+0.02; [side] z 1.22..2.47
 STACK_XY = (-0.752, 0.278)            # [side] pipe x -0.685..-0.82; [front]/[rear] y +0.28
 STACK_TOP = 3.290                     # [dim] 3290*
+BRAND = "FORILLA"                     # the game's own make: lettering on the front panel and the steering-wheel pad (the real truck reads КАМАЗ)
 KPI = math.radians(8.0)               # kingpin inclination (KamAZ front drive axle, data sheet value; not on the drawing)
 
 rig = K.Rig("kamaz_43114_rig")
@@ -693,9 +694,10 @@ for zc in (1.44, 1.36, 1.28):
 grille = K.join("grille_slots", slots)
 add(grille, "cab", sub=True)
 letters = []
-for ch, y in zip("КАМАЗ", (-0.61, -0.31, 0.0, 0.32, 0.62)):
+for _k, ch in enumerate(BRAND):      # spaced block capitals across the panel, as the original lettering [front]: y -0.61..+0.62
+    y = -0.615 + 1.235 * _k / (len(BRAND) - 1)
     cu = bpy.data.curves.new("txt", "FONT")
-    cu.body = ch; cu.size = 0.082; cu.extrude = 0.005; cu.offset = 0.0025; cu.align_x = "CENTER"; cu.align_y = "CENTER"
+    cu.body = ch; cu.size = 0.080; cu.extrude = 0.005; cu.offset = 0.0025; cu.align_x = "CENTER"; cu.align_y = "CENTER"
     to = bpy.data.objects.new("txt", cu)
     bpy.context.scene.collection.objects.link(to)
     to.matrix_world = Matrix(((0, 0, 1, CAB_FRONT + 0.008), (1, 0, 0, y), (0, 1, 0, 1.54), (0, 0, 0, 1)))
@@ -707,7 +709,7 @@ for ch, y in zip("КАМАЗ", (-0.61, -0.31, 0.0, 0.32, 0.62)):
     me.materials.append(DARK)
     bpy.data.objects.remove(to, do_unlink=True)
     letters.append(lo)
-badge = K.join("kamaz_letters", letters)
+badge = K.join("brand_letters", letters)
 add(badge, "cab", sub=True)
 cowl = K.box("cowl_panel", (1.13, CAB_FRONT + 0.004), (-1.0, 1.0), (1.955, 1.965), PLASTIC)
 add(cowl, "cab", sub=True)
@@ -975,7 +977,7 @@ for k, ob in enumerate(rigid_objs):
 
 # --- mud thrown by the wheels
 SKIP_MUD = ("int_", "needle_", "stalk_", "window_crank", "rim_", "tire_", "spare", "door_glass", "windscreen", "sleeper_glass", "mirror", "tilt_", "seat_", "cab_interior", "dashboard",
-            "steering", "instrument", "pedal", "gear_lever", "handbrake", "kamaz_letters", "headlight", "bumper_lamp", "panel_lamp", "number_plate")
+            "steering", "instrument", "pedal", "gear_lever", "handbrake", "brand_letters", "headlight", "bumper_lamp", "panel_lamp", "number_plate")
 targets = [o for o in rigid_objs if not o.name.startswith(SKIP_MUD)]
 allv, allf, owner = [], [], []
 for ob in targets:

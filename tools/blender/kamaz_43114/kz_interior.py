@@ -233,12 +233,12 @@ def build(g):
         wheel.append(slab("spoke", [(sgn * 0.03, -0.036), (sgn * 0.03, 0.040), (sgn * (RIM - 0.004), 0.078), (sgn * (RIM - 0.004), 0.030)], -0.030, -0.014, KNOB))
     wheel.append(slab("pad", K.rounded_rect(0.215, 0.092, 0.022, 5, 0.0, 0.004), -0.024, 0.006, VINYL, 0.008))
     letters = []
-    for k, ch in enumerate("КАМАЗ"):
+    for k, ch in enumerate(g.BRAND):
         cu = bpy.data.curves.new("txt", "FONT")
-        cu.body = ch; cu.size = 0.034; cu.extrude = 0.0015; cu.offset = 0.0006; cu.align_x = "CENTER"; cu.align_y = "CENTER"
+        cu.body = ch; cu.size = 0.030; cu.extrude = 0.0015; cu.offset = 0.0006; cu.align_x = "CENTER"; cu.align_y = "CENTER"
         to = bpy.data.objects.new("txt", cu)
         bpy.context.scene.collection.objects.link(to)
-        o = SW_C + v * (0.066 - k * 0.033) + u * 0.004 + ax * 0.0055         # read left to right by the driver
+        o = SW_C + v * (0.084 - k * 0.168 / (len(g.BRAND) - 1)) + u * 0.004 + ax * 0.0055         # read left to right by the driver
         to.matrix_world = Matrix(((-v.x, -u.x, ax.x, o.x), (-v.y, -u.y, ax.y, o.y), (-v.z, -u.z, ax.z, o.z), (0, 0, 0, 1)))   # x = driver's right, y = up the wheel, z = towards the driver
         bpy.context.view_layer.update()
         me = bpy.data.meshes.new_from_object(to.evaluated_get(bpy.context.evaluated_depsgraph_get()))
