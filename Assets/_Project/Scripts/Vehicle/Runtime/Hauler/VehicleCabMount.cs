@@ -33,7 +33,14 @@ namespace Breaker.Vehicle
         [Tooltip("1 = fully on its mounts, 0 = bolted down.")]
         [Range(0f, 1.5f)] public float Amount = 1f;
 
+        /// <summary>How hard the cab is working on its mounts right now, 0 (still) .. 1 (thrown about). Drives the creaks.</summary>
+        public float Activity { get; private set; }
+        /// <summary>Sharp vertical knocks coming up through the mounts, 0..1. Drives the rattles.</summary>
+        public float Shake { get; private set; }
+
         private VehicleController _vehicle;
+        private VehicleRig _rig;
+        private Vector3 _smoothAccel;
         private Vector3 _pivotRoot;
         private Vector3 _cabPosRoot, _seatPosRoot;
         private Quaternion _cabRotRoot, _seatRotRoot;
@@ -43,7 +50,7 @@ namespace Breaker.Vehicle
         private Vector3 _lin, _linVel;          // x right, y up, z forward (chassis space)
         private float _pitch, _pitchVel, _roll, _rollVel;
 
-        private void Awake() { _vehicle = GetComponent<VehicleController>(); }
+        private void Awake() { _vehicle = GetComponent<VehicleController>(); _rig = GetComponent<VehicleRig>(); }
 
         private void Capture()
         {
@@ -70,6 +77,9 @@ namespace Breaker.Vehicle
             a = transform.InverseTransformDirection(a);
             a = Vector3.ClampMagnitude(a, 30f);
             _accel = Vector3.Lerp(_accel, a, 0.35f);          // contact impulses are spiky; the rubber filters them
+            _smoothAccel = Vector3.Lerp(_smoothAccel, _accel, 0.06f);
+            float knock = (_accel - _smoothAccel).magnitude / 9f;
+            Shake = Mathf.Max(Mathf.Clamp01(knock), Shake - Time.fixedDeltaTime * 2.5f);
         }
 
         private void LateUpdate()
@@ -100,6 +110,13 @@ namespace Breaker.Vehicle
             Quaternion r = Quaternion.Euler(_pitch * Mathf.Rad2Deg * Amount, 0f, _roll * Mathf.Rad2Deg * Amount);
             Vector3 d = _lin * Amount;
             Transform root = transform;
+            float moving = _linVel.magnitude / 0.25f + (Mathf.Abs(_pitchVel) + Mathf.Abs(_rollVel)) / 0.35f;
+            Activity = Mathf.Lerp(Activity, Mathf.Clamp01(moving * Amount), 1f - Mathf.Exp(-dt * 8f));
+
+            // The controls in the cab are posed in vehicle space by VehicleCabin: tell the rig where the cab went, or
+            // the wheel, pedals and needles stay with the chassis and poke through the dashboard as the cab rocks.
+            if (_rig != null)
+                _rig.CabPose = new VehicleRig.Pose { Rot = r, Pos = _pivotRoot - r * _pivotRoot + d };
 
             Cab.SetPositionAndRotation(
                 root.TransformPoint(_pivotRoot + r * (_cabPosRoot - _pivotRoot) + d),

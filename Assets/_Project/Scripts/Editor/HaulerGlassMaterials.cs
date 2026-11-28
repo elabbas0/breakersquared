@@ -97,7 +97,7 @@ namespace Breaker.EditorTools
 
         // HDMaterial.ValidateMaterial sets every keyword and pass for the chosen surface type; reflection avoids
         // a hard assembly reference to the HDRP editor package.
-        private static void ValidateHdrp(Material m)
+        internal static void ValidateHdrp(Material m)
         {
             foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
             {

@@ -41,15 +41,21 @@ namespace Breaker.Vehicle
         public float RatedVolts = 27f;
 
         [Header("Output (candela at rated voltage)")]
-        public float LowBeamCandela = 14000f;
-        public float HighBeamCandela = 38000f;
-        public float FogCandela = 6000f;
-        public float SignalCandela = 180f;
-        public float MarkerCandela = 25f;
-        [Tooltip("Emissive luminance of a filament at rated voltage (nits).")]
-        public float FilamentNits = 60000f;
-        [Tooltip("Emissive luminance of a lit lens at rated voltage (nits).")]
-        public float LensNits = 2500f;
+        [Tooltip("Peak of the dipped-beam hot spot. The beam pattern spreads it: most of the cone gets far less.")]
+        public float LowBeamCandela = 5500f;
+        [Tooltip("Peak of the main-beam hot spot.")]
+        public float HighBeamCandela = 18000f;
+        public float FogCandela = 2500f;
+        [Tooltip("A bare 21 W signal bulb.")]
+        public float SignalCandela = 26f;
+        [Tooltip("A bare 5 W marker bulb.")]
+        public float MarkerCandela = 4f;
+        [Tooltip("Emissive luminance of a headlamp filament at rated voltage (nits).")]
+        public float FilamentNits = 18000f;
+        [Tooltip("Emissive luminance of a lit headlamp lens at rated voltage (nits). Signal and marker lenses are dimmer.")]
+        public float LensNits = 1100f;
+        [Tooltip("Colour temperature the eye is adapted to (K). Lower = the lamps look whiter, higher = yellower.")]
+        public float WhitePointKelvin = 4300f;
 
         /// <summary>Supply voltage right now (V).</summary>
         public float Volts { get; private set; }
@@ -69,6 +75,7 @@ namespace Breaker.Vehicle
             public Circuit A, B;        // B = second filament in the same lamp (stop/tail), or A again
             public float WeightB;
             public float Candela;
+            public float Glow;          // lens and filament brightness relative to a headlamp
             public Color Tint;
         }
 
@@ -105,6 +112,7 @@ namespace Breaker.Vehicle
                 string id = kv.Key.Substring(5);
                 if (!Classify(id, out Circuit a, out Circuit b, out float wb, out float cd, out Color tint, out bool spot, out Vector3 facing)) continue;
                 var lamp = new Lamp { Lens = kv.Value.GetComponent<Renderer>(), A = a, B = b, WeightB = wb, Candela = cd, Tint = tint };
+                lamp.Glow = spot ? 1f : a == Circuit.Marker || a == Circuit.Park ? 0.10f : a == Circuit.Dome ? 0.18f : 0.32f;
                 if (byName.TryGetValue("bulb_" + id, out Transform bulb)) lamp.Bulb = bulb.GetComponent<Renderer>();
 
                 // A real light at the lens. Headlamps are spots with a cut-off; the rest are small point lights.
@@ -122,9 +130,12 @@ namespace Breaker.Vehicle
                 if (spot)
                 {
                     bool high = a == Circuit.High || a == Circuit.Drive || a == Circuit.Search;
-                    l.spotAngle = high ? 34f : 72f;
-                    l.innerSpotAngle = high ? 12f : 40f;
-                    l.range = high ? 220f : 70f;
+                    // The reflector and the fluted glass make the beam, not the cone: a wide cone carries the pattern.
+                    bool fog = a == Circuit.Fog;
+                    l.spotAngle = high ? 46f : fog ? 110f : 84f;
+                    l.innerSpotAngle = l.spotAngle * 0.9f;
+                    l.range = high ? 180f : fog ? 30f : 65f;
+                    l.cookie = BeamPattern(high ? 1 : fog ? 2 : 0);
                     l.shadows = a == Circuit.Low ? LightShadows.Soft : LightShadows.None;
                     // Dipped beam points down at the road, main beam straight ahead.
                     if (!high) go.transform.rotation = Quaternion.LookRotation(Quaternion.AngleAxis(4f, transform.right) * dir, transform.up);
@@ -153,12 +164,12 @@ namespace Breaker.Vehicle
             else if (id.StartsWith("turn_F", StringComparison.Ordinal) || id.StartsWith("side_F", StringComparison.Ordinal))
             { a = b = right ? Circuit.TurnR : Circuit.TurnL; candela = SignalCandela; tint = amber; facing = id.StartsWith("side", StringComparison.Ordinal) ? (right ? Vector3.right : Vector3.left) : Vector3.forward; }
             else if (id.StartsWith("turn_R", StringComparison.Ordinal)) { a = b = right ? Circuit.TurnR : Circuit.TurnL; candela = SignalCandela; tint = amber; facing = Vector3.back; }
-            else if (id.StartsWith("stop_", StringComparison.Ordinal)) { a = Circuit.Stop; b = Circuit.Tail; weightB = 0.12f; candela = SignalCandela; tint = red; facing = Vector3.back; }
+            else if (id.StartsWith("stop_", StringComparison.Ordinal)) { a = Circuit.Stop; b = Circuit.Tail; weightB = 0.14f; candela = SignalCandela * 0.8f; tint = red; facing = Vector3.back; }
             else if (id.StartsWith("reverse_", StringComparison.Ordinal)) { a = b = Circuit.Reverse; candela = SignalCandela * 1.5f; facing = Vector3.back; }
             else if (id.StartsWith("marker_side", StringComparison.Ordinal)) { tint = amber; facing = right ? Vector3.right : Vector3.left; }
             else if (id.StartsWith("marker_", StringComparison.Ordinal)) { tint = amber; facing = Vector3.up; }
             else if (id == "search") { a = b = Circuit.Search; candela = HighBeamCandela * 0.6f; spot = true; }
-            else if (id == "dome") { a = b = Circuit.Dome; candela = 40f; tint = new Color(1f, 0.92f, 0.75f); facing = Vector3.down; }
+            else if (id == "dome") { a = b = Circuit.Dome; candela = 6f; tint = new Color(1f, 0.92f, 0.75f); facing = Vector3.down; }
             else return false;
             return true;
         }
@@ -203,8 +214,64 @@ namespace Breaker.Vehicle
             PanelLight = _fil[(int)Circuit.Panel].Output;
         }
 
+        private float _whiteG = 1f, _whiteB = 1f;
+        private static readonly Texture2D[] Patterns = new Texture2D[3];
+
+        /// <summary>
+        /// Beam pattern of a reflector lamp behind fluted glass, as a light cookie. 0 = dipped: a flat band with a
+        /// soft cut-off at the horizon and a hot spot just under it; 1 = main: a round hot spot in a wide halo;
+        /// 2 = fog: a very wide, very flat band. None has a hard edge and all are streaked by the lens flutes.
+        /// </summary>
+        private static Texture2D BeamPattern(int kind)
+        {
+            if (Patterns[kind] != null) return Patterns[kind];
+            const int n = 128;
+            var tex = new Texture2D(n, n, TextureFormat.RGB24, true, true)
+            {
+                name = kind == 0 ? "BeamDipped" : kind == 1 ? "BeamMain" : "BeamFog",
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;       // −1..1, v up
+                    float e;
+                    if (kind == 1)
+                    {
+                        float r2 = u * u + v * v * 1.6f;
+                        e = Mathf.Exp(-r2 / 0.012f) + 0.30f * Mathf.Exp(-r2 / 0.09f) + 0.07f * Mathf.Exp(-r2 / 0.5f);
+                    }
+                    else
+                    {
+                        float cut = kind == 0 ? 0.07f : 0.02f;                               // the lamp is aimed down: horizon sits above centre
+                        float soft = kind == 0 ? 0.045f : 0.07f;
+                        float below = 1f / (1f + Mathf.Exp((v - cut) / soft));               // soft cut-off, no line
+                        float width = kind == 0 ? 0.55f : 1.4f;
+                        float depth = kind == 0 ? 0.30f : 0.22f;
+                        float bandShape = Mathf.Exp(-u * u / width) * Mathf.Exp(-Mathf.Pow(Mathf.Max(0f, cut - v), 2f) / depth);
+                        float hot = kind == 0 ? Mathf.Exp(-((u - 0.06f) * (u - 0.06f) / 0.035f + (v - cut + 0.09f) * (v - cut + 0.09f) / 0.008f)) : 0f;
+                        e = (0.34f * bandShape + hot) * below + 0.035f * Mathf.Exp(-(u * u + v * v) / 0.6f);   // a little stray light above
+                    }
+                    // Lens flutes smear the filament image sideways into faint vertical streaks.
+                    e *= 0.88f + 0.12f * Mathf.Sin(u * 58f) * Mathf.Sin(u * 13f + 1f);
+                    // Fade to nothing before the edge of the cone, so the cone itself is never seen.
+                    float edge = Mathf.Clamp01((1f - Mathf.Max(Mathf.Abs(u), Mathf.Abs(v))) / 0.12f);
+                    byte c = (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(e) * edge * edge);
+                    px[y * n + x] = new Color32(c, c, c, 255);
+                }
+            }
+            tex.SetPixels32(px);
+            tex.Apply(true, true);
+            Patterns[kind] = tex;
+            return tex;
+        }
+
         private void LateUpdate()
         {
+            LampFilament.KelvinToRgb(Mathf.Clamp(WhitePointKelvin, 2500f, 6500f), out _, out _whiteG, out _whiteB);
             for (int i = 0; i < _lamps.Count; i++)
             {
                 Lamp lamp = _lamps[i];
@@ -212,6 +279,9 @@ namespace Breaker.Vehicle
                 float output = Mathf.Max(fa.Output, fb.Output * lamp.WeightB);
                 float kelvin = fa.Output >= fb.Output * lamp.WeightB ? fa.Kelvin : fb.Kelvin;
                 LampFilament.KelvinToRgb(kelvin, out float r, out float g, out float b);
+                // Seen by an eye (or camera) adapted to WhitePointKelvin: warm yellow-white, not orange.
+                g = Mathf.Min(1f, g / _whiteG);
+                b = Mathf.Min(1f, b / _whiteB);
                 Color glow = new Color(r * lamp.Tint.r, g * lamp.Tint.g, b * lamp.Tint.b, 1f);
 
                 if (lamp.Light != null)
@@ -224,8 +294,8 @@ namespace Breaker.Vehicle
                         lamp.Light.color = glow;
                     }
                 }
-                SetEmission(lamp.Bulb, glow * (FilamentNits * output));
-                SetEmission(lamp.Lens, glow * (LensNits * output));
+                SetEmission(lamp.Bulb, glow * (FilamentNits * lamp.Glow * output));
+                SetEmission(lamp.Lens, glow * (LensNits * lamp.Glow * output));
             }
         }
 

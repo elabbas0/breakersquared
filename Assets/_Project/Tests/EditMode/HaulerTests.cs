@@ -96,10 +96,10 @@ namespace Breaker.Tests
             Assert.That(early, Is.InRange(0.001f, 0.6f));     // not instant
             for (int i = 0; i < 200; i++) f.Step(0.01f, true, 1f, 0.12f, 0.25f);
             Assert.That(f.Output, Is.EqualTo(1f).Within(0.02f));
-            Assert.That(f.Kelvin, Is.EqualTo(3100f).Within(30f));
+            Assert.That(f.Kelvin, Is.EqualTo(2950f).Within(30f));
             for (int i = 0; i < 10; i++) f.Step(0.01f, false, 1f, 0.12f, 0.25f);
             Assert.That(f.Output, Is.InRange(0.02f, 0.9f));   // afterglow
-            Assert.Less(f.Kelvin, 3000f);
+            Assert.Less(f.Kelvin, 2900f);
             for (int i = 0; i < 400; i++) f.Step(0.01f, false, 1f, 0.12f, 0.25f);
             Assert.That(f.Output, Is.EqualTo(0f).Within(1e-4f));
         }
@@ -111,7 +111,7 @@ namespace Breaker.Tests
             for (int i = 0; i < 400; i++) f.Step(0.01f, true, 0.75f, 0.12f, 0.25f);   // cranking
             Assert.That(f.Output, Is.InRange(0.3f, 0.45f));   // 0.75^3.4 ≈ 0.38
             LampFilament.KelvinToRgb(f.Kelvin, out float r, out float g, out float b);
-            LampFilament.KelvinToRgb(3100f, out _, out float g0, out float b0);
+            LampFilament.KelvinToRgb(2950f, out _, out float g0, out float b0);
             Assert.That(r, Is.EqualTo(1f));
             Assert.Less(b, b0);
             Assert.Less(g, g0);

@@ -118,8 +118,8 @@ namespace Breaker.Vehicle.Sim
         /// <summary>Light output relative to rated (≈ temperature^3.4 over the useful range).</summary>
         public float Output => MathF.Pow(MathX.Clamp(Heat, 0f, 1.3f), 3.4f);
 
-        /// <summary>Colour temperature (K): ≈ 3100 K at rated voltage, falling towards a dull red as it cools.</summary>
-        public float Kelvin => 1000f + 2100f * MathX.Clamp(Heat, 0f, 1.25f);
+        /// <summary>Colour temperature (K): ≈ 2950 K at rated voltage, falling towards a dull red as it cools.</summary>
+        public float Kelvin => 1000f + 1950f * MathX.Clamp(Heat, 0f, 1.25f);
 
         /// <summary>Approximate black-body colour (linear RGB, max component 1) for a colour temperature.</summary>
         public static void KelvinToRgb(float kelvin, out float r, out float g, out float b)
