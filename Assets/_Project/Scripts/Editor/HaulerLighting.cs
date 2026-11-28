@@ -59,6 +59,11 @@ namespace Breaker.EditorTools
             var fog = Add<Fog>(p);
             fog.enabled.Override(true);
             fog.meanFreePath.Override(2500f);
+            // The exhaust plume is made of Local Volumetric Fog volumes: they only draw with volumetric fog on.
+            fog.enableVolumetricFog.Override(true);
+            fog.depthExtent.Override(96f);
+            fog.sliceDistributionUniformity.Override(0.5f);      // spend the slices near the camera, where the plume is
+
 
             Add<Tonemapping>(p).mode.Override(TonemappingMode.ACES);
             Add<Bloom>(p).intensity.Override(0.12f);
