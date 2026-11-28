@@ -40,6 +40,8 @@ that went wrong afterwards was something a silhouette cannot see.
 | 18 | A patch script asserted on a no-op replacement and died after rewriting two of three files | Stale behaviour | Patch scripts: assert every replacement matched exactly once, **and write all files only after every assertion passed**. |
 | 19 | A material cache kept Python references across `open_mainfile`; `import bmesh` before `import bpy` | Crashes | See section 10. |
 | 20 | Rebuilding while a background render re-reads the `.blend` per shot | Nearly | Verify into a second output folder while renders run. |
+| 21 | Interior built from memory: generic gauges under a hood, dark and featureless | User: "model the interior properly", then a photo | **An interior needs a reference as much as the outside does.** Ask for one photo before building it; match its character (shapes of lamps, switches, gauges, wheel), not a generic dashboard. |
+| 22 | Lettering on the steering-wheel pad came out upside-down; spokes pointed the wrong way | Render from the photo's viewpoint | Check which way a derived axis actually points before laying text or directional parts along it. Render from the reference photo's own viewpoint to compare. |
 
 ---
 
