@@ -321,6 +321,24 @@ def shot_mirrors(p):
     camera((4.6, -3.1, 2.35), (0.9, -0.2, 1.75), 42)
 
 
+def _lamps(p, on):
+    setup(30, 105, exposure=-1.15 - (1.6 if on else 0.0))
+    studio(p)
+    if on:      # tungsten at ~3000 K: enough emission that the reflector and lens carry the light, as in the game
+        m = bpy.data.materials.get("lamp_filament")
+        b = m.node_tree.nodes["Principled BSDF"]
+        b.inputs["Emission Strength"].default_value = 9000.0
+    camera((3.35, 2.05, 1.38), (1.45, 0.78, 1.18), 52)
+
+
+def shot_lamps_off(p):
+    _lamps(p, False)
+
+
+def shot_lamps_on(p):
+    _lamps(p, True)
+
+
 def shot_chassis(p):
     setup(26, 80)
     studio(p)

@@ -61,13 +61,15 @@ def build(g):
     # ------------------------------------------------------------------ trims and headliner
     trims = [K.box("headliner", (XR + 0.01, 0.84), (-0.94, 0.94), (2.842, 2.862), LINER),
              K.box("rear", (XR, XR + 0.014), (-HW + 0.03, HW - 0.03), (1.90, 2.62), TRIM),
-             K.box("dome", (0.05, 0.21), (-0.06, 0.06), (2.822, 2.845), M("int_dome_lens", (0.8, 0.78, 0.7), 0.3, mud=0), 0.008)]
+             K.box("dome_base", (0.04, 0.22), (-0.07, 0.07), (2.836, 2.845), DASH, 0.003)]
     for s in (1, -1):
         trims.append(tumble(K.box("side", (XR + 0.01, 0.03), (s * (HW - 0.014), s * HW), (1.86, 2.02), TRIM)))            # below the sleeper window
         trims.append(tumble(K.box("bpillar", (-0.19, 0.035), (s * (HW - 0.014), s * HW), (2.02, 2.60), TRIM)))            # between door and sleeper window
         trims.append(tumble(K.box("cant", (XR + 0.01, 0.84), (s * (HW - 0.03), s * HW), (2.60, 2.66), TRIM)))             # cant rail above the doors
         trims.append(K.box("kick", (0.70, 1.20), (s * (HW - 0.012), s * HW), (1.25, 1.56), TRIM))                         # foot-well side
-    add(K.join("int_trims", trims), "cab")
+    trim_ob = K.join("int_trims", trims)
+    add(trim_ob, "cab")
+    g.box_lamp("dome", (0.05, 0.21), (-0.06, 0.06), (2.806, 2.838), g.GLASS_LAMP, pb(trim_ob), (0, 0, -1))
     # overhead shelf above the windscreen with the radio slot; sun visors on their own bones
     shelf = tumble(K.join("int_overhead_shelf", [
         K.prism("s", [(0.86, 2.70), (0.86, 2.845), (0.60, 2.845), (0.60, 2.775), (0.70, 2.70)], -0.92, 0.92, TRIM, axis="y", bev=0.012),
@@ -126,10 +128,14 @@ def build(g):
     # ---- switch panel to the right of the instruments: square push switches in two rows, one below, a red button
     bits.append(fbox("switch_panel", 0.345, 0.615, -0.092, 0.085, 0.0, 0.004, PANEL, 0.003))
     sw = [(0.385 + c * 0.058, 0.048 - r * 0.058) for r in range(2) for c in range(4)] + [(0.559, -0.066)]
+    SWITCHES = ("lights", "fog", "drive_lamps", "hazard", "wiper", "diff_lock", "low_range", "dome", "search")
+    switch_objs = []
     for k, (a, b) in enumerate(sw):
-        bits.append(fbox("btn", a - 0.021, a + 0.021, b - 0.021, b + 0.021, 0.003, 0.014, BTN, 0.003))
-        bits.append(fbox("icon", a - 0.010, a + 0.010, b - 0.009, b + 0.009, 0.014, 0.0148, ICON if k != 3 else LAMPS[1]))
-    bits += [fdisc("red_button", 0.388, -0.066, 0.003, 0.016, 0.014, REDP, 16), fdisc("red_button_ring", 0.388, -0.066, 0.003, 0.008, 0.019, CHROME, 16)]
+        cap = fbox("btn", a - 0.021, a + 0.021, b - 0.021, b + 0.021, 0.003, 0.014, BTN, 0.003)
+        icon = fbox("icon", a - 0.010, a + 0.010, b - 0.009, b + 0.009, 0.014, 0.0148, ICON if SWITCHES[k] != "hazard" else LAMPS[1])
+        switch_objs.append(K.join(f"switch_{SWITCHES[k]}", [cap, icon]))
+    switch_objs.append(K.join("switch_starter", [fdisc("b", 0.388, -0.066, 0.003, 0.016, 0.014, REDP, 16)]))
+    bits.append(fdisc("red_button_ring", 0.388, -0.066, 0.003, 0.008, 0.019, CHROME, 16))
     # ---- louvred grille
     bits.append(fbox("grille_frame", 0.655, 0.765, -0.075, 0.075, 0.0, 0.006, KNOB, 0.003))
     for k in range(9):
@@ -144,8 +150,11 @@ def build(g):
              K.lathe("knob_ball", [(-0.024, 0.0), (-0.02, 0.014), (-0.008, 0.023), (0.008, 0.023), (0.02, 0.014), (0.024, 0.0)], KNOB, origin=(0.762, 0.22, 1.805), axis=(1, 0, 0), seg=16),
              K.cyl("pull", (0.822, 0.95, 1.80), (0.76, 0.95, 1.80), 0.007, METAL, 8), K.cyl("pull", (0.765, 0.95, 1.80), (0.745, 0.95, 1.80), 0.020, REDP, 12),      # engine stop
              K.cyl("pull", (0.822, 1.01, 1.80), (0.76, 1.01, 1.80), 0.007, METAL, 8), K.cyl("pull", (0.765, 1.01, 1.80), (0.745, 1.01, 1.80), 0.020, KNOB, 12),      # hand throttle
-             K.cyl("ignition", (0.822, 0.27, 1.805), (0.800, 0.27, 1.805), 0.017, CHROME, 16), K.box("key", (0.776, 0.802), (0.267, 0.273), (1.79, 1.82), METAL)]
+             K.cyl("ignition", (0.822, 0.27, 1.805), (0.800, 0.27, 1.805), 0.017, CHROME, 16)]
+    switch_objs_late = [K.box("switch_ignition", (0.776, 0.802), (0.267, 0.273), (1.79, 1.82), METAL)]
     add(K.join("dashboard_fittings", bits), pb(dash))
+    for so in switch_objs + switch_objs_late:
+        add(so, pb(dash), sub=True)
     label = K.image_quad("int_plate_label", [(0.8115, y, z) for y, z in ((-0.30, 1.778), (-0.46, 1.778), (-0.46, 1.832), (-0.30, 1.832))], K.plate_texture(os.path.join(TEXDIR, "plate_label.png"), "label"))
     add(label, pb(dash), sub=True)
     # ---- glove box: lid with the long recessed pull and the shift-pattern plate
@@ -165,14 +174,16 @@ def build(g):
     panel.append(fbox("tell_bar_l", -0.272, -0.118, 0.052, 0.080, 0.002, 0.008, CRINKLE, 0.002))
     panel.append(fbox("tell_bar_r", 0.018, 0.182, 0.040, 0.076, 0.002, 0.008, CRINKLE, 0.002))
     add(K.join("instrument_cluster", panel), pb(dash))
-    tells = []
-    for k in range(8):       # left strip: eight small square tell-tales, one lit
+    TELL_L = ("turn_left", "turn_right", "high_beam", "lights", "diff_lock", "low_range", "oil", "charge")       # left strip
+    TELL_R = ("coolant", "air_front", "air_rear", "park_brake", "stop")                                              # right row
+    TELL_COL = dict(turn_left=2, turn_right=2, high_beam=3, lights=2, diff_lock=1, low_range=1, oil=0, charge=0, coolant=0, air_front=0, air_rear=0, park_brake=0, stop=0)
+    LIT_AT_REST = ("oil", "charge", "air_front", "air_rear", "park_brake")      # key on, engine off, air tanks empty: as in the photo
+    for k, nm in enumerate(TELL_L):
         a = -0.262 + k * 0.0185
-        tells.append(fbox("t", a - 0.007, a + 0.007, 0.059, 0.073, 0.008, 0.0105, RED_ON if k == 6 else TELL_OFF[k % 5]))
-    for k in range(5):       # right row: larger square lamps, three lit red (as in the photo: brakes not yet charged)
+        add(fbox(f"tell_{nm}", a - 0.007, a + 0.007, 0.059, 0.073, 0.008, 0.0105, RED_ON if nm in LIT_AT_REST else TELL_OFF[TELL_COL[nm]]), pb(dash), sub=True)
+    for k, nm in enumerate(TELL_R):
         a = 0.038 + k * 0.031
-        tells.append(fbox("t", a - 0.012, a + 0.012, 0.046, 0.070, 0.008, 0.0115, RED_ON if 1 <= k <= 3 else TELL_OFF[4]))
-    add(K.join("instrument_telltales", tells), pb(dash), sub=True)
+        add(fbox(f"tell_{nm}", a - 0.012, a + 0.012, 0.046, 0.070, 0.008, 0.0115, RED_ON if nm in LIT_AT_REST else TELL_OFF[TELL_COL[nm]]), pb(dash), sub=True)
     GAUGES = [  # bone, a, b, radius, light face, label, lo, hi, step, minor, red_from, unit, sweep, depth offset
         ("needle_fuel", -0.215, -0.005, 0.036, True, "FUEL", 0, 1, 0.5, 2, None, "", 180.0, 0.0),
         ("needle_coolant", -0.130, -0.005, 0.036, True, "TEMP", 40, 120, 40, 4, 105, "", 180.0, 0.0),

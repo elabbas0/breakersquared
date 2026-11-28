@@ -1,0 +1,9 @@
+{
+ "note": "front axle bump travel (mm above the laden static position) that stays clear of the body, per steering angle (deg, either direction), with +-80 mm side-to-side articulation",
+ "clear_travel_mm": {
+  "0": 140,
+  "10": 140,
+  "20": 120,
+  "26": 120
+ }
+}

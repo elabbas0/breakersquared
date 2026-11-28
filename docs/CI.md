@@ -6,7 +6,7 @@
 |---|---|---|
 | Sim tests (no Unity) | no | Compiles `Core` and `Vehicle.Sim` with the .NET SDK and runs the EditMode tests. |
 | Unity EditMode tests | yes | Runs the same tests inside Unity 6000.3.29f1 (GameCI). |
-| Windows build (.exe) | yes | Builds `StandaloneWindows64` and uploads it as the `breaker2-windows` artifact. Skipped until a scene is listed in `EditorBuildSettings`. |
+| Windows build (.exe) | yes | Generates the hauler test scene (`CiBuild.Windows`), builds `StandaloneWindows64` and uploads it as the `breaker2-windows` artifact. Needs the truck FBX in the repo (Git LFS). |
 
 Without the secrets below, the two Unity jobs are skipped and the run still passes.
 

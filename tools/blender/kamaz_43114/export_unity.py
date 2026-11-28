@@ -5,6 +5,8 @@ Usage: python export_unity.py <kamaz_43114.blend> [out_dir] [--keep-mud] [--keep
 
 Writes  kamaz_43114.fbx / .glb        full-resolution source mesh
         kamaz_43114_lod1.fbx          every mesh over 1500 triangles collapsed to ~22 %
+        kamaz_43114_game.fbx          the LOD with the mud clump meshes kept: the one the game uses
+                                      (copy to Assets/_Project/Art/Vehicles/Kamaz43114/)
         export_summary.json           triangle counts per file
 
 The whole model is yawed so that vehicle +X (forward) leaves Blender along -Y, which Unity's FBX importer
@@ -29,11 +31,11 @@ def tri_count():
     return sum(len(p.vertices) - 2 for o in bpy.context.scene.objects if o.type == "MESH" for p in o.data.polygons)
 
 
-def prepare():
+def prepare(keep=()):
     bpy.ops.wm.open_mainfile(filepath=BLEND)
     for col, flag in (("mud", "--keep-mud"), ("tilt", "--keep-tilt")):
         c = bpy.data.collections.get(col)
-        if c and flag not in sys.argv:
+        if c and flag not in sys.argv and col not in keep:
             for o in list(c.objects):
                 bpy.data.objects.remove(o, do_unlink=True)
     arm = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
@@ -75,5 +77,22 @@ for o in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
             bpy.ops.object.modifier_move_up(modifier="lod")
         bpy.ops.object.modifier_apply(modifier="lod")
 summary.update(export("kamaz_43114_lod1"))
+
+
+def decimate_all():
+    for o in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
+        if sum(len(p.vertices) - 2 for p in o.data.polygons) > 1500:
+            md = o.modifiers.new("lod", "DECIMATE")
+            md.ratio = 0.22
+            md.use_collapse_triangulate = True
+            bpy.context.view_layer.objects.active = o
+            while o.modifiers[0].name != "lod":
+                bpy.ops.object.modifier_move_up(modifier="lod")
+            bpy.ops.object.modifier_apply(modifier="lod")
+
+
+prepare(keep=("mud",))
+decimate_all()
+summary.update(export("kamaz_43114_game"))
 json.dump(summary, open(os.path.join(OUT, "export_summary.json"), "w"), indent=1)
 print(json.dumps(summary, indent=1))

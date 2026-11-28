@@ -361,7 +361,9 @@ namespace Breaker.Vehicle
                 var mode = (TransferMode)Mathf.Clamp(_input.SelectTransfer, 0, 2);
                 // Low range engages only when (nearly) stopped, like a real transfer case.
                 bool lowChange = (mode == TransferMode.FourLow) != (Transfer == TransferMode.FourLow);
-                if (config.Drivetrain.PartTime4WD && (!lowChange || Mathf.Abs(ForwardSpeed) < 1.5f)) Transfer = mode;
+                // Permanent drive has no 2H/4H choice, only a high and a low range (TwoHigh / FourLow).
+                bool allowed = config.Drivetrain.PartTime4WD || mode != TransferMode.FourHigh;
+                if (allowed && (!lowChange || Mathf.Abs(ForwardSpeed) < 1.5f)) Transfer = mode;
                 _input.SelectTransfer = -1;
             }
         }
@@ -417,6 +419,12 @@ namespace Breaker.Vehicle
         }
 
         public float SpeedKmh => ForwardSpeed * 3.6f;
+
+        /// <summary>The input the next physics tick will use (levels as last set; edge counters not yet consumed).</summary>
+        public DriverInput CurrentInput => _input;
+
+        /// <summary>Layers the tyres collide with.</summary>
+        public LayerMask GroundMask => groundMask;
 
         /// <summary>Wheel visual roots (read-only use).</summary>
         public Transform[] WheelVisuals => wheelVisuals;

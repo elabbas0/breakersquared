@@ -1,0 +1,556 @@
+using System.Collections.Generic;
+using System.IO;
+using Breaker.Vehicle;
+using Breaker.Vehicle.Sim;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace Breaker.EditorTools
+{
+    /// <summary>
+    /// Builds the hauler prototype: imports the truck model, assembles the Hauler prefab (sim, rig, electrics, cab,
+    /// mud), lays out a small proving ground with a mud pit, and drops a camera-only player beside the door.
+    /// Menu: Breaker ▸ Hauler ▸ Build Test Scene. Config assets are kept if they already exist.
+    /// </summary>
+    public static class HaulerTestSceneBuilder
+    {
+        private const string Root = "Assets/_Project";
+        public const string ModelPath = Root + "/Art/Vehicles/Kamaz43114/kamaz_43114_game.fbx";
+        private const string ConfigDir = Root + "/Configs/Hauler";
+        private const string SurfaceDir = Root + "/Configs/Surfaces";
+        private const string GenDir = Root + "/Generated/Hauler";
+        private const string PrefabPath = Root + "/Prefabs/Vehicles/Hauler.prefab";
+        public const string ScenePath = Root + "/Scenes/Hauler_Test.unity";
+        private const int VehicleLayer = 8;
+
+        // Model facts (tools/blender/kamaz_43114): axle spacing and the laden hub height the model is built at.
+        private const float Wheelbase12 = 3.340f;
+        private const float HubHeight = 0.590f;
+
+        [MenuItem("Breaker/Hauler/Build Test Scene", priority = 1)]
+        public static void Build()
+        {
+            if (!File.Exists(ModelPath))
+            {
+                EditorUtility.DisplayDialog("breaker² — hauler",
+                    "The truck model is missing.\n\nCopy kamaz_43114_game.fbx (from the model zip, or tools/blender/kamaz_43114/out after running export_unity.py) to:\n\n" + ModelPath +
+                    "\n\nthen run this menu item again.", "OK");
+                return;
+            }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            BuildScene();
+        }
+
+        /// <summary>Builds everything without asking anything (used by the menu item and by CI). Returns false on failure.</summary>
+        public static bool BuildScene()
+        {
+            if (!File.Exists(ModelPath))
+            {
+                Debug.LogError("[breaker²] Truck model missing: " + ModelPath);
+                return false;
+            }
+            try
+            {
+                EditorUtility.DisplayProgressBar("breaker²", "Folders", 0.05f);
+                foreach (string d in new[] { ConfigDir, SurfaceDir, GenDir + "/Materials", Root + "/Prefabs/Vehicles", Root + "/Scenes" }) EnsureFolder(d);
+
+                EditorUtility.DisplayProgressBar("breaker²", "Importing the truck model", 0.15f);
+                ConfigureModelImport();
+
+                EditorUtility.DisplayProgressBar("breaker²", "Surfaces and configs", 0.3f);
+                Surfaces surf = CreateSurfaces();
+                VehicleConfig cfg = CreateConfigs();
+
+                EditorUtility.DisplayProgressBar("breaker²", "Hauler prefab", 0.45f);
+                GameObject prefab = BuildPrefab(cfg, surf.Database);
+                if (prefab == null) return false;
+
+                EditorUtility.DisplayProgressBar("breaker²", "Scene", 0.65f);
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+                Light sun = Object.FindFirstObjectByType<Light>();
+                if (sun != null && sun.type == LightType.Directional) sun.transform.rotation = Quaternion.Euler(38f, -50f, 0f);
+                BuildGround(surf);
+
+                var truck = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                truck.transform.SetPositionAndRotation(new Vector3(0f, 0.05f, 0f), Quaternion.identity);
+                SetupPlayer(truck);
+
+                EditorUtility.DisplayProgressBar("breaker²", "Saving", 0.95f);
+                EditorSceneManager.SaveScene(scene, ScenePath);
+                AddSceneToBuild(ScenePath);
+                AssetDatabase.SaveAssets();
+                Debug.Log($"[breaker²] Built {ScenePath}. Press Play, walk to the driver's door and press F. See docs/HAULER_TESTING.md.");
+                return true;
+            }
+            finally
+            {
+                EditorUtility.ClearProgressBar();
+            }
+        }
+
+        [MenuItem("Breaker/Hauler/Reset Hauler Configs To Code Defaults", priority = 20)]
+        public static void ResetConfigs()
+        {
+            foreach (string f in new[] { "Tire_Hauler", "Suspension_HaulerFront", "Suspension_HaulerBogie", "Engine_Hauler", "Transmission_Hauler", "Vehicle_Hauler" })
+                AssetDatabase.DeleteAsset($"{ConfigDir}/{f}.asset");
+            CreateConfigs();
+            AssetDatabase.SaveAssets();
+        }
+
+        // ------------------------------------------------------------------ assets
+
+        private static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            string parent = Path.GetDirectoryName(path).Replace('\\', '/');
+            if (!string.IsNullOrEmpty(parent) && !AssetDatabase.IsValidFolder(parent)) EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
+        }
+
+        private static T LoadOrCreate<T>(string path, System.Action<T> init) where T : ScriptableObject
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (asset != null) return asset;
+            asset = ScriptableObject.CreateInstance<T>();
+            init?.Invoke(asset);
+            AssetDatabase.CreateAsset(asset, path);
+            return asset;
+        }
+
+        private static void ConfigureModelImport()
+        {
+            var importer = AssetImporter.GetAtPath(ModelPath) as ModelImporter;
+            if (importer == null) return;
+            bool dirty = false;
+            if (importer.importCameras) { importer.importCameras = false; dirty = true; }
+            if (importer.importLights) { importer.importLights = false; dirty = true; }
+            if (importer.importAnimation) { importer.importAnimation = false; dirty = true; }
+            if (importer.animationType != ModelImporterAnimationType.None) { importer.animationType = ModelImporterAnimationType.None; dirty = true; }
+            if (importer.importBlendShapes) { importer.importBlendShapes = false; dirty = true; }
+            if (importer.meshCompression != ModelImporterMeshCompression.Off) { importer.meshCompression = ModelImporterMeshCompression.Off; dirty = true; }
+            if (!importer.optimizeBones) { /* keep every bone: the rig finds them by name */ }
+            if (importer.optimizeGameObjects) { importer.optimizeGameObjects = false; dirty = true; }
+            if (importer.maxBonesPerVertex != 4) { importer.maxBonesPerVertex = 4; dirty = true; }
+            if (dirty) importer.SaveAndReimport();
+        }
+
+        private struct Surfaces
+        {
+            public SurfaceDatabase Database;
+            public PhysicsMaterial Hard, Mud, Clay, Rock;
+            public Material Ground, Concrete, MudFloor, MudTop, Clay2, Rock2, Log, Marker;
+        }
+
+        private static PhysicsMaterial PhysMat(string name, float friction)
+        {
+            string path = $"{SurfaceDir}/{name}.asset";
+            var m = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
+            if (m != null) return m;
+            m = new PhysicsMaterial(name) { dynamicFriction = friction, staticFriction = friction, bounciness = 0f };
+            AssetDatabase.CreateAsset(m, path);
+            return m;
+        }
+
+        private static SurfaceConfig Surface(string name, float grip, float rolling, float mud, Color color) =>
+            LoadOrCreate<SurfaceConfig>($"{SurfaceDir}/{name}.asset", s =>
+            {
+                s.Params = new SurfaceParams(grip, rolling);
+                s.Mud = mud;
+                s.DebugColor = color;
+            });
+
+        private static Material Mat(string name, Color color, float smoothness)
+        {
+            string path = $"{GenDir}/Materials/{name}.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m != null) return m;
+            Shader shader = Shader.Find("HDRP/Lit");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) shader = Shader.Find("Standard");
+            m = new Material(shader) { name = name };
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", color);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", smoothness);
+            AssetDatabase.CreateAsset(m, path);
+            return m;
+        }
+
+        private static Surfaces CreateSurfaces()
+        {
+            var s = new Surfaces
+            {
+                Hard = PhysMat("PM_HardPack", 0.8f),
+                Mud = PhysMat("PM_DeepMud", 0.4f),
+                Clay = PhysMat("PM_WetClay", 0.5f),
+                Rock = PhysMat("PM_Rock", 0.8f),
+                Ground = Mat("M_HardPack", new Color(0.36f, 0.31f, 0.25f), 0.12f),
+                Concrete = Mat("M_YardConcrete", new Color(0.52f, 0.52f, 0.5f), 0.2f),
+                MudFloor = Mat("M_MudFloor", new Color(0.10f, 0.075f, 0.05f), 0.3f),
+                MudTop = Mat("M_MudSurface", new Color(0.13f, 0.095f, 0.062f), 0.78f),
+                Clay2 = Mat("M_WetClay", new Color(0.30f, 0.21f, 0.14f), 0.55f),
+                Rock2 = Mat("M_Boulder", new Color(0.40f, 0.39f, 0.37f), 0.15f),
+                Log = Mat("M_Log", new Color(0.33f, 0.22f, 0.12f), 0.15f),
+                Marker = Mat("M_CourseMarker", new Color(0.85f, 0.35f, 0.08f), 0.3f),
+            };
+            SurfaceConfig hard = Surface("Surface_HardPack", 0.80f, 1.6f, 0f, new Color(0.55f, 0.45f, 0.3f));
+            SurfaceConfig mud = Surface("Surface_DeepMud", 0.36f, 9.0f, 1.0f, new Color(0.3f, 0.2f, 0.1f));
+            SurfaceConfig clay = Surface("Surface_WetClay", 0.48f, 3.5f, 0.55f, new Color(0.5f, 0.3f, 0.2f));
+            SurfaceConfig rock = Surface("Surface_Boulder", 0.85f, 1.1f, 0f, new Color(0.5f, 0.5f, 0.55f));
+            s.Database = LoadOrCreate<SurfaceDatabase>(SurfaceDir + "/SurfaceDatabase_Hauler.asset", db => { });
+            s.Database.Default = hard;
+            s.Database.Entries = new[]
+            {
+                new SurfaceDatabase.Entry { Material = s.Hard, Surface = hard },
+                new SurfaceDatabase.Entry { Material = s.Mud, Surface = mud },
+                new SurfaceDatabase.Entry { Material = s.Clay, Surface = clay },
+                new SurfaceDatabase.Entry { Material = s.Rock, Surface = rock },
+            };
+            EditorUtility.SetDirty(s.Database);
+            return s;
+        }
+
+        private static VehicleConfig CreateConfigs()
+        {
+            TireConfig tire = LoadOrCreate<TireConfig>(ConfigDir + "/Tire_Hauler.asset", t =>
+            {
+                t.Params = TireParams.HaulerOffroad;
+                t.RadialSamples = 19;
+                t.LateralColumns = 3;
+                t.SampleArcDegrees = 90f;
+                t.SampleSphereRadius = 0.08f;
+            });
+            SuspensionConfig front = LoadOrCreate<SuspensionConfig>(ConfigDir + "/Suspension_HaulerFront.asset", s => s.Params = HaulerPresets.SuspensionFront);
+            SuspensionConfig bogie = LoadOrCreate<SuspensionConfig>(ConfigDir + "/Suspension_HaulerBogie.asset", s => s.Params = HaulerPresets.SuspensionBogie);
+            EngineConfig engine = LoadOrCreate<EngineConfig>(ConfigDir + "/Engine_Hauler.asset", e => e.Params = HaulerPresets.Engine);
+            TransmissionConfig trans = LoadOrCreate<TransmissionConfig>(ConfigDir + "/Transmission_Hauler.asset", t => t.Params = HaulerPresets.Transmission);
+
+            return LoadOrCreate<VehicleConfig>(ConfigDir + "/Vehicle_Hauler.asset", v =>
+            {
+                // Origin = on the ground under the front axle, as in the model.
+                v.TotalMass = 10700f;                                   // kerb 8.74 t + about 2 t on the bed
+                v.CenterOfMass = new Vector3(0f, 1.20f, -2.30f);
+                v.InertiaBoxSize = new Vector3(2.4f, 2.0f, 7.6f);
+                v.Engine = engine;
+                v.Transmission = trans;
+                v.Drivetrain = HaulerPresets.Drivetrain;
+                v.ClutchAssist = true;
+                v.MaxSteerAngle = 28f;                                  // where the tyre meets the spring (check_rig.py)
+                v.SteerSpeed = 55f;
+                v.HighSpeedSteerFactor = 0.45f;
+                v.HighSpeedReference = 20f;
+                v.DragCoefficient = 0.9f;
+                v.FrontalArea = 6.6f;
+                v.SideDragCoefficient = 1.1f;
+                v.SideArea = 16f;
+                v.ForceApplicationHeight = 0.3f;
+                float fTop = HubHeight + HaulerPresets.SuspensionFront.Travel - 0.081f;     // hub at full bump: rest height + remaining travel
+                float bTop = HubHeight + HaulerPresets.SuspensionBogie.Travel - 0.070f;
+                v.Axles = new[]
+                {
+                    new AxleSetup { Name = "Front", PositionZ = 0f, HalfTrack = 1.005f, StrutTopHeight = fTop, Tire = tire, Suspension = front, SteerFactor = 1f,
+                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 11000f, HandbrakeTorque = 0f },
+                    new AxleSetup { Name = "Middle", PositionZ = -3.340f, HalfTrack = 1.005f, StrutTopHeight = bTop, Tire = tire, Suspension = bogie, SteerFactor = 0f,
+                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 13000f, HandbrakeTorque = 14000f },
+                    new AxleSetup { Name = "Rear", PositionZ = -4.660f, HalfTrack = 1.005f, StrutTopHeight = bTop, Tire = tire, Suspension = bogie, SteerFactor = 0f,
+                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 13000f, HandbrakeTorque = 14000f },
+                };
+            });
+        }
+
+        // ------------------------------------------------------------------ prefab
+
+        private static Transform FindDeep(Transform root, string name)
+        {
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name == name) return t;
+            return null;
+        }
+
+        private static GameObject BuildPrefab(VehicleConfig cfg, SurfaceDatabase db)
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
+            if (asset == null) { Debug.LogError("[breaker²] Could not load " + ModelPath); return null; }
+
+            var root = new GameObject("Hauler");
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(asset);
+            model.name = "Model";
+            model.transform.SetParent(root.transform, false);
+
+            // Align the model to the vehicle frame from its own bones, so nothing depends on how the FBX axes came in.
+            Transform a1 = FindDeep(model.transform, "axle_1"), a2 = FindDeep(model.transform, "axle_2"), a3 = FindDeep(model.transform, "axle_3");
+            Transform fl = FindDeep(model.transform, "wheel_FL"), fr = FindDeep(model.transform, "wheel_FR");
+            if (a1 == null || a2 == null || a3 == null || fl == null || fr == null)
+            {
+                Debug.LogError("[breaker²] The model has no axle_1/axle_2/axle_3/wheel_FL/wheel_FR bones: wrong FBX, or bones were stripped on import.");
+                Object.DestroyImmediate(root);
+                return null;
+            }
+            Vector3 fwd = (a1.position - a3.position).normalized;
+            Vector3 right = (fr.position - fl.position).normalized;
+            Vector3 up = Vector3.Cross(fwd, right).normalized;
+            model.transform.rotation = Quaternion.Inverse(Quaternion.LookRotation(fwd, up)) * model.transform.rotation;
+            float scale = Wheelbase12 / Mathf.Max(1e-4f, Vector3.Distance(a1.position, a2.position));
+            if (Mathf.Abs(scale - 1f) > 0.002f) model.transform.localScale *= scale;
+            Vector3 mid = 0.5f * (fl.position + fr.position);
+            model.transform.position += new Vector3(0f, HubHeight, 0f) - mid;
+            Debug.Log($"[breaker²] Model aligned: scale ×{scale:0.###}, track {Vector3.Distance(fl.position, fr.position):0.###} m, front hub height {0.5f * (fl.position.y + fr.position.y):0.###} m.");
+
+            var body = root.AddComponent<Rigidbody>();
+            body.mass = cfg.TotalMass;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+
+            // Body collision: three boxes (frame, cab, platform). Wheels have no colliders; the sim casts for them.
+            Box(root, "Col_Frame", new Vector3(0f, 1.04f, -2.30f), new Vector3(0.95f, 0.34f, 7.7f));
+            Box(root, "Col_Cab", new Vector3(0f, 2.06f, 0.30f), new Vector3(2.28f, 1.72f, 1.86f));
+            Box(root, "Col_Bed", new Vector3(0f, 1.66f, -3.79f), new Vector3(2.42f, 0.46f, 4.84f));
+            Box(root, "Col_Bumper", new Vector3(0f, 1.0f, 1.57f), new Vector3(2.26f, 0.24f, 0.10f));
+
+            var seat = new GameObject("Seat_Driver").transform;
+            seat.SetParent(root.transform, false);
+            seat.localPosition = new Vector3(-0.66f, 2.40f, 0.17f);            // driver's eye point (left-hand drive)
+
+            // Camera on the gear lever for the gear indicator.
+            var leverCamGo = new GameObject("GearLeverCamera");
+            leverCamGo.transform.SetParent(root.transform, false);
+            leverCamGo.transform.localPosition = new Vector3(0.22f, 2.30f, 0.02f);
+            leverCamGo.transform.localRotation = Quaternion.LookRotation(new Vector3(-0.27f, 2.02f, 0.47f) - leverCamGo.transform.localPosition, Vector3.up);
+            var leverCam = leverCamGo.AddComponent<Camera>();
+            leverCam.fieldOfView = 40f;
+            leverCam.nearClipPlane = 0.05f;
+            leverCam.farClipPlane = 60f;
+            leverCam.enabled = false;
+
+            var controller = root.AddComponent<VehicleController>();
+            controller.EditorAssign(cfg, db, new Transform[0], seat, ~(1 << VehicleLayer) & ~(1 << 2));
+            var rig = root.AddComponent<VehicleRig>();
+            rig.Model = model.transform;
+            rig.Vehicle = controller;
+            var electrics = root.AddComponent<VehicleElectrics>();
+            electrics.Model = model.transform;
+            electrics.Vehicle = controller;
+            var cabin = root.AddComponent<VehicleCabin>();
+            cabin.Vehicle = controller;
+            cabin.Rig = rig;
+            cabin.Electrics = electrics;
+            var mud = root.AddComponent<VehicleMud>();
+            mud.Vehicle = controller;
+            mud.Model = model.transform;
+            var input = root.AddComponent<HaulerDriverInput>();
+            input.Cabin = cabin;
+            input.Electrics = electrics;
+
+            SetLayerRecursive(root, VehicleLayer);
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+            Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static void Box(GameObject root, string name, Vector3 center, Vector3 size)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(root.transform, false);
+            go.transform.localPosition = center;
+            go.AddComponent<BoxCollider>().size = size;
+        }
+
+        private static void SetLayerRecursive(GameObject go, int layer)
+        {
+            go.layer = layer;
+            foreach (Transform child in go.transform) SetLayerRecursive(child.gameObject, layer);
+        }
+
+        // ------------------------------------------------------------------ world
+
+        private static GameObject Slab(Transform parent, string name, float x0, float x1, float z0, float z1, float top, float thickness, Material mat, PhysicsMaterial pm, bool collide = true)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0.5f * (x0 + x1), top - 0.5f * thickness, 0.5f * (z0 + z1));
+            go.transform.localScale = new Vector3(Mathf.Abs(x1 - x0), thickness, Mathf.Abs(z1 - z0));
+            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            var col = go.GetComponent<Collider>();
+            if (!collide) Object.DestroyImmediate(col);
+            else col.sharedMaterial = pm;
+            go.isStatic = true;
+            return go;
+        }
+
+        private static GameObject Convex(Transform parent, PrimitiveType type, string name, Vector3 pos, Quaternion rot, Vector3 scale, Material mat, PhysicsMaterial pm)
+        {
+            GameObject go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.SetLocalPositionAndRotation(pos, rot);
+            go.transform.localScale = scale;
+            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            var mc = go.AddComponent<MeshCollider>();
+            mc.convex = true;
+            mc.sharedMaterial = pm;
+            go.isStatic = true;
+            return go;
+        }
+
+        private static void BuildGround(Surfaces s)
+        {
+            Transform world = new GameObject("ProvingGround").transform;
+
+            // Hard-pack field with a rectangular hole for the mud pit (x 12..22, z -6..34).
+            const float px0 = 12f, px1 = 22f, pz0 = -6f, pz1 = 34f, depth = 0.38f;
+            Slab(world, "Field_West", -150f, px0, -150f, 150f, 0f, 1f, s.Ground, s.Hard);
+            Slab(world, "Field_East", px1, 150f, -150f, 150f, 0f, 1f, s.Ground, s.Hard);
+            Slab(world, "Field_South", px0, px1, -150f, pz0, 0f, 1f, s.Ground, s.Hard);
+            Slab(world, "Field_North", px0, px1, pz1, 150f, 0f, 1f, s.Ground, s.Hard);
+            Slab(world, "Yard", -7f, 7f, -9f, 9f, 0.012f, 0.012f, s.Concrete, s.Hard, false);
+
+            // Mud pit: firm floor 0.38 m down, ramps at both ends, and a glossy mud surface the wheels sink through.
+            Transform pit = new GameObject("MudPit").transform;
+            pit.SetParent(world, false);
+            Slab(pit, "Floor", px0, px1, pz0 + 4f, pz1 - 4f, -depth, 1f, s.MudFloor, s.Mud);
+            foreach (var (z, sign) in new[] { (pz0, 1f), (pz1, -1f) })
+            {
+                float len = Mathf.Sqrt(4f * 4f + depth * depth);
+                float ang = Mathf.Atan2(depth, 4f) * Mathf.Rad2Deg;
+                GameObject ramp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                ramp.name = sign > 0f ? "Ramp_In" : "Ramp_Out";
+                ramp.transform.SetParent(pit, false);
+                ramp.transform.localScale = new Vector3(px1 - px0, 1f, len);
+                ramp.transform.localRotation = Quaternion.Euler(sign * ang, 0f, 0f);
+                Vector3 topMid = new Vector3(0.5f * (px0 + px1), -0.5f * depth, z + sign * 2f);
+                ramp.transform.localPosition = topMid - ramp.transform.localRotation * Vector3.up * 0.5f;
+                ramp.GetComponent<MeshRenderer>().sharedMaterial = s.MudFloor;
+                ramp.GetComponent<Collider>().sharedMaterial = s.Mud;
+                ramp.isStatic = true;
+            }
+            Slab(pit, "MudSurface", px0, px1, pz0 + 0.6f, pz1 - 0.6f, -0.05f, 0.02f, s.MudTop, s.Mud, false);
+
+            // Wet clay strip: slippery and it cakes the tyres, but no sinking.
+            Slab(world, "WetClay", 26f, 34f, -6f, 34f, 0.015f, 0.3f, s.Clay2, s.Clay);
+
+            // Articulation logs: alternate sides so each axle twists against the next.
+            Transform logs = new GameObject("ArticulationLogs").transform;
+            logs.SetParent(world, false);
+            for (int i = 0; i < 10; i++)
+            {
+                float z = 14f + i * 2.4f;
+                float x = -12f + ((i & 1) == 0 ? -1.0f : 1.0f);
+                Convex(logs, PrimitiveType.Cylinder, "Log_" + i, new Vector3(x, 0.05f, z), Quaternion.Euler(0f, 0f, 90f), new Vector3(0.46f, 1.1f, 0.46f), s.Log, s.Hard);
+            }
+
+            // Boulder field.
+            Transform rocks = new GameObject("Boulders").transform;
+            rocks.SetParent(world, false);
+            var rng = new System.Random(4310);
+            for (int i = 0; i < 46; i++)
+            {
+                float x = -30f + (float)rng.NextDouble() * 9f;
+                float z = 10f + (float)rng.NextDouble() * 30f;
+                float r = 0.35f + (float)rng.NextDouble() * 0.55f;
+                var sc = new Vector3(r * (0.8f + (float)rng.NextDouble() * 0.6f), r * (0.45f + (float)rng.NextDouble() * 0.35f), r * (0.8f + (float)rng.NextDouble() * 0.6f));
+                Convex(rocks, PrimitiveType.Sphere, "Boulder_" + i, new Vector3(x, sc.y * 0.12f, z),
+                       Quaternion.Euler((float)rng.NextDouble() * 20f, (float)rng.NextDouble() * 360f, (float)rng.NextDouble() * 20f), sc, s.Rock2, s.Rock);
+            }
+
+            // A 20 % climb with a flat top, and a 25 % side slope to cross.
+            Transform hills = new GameObject("Slopes").transform;
+            hills.SetParent(world, false);
+            Hill(hills, "Climb", new Vector3(0f, 0f, 55f), 12f, 18f, 0.20f, s);
+            GameObject side = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            side.name = "SideSlope";
+            side.transform.SetParent(hills, false);
+            side.transform.localScale = new Vector3(14f, 1f, 40f);
+            side.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan(0.25f) * Mathf.Rad2Deg);
+            side.transform.localPosition = new Vector3(-48f, 1.2f, 20f);
+            side.GetComponent<MeshRenderer>().sharedMaterial = s.Ground;
+            side.GetComponent<Collider>().sharedMaterial = s.Hard;
+            side.isStatic = true;
+
+            // Kerb-height steps: 10, 20 and 30 cm.
+            for (int i = 0; i < 3; i++)
+                Slab(world, "Step_" + (i + 1) * 10, 40f, 46f, -30f + i * 9f, -27f + i * 9f, 0.1f * (i + 1), 0.1f * (i + 1) + 0.5f, s.Concrete, s.Hard);
+
+            foreach (var (label, pos) in new[] { ("MUD", new Vector3(11f, 0f, -8f)), ("CLAY", new Vector3(25f, 0f, -8f)), ("LOGS", new Vector3(-9f, 0f, 12f)), ("ROCKS", new Vector3(-19f, 0f, 9f)) })
+            {
+                GameObject post = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                post.name = "Marker_" + label;
+                post.transform.SetParent(world, false);
+                post.transform.localScale = new Vector3(0.12f, 1.6f, 0.12f);
+                post.transform.localPosition = pos + Vector3.up * 0.8f;
+                post.GetComponent<MeshRenderer>().sharedMaterial = s.Marker;
+                post.isStatic = true;
+            }
+        }
+
+        private static void Hill(Transform parent, string name, Vector3 at, float width, float run, float grade, Surfaces s)
+        {
+            float rise = run * grade;
+            float len = Mathf.Sqrt(run * run + rise * rise);
+            float ang = Mathf.Atan(grade) * Mathf.Rad2Deg;
+            for (int dir = -1; dir <= 1; dir += 2)
+            {
+                GameObject ramp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                ramp.name = name + (dir < 0 ? "_Up" : "_Down");
+                ramp.transform.SetParent(parent, false);
+                ramp.transform.localScale = new Vector3(width, 1f, len);
+                ramp.transform.localRotation = Quaternion.Euler(dir < 0 ? -ang : ang, 0f, 0f);
+                Vector3 topMid = at + new Vector3(0f, 0.5f * rise, dir * (0.5f * run + 4f));
+                ramp.transform.localPosition = topMid - ramp.transform.localRotation * Vector3.up * 0.5f;
+                ramp.GetComponent<MeshRenderer>().sharedMaterial = s.Ground;
+                ramp.GetComponent<Collider>().sharedMaterial = s.Hard;
+                ramp.isStatic = true;
+            }
+            Slab(parent, name + "_Top", at.x - width * 0.5f, at.x + width * 0.5f, at.z - 4f, at.z + 4f, rise, rise + 0.5f, s.Ground, s.Hard);
+        }
+
+        private static void SetupPlayer(GameObject truck)
+        {
+            var controller = truck.GetComponent<VehicleController>();
+            Camera cam = Camera.main;
+            if (cam == null)
+            {
+                var go = new GameObject("Main Camera") { tag = "MainCamera" };
+                cam = go.AddComponent<Camera>();
+            }
+            cam.nearClipPlane = 0.06f;
+            cam.farClipPlane = 3000f;
+            cam.fieldOfView = 70f;
+            var seatCam = cam.gameObject.AddComponent<FirstPersonCamera>();
+            seatCam.Target = controller;
+            seatCam.enabled = false;
+
+            var player = new GameObject("Player");
+            player.transform.position = truck.transform.TransformPoint(new Vector3(-3.4f, 0.1f, 1.2f));
+            player.transform.rotation = Quaternion.LookRotation(truck.transform.right, Vector3.up);
+            var cc = player.AddComponent<CharacterController>();
+            cc.height = 1.8f;
+            cc.radius = 0.3f;
+            cc.center = new Vector3(0f, 0.9f, 0f);
+            cc.stepOffset = 0.35f;
+            cc.slopeLimit = 50f;
+            var rig = player.AddComponent<PlayerRig>();
+            rig.View = cam;
+            rig.SeatCamera = seatCam;
+            rig.Vehicle = controller;
+            rig.Driver = truck.GetComponent<HaulerDriverInput>();
+
+            var hud = cam.gameObject.AddComponent<GearIndicator>();
+            hud.Vehicle = controller;
+            hud.Player = rig;
+            Transform lever = truck.transform.Find("GearLeverCamera");
+            if (lever != null) hud.LeverCamera = lever.GetComponent<Camera>();
+            cam.transform.SetPositionAndRotation(player.transform.position + Vector3.up * 1.68f, player.transform.rotation);
+        }
+
+        private static void AddSceneToBuild(string path)
+        {
+            var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+            foreach (var sc in scenes) if (sc.path == path) return;
+            scenes.Insert(0, new EditorBuildSettingsScene(path, true));
+            EditorBuildSettings.scenes = scenes.ToArray();
+        }
+    }
+}
