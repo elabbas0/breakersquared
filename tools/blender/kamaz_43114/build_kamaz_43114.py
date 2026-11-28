@@ -53,7 +53,7 @@ BED_HALF_W = 1.2125                   # [dim] 2425 over the boards, 2320 inside
 BED_FLOOR = 1.525                     # [side] 1570* at kerb height, drawn laden
 BOARD_TOP = 1.870                     # [side]
 TILT_X0, TILT_X1 = -1.320, -6.350     # [side]
-TILT_EAVE, TILT_SHOULDER, TILT_RIDGE = 2.540, 3.035, 3.210   # [rear]/[front]
+TILT_EAVE, TILT_SHOULDER, TILT_RIDGE = 2.540, 3.035, 3.195   # ridge: 3.18 in the side view, 3.21 in the front view   # [rear]/[front]
 SPARE_C = (-0.970, -0.600, 1.845)     # [top] x -0.76..-1.18, y -1.22..+0.02; [side] z 1.22..2.47
 STACK_XY = (-0.752, 0.278)            # [side] pipe x -0.685..-0.82; [front]/[rear] y +0.28
 STACK_TOP = 3.290                     # [dim] 3290*
@@ -190,7 +190,9 @@ bump_prof = [(FRONT_X - 0.045, -1.132), (FRONT_X - 0.012, -0.80), (FRONT_X, -0.3
 bumper = K.prism("front_bumper", bump_prof, 0.885, 1.120, WHITE, axis="z", bev=0.012)
 add(bumper, "frame")
 for s, n in ((1, "L"), (-1, "R")):
-    br = K.box(f"bumper_bracket_{n}", (1.12, FRONT_X - 0.10), (s * 0.5625 - 0.05, s * 0.5625 + 0.05), (0.875, 1.04), FRAME_BLACK, 0.008)
+    br = K.join(f"bumper_bracket_{n}", [
+        K.box("b", (1.12, FRONT_X - 0.10), (s * 0.5625 - 0.05, s * 0.5625 + 0.05), (0.875, 1.04), STEEL, 0.008),
+        K.box("horn", (1.02, 1.20), (s * (FRAME_HALF_W - 0.02), s * 0.62), (0.915, 1.035), STEEL, 0.008)])      # gusset from the rail end to the bracket
     add(br, "frame", sub=True)
     eye = K.join(f"tow_eye_{n}", [K.box("e", (FRONT_X - 0.10, FRONT_X - 0.02), (s * 0.5625 - 0.035, s * 0.5625 + 0.035), (1.12, 1.132), STEEL),
                                   K.cyl("e", (FRONT_X - 0.055, s * 0.5625, 1.12), (FRONT_X - 0.055, s * 0.5625, 1.16), 0.02, STEEL, 12)])
@@ -239,6 +241,10 @@ def tank(name, x0, x1, y0, y1, z0, z1, cap_y):
     for xs in (x0 + 0.13 * (1 if x1 > x0 else -1), x1 - 0.13 * (1 if x1 > x0 else -1)):   # straps [side]
         sec2 = K.rounded_rect(abs(y1 - y0) + 0.012, z1 - z0 + 0.012, 0.08, 6, (y0 + y1) / 2, (z0 + z1) / 2)
         parts.append(K.prism("s", sec2, xs - 0.022, xs + 0.022, STEEL, axis="x"))
+    yin = y0 if abs(y0) < abs(y1) else y1          # inboard face: carried on two arms from the frame rail
+    sg = 1 if yin > 0 else -1
+    for xs in (x0 + 0.13 * (1 if x1 > x0 else -1), x1 - 0.13 * (1 if x1 > x0 else -1)):
+        parts.append(K.box("arm", (xs - 0.03, xs + 0.03), (sg * (FRAME_HALF_W - 0.01), yin + sg * 0.03), (0.93, 0.99), FRAME_BLACK, 0.006))
     xc = (x0 + x1) / 2
     parts.append(K.cyl("neck", (xc, cap_y, z1 - 0.03), (xc, cap_y, z1 + 0.035), 0.05, STEEL, 16))
     t = K.join(name, parts)
@@ -257,7 +263,8 @@ for i, (x, z) in enumerate(((-2.36, 1.03), (-2.59, 1.03), (-2.475, 0.83))):
     r = K.lathe(f"air_reservoir_{i}", [(0.50, 0.0), (0.50, 0.07), (0.53, 0.112), (0.56, 0.117), (1.07, 0.117), (1.10, 0.112), (1.13, 0.07), (1.13, 0.0)],
                 FRAME_BLACK, origin=(x, 0, z), axis=(0, 1, 0), seg=24)
     add(r, "frame")
-strap = K.box("air_reservoir_bracket", (-2.66, -2.29), (0.62, 0.66), (0.72, 1.165), STEEL, 0.004)
+strap = K.join("air_reservoir_bracket", [K.box("p", (-2.66, -2.29), (0.62, 0.66), (0.72, 1.165), STEEL, 0.004)] +
+               [K.box("arm", (xx - 0.03, xx + 0.03), (FRAME_HALF_W - 0.01, 0.64), (1.10, 1.155), STEEL, 0.004) for xx in (-2.36, -2.59)])
 add(strap, "frame", sub=True)
 
 # Air/brake lines and the wiring loom clipped along the left rail (chassis sheet note 4: not drawn there; routed as on the vehicle)
@@ -299,7 +306,7 @@ exh = K.join("exhaust", [K.tube("p", [(0.30, -0.33, 1.05), (0.62, -0.36, 0.92), 
                          K.cyl("m", (0.80, -0.80, 0.79), (0.80, 0.10, 0.79), 0.095, STEEL, 20),
                          K.tube("t", [(0.80, -0.80, 0.79), (0.78, -0.92, 0.77), (0.76, -1.00, 0.72)], 0.04, STEEL, 10)])
 add(exh, "frame")
-tcase = K.join("transfer_case", [K.box("t", (-2.20, -1.73), (-0.20, 0.24), (0.55, 0.98), ENGINE, 0.05),
+tcase = K.join("transfer_case", [K.box("t", (-2.20, -1.73), (-0.20, 0.24), (0.515, 0.98), ENGINE, 0.05),
                                  K.cyl("t", (-2.24, 0.0, 0.70), (-1.70, 0.0, 0.70), 0.10, ENGINE, 16),
                                  K.cyl("t", (-1.70, 0.17, 0.62), (-1.60, 0.17, 0.62), 0.07, ENGINE, 16)])   # [side] x -1.73..-2.2, z 0.53..0.98
 add(tcase, "frame")
@@ -706,22 +713,39 @@ sl = K.join("searchlight_head", [K.lathe("b", [(-0.07, 0.0), (-0.06, 0.04), (-0.
 add(sl, "searchlight")
 
 # Mirrors [front]: left head y 1.19..1.36, z 2.12..2.48; right: main y -1.43..-1.26, z 2.06..2.40 plus a small one above. [side] x ~1.06..1.10
+def cab_half_width(z):
+    """Half-width of the cab skin at height z (same law as tumble())."""
+    if z <= 2.055:
+        return CAB_HALF_W
+    f = 1.0 - 0.106 * min(1.0, (z - 2.055) / 0.605)
+    if z > 2.70:
+        f *= 1.0 - 0.045 * min(1.0, (z - 2.70) / 0.20) ** 2
+    return CAB_HALF_W * f
+
+
+MIRROR_MOUNTS = []      # (name, point) checked against the cab skin after the build
+
+
 def mirror_set(sn, s, y_in, y_out, heads):
-    """C-shaped tubular bracket bolted to the cab at the belt line and at the door top, with the mirror heads
-    clamped on its vertical post. Mount points lie on the cab skin (half-width 1.13 at the belt, 1.03 at z 2.58)."""
+    """C-shaped tubular bracket with the mirror heads clamped on its vertical post. Mounts: on the cab side just
+    below the belt line, and on the windscreen pillar near the top of the door. The pillar leans back, so the upper
+    mount sits at x = ws_x(z) - 0.03, not above the lower one."""
     mb = f"mirror_{sn}"
     ya = (y_in + y_out) / 2
-    lo, hi = (1.085, s * 1.128, 2.035), (1.060, s * 1.028, 2.585)
+    z_up = 2.50
+    lo = Vector((1.095, s * cab_half_width(1.99), 1.99))
+    hi = Vector((ws_x(z_up) - 0.030, s * cab_half_width(z_up), z_up))
+    MIRROR_MOUNTS.extend(((f"mirror_{sn}_lower", lo.copy()), (f"mirror_{sn}_upper", hi.copy())))
     rig.bone(mb, (1.07, s * 1.13, 2.30), "cab", axis=(0, 0, 1), limits=dict(fold_deg=(-80, 80)))
     post_x = 1.115
     z_lo, z_hi = min(h[0] for h in heads) - 0.06, max(h[1] for h in heads) + 0.05
+    out = Vector((0, s, 0))
     arm = K.join(f"mirror_arm_{sn}", [
-        K.tube("a", [lo, (1.10, s * (ya - 0.10), z_lo + 0.01), (post_x, s * (ya - 0.02), z_lo), (post_x, s * ya, z_lo + 0.03),
-                     (post_x, s * ya, z_hi - 0.03), (post_x, s * (ya - 0.02), z_hi), (1.09, s * (ya - 0.12), z_hi + 0.01), hi], 0.013, PLASTIC, 10),
-        K.tube("stay", [(1.075, s * 1.10, 2.30), (post_x, s * ya, (z_lo + z_hi) / 2)], 0.009, PLASTIC, 8),       # diagonal stay
-        K.box("plate", (lo[0] - 0.035, lo[0] + 0.035), (lo[1] - s * 0.004, lo[1] + s * 0.012), (lo[2] - 0.035, lo[2] + 0.035), PLASTIC, 0.004),
-        K.box("plate", (hi[0] - 0.035, hi[0] + 0.035), (hi[1] - s * 0.004, hi[1] + s * 0.014), (hi[2] - 0.035, hi[2] + 0.035), PLASTIC, 0.004),
-        K.box("plate", (1.04, 1.11), (s * 1.094, s * 1.108), (2.265, 2.335), PLASTIC, 0.004)])
+        K.tube("a", [tuple(lo - out * 0.004), (1.10, s * (ya - 0.10), z_lo + 0.01), (post_x, s * (ya - 0.02), z_lo), (post_x, s * ya, z_lo + 0.03),
+                     (post_x, s * ya, z_hi - 0.03), (post_x, s * (ya - 0.02), z_hi), (1.07, s * (ya - 0.10), z_hi - 0.005), tuple(hi - out * 0.004)], 0.013, PLASTIC, 10),
+        K.tube("stay", [tuple(lo + Vector((0.0, -s * 0.004, 0.02))), (post_x, s * ya, (z_lo + z_hi) / 2)], 0.009, PLASTIC, 8),       # diagonal stay
+        K.box("plate", (lo.x - 0.04, lo.x + 0.04), (lo.y - s * 0.006, lo.y + s * 0.012), (lo.z - 0.045, lo.z + 0.045), PLASTIC, 0.004),
+        K.box("plate", (hi.x - 0.03, hi.x + 0.03), (hi.y - s * 0.012, hi.y + s * 0.014), (hi.z - 0.04, hi.z + 0.04), PLASTIC, 0.004)])
     add(arm, mb)
     for k, (z0, z1, w) in enumerate(heads):
         zc = (z0 + z1) / 2
@@ -733,6 +757,17 @@ def mirror_set(sn, s, y_in, y_out, heads):
 
 mirror_set("L", 1, 1.19, 1.36, [(2.12, 2.48, 0.17)])
 mirror_set("R", -1, 1.26, 1.43, [(2.06, 2.40, 0.17), (2.42, 2.58, 0.15)])
+_bm = _b = None
+import bmesh as _bmesh_m
+from mathutils.bvhtree import BVHTree as _BVH
+_bm = _bmesh_m.new()
+for _o in (shell, doors["L"], doors["R"]):
+    _bm.from_mesh(_o.data)
+_skin = _BVH.FromBMesh(_bm)
+_bm.free()
+for _n, _p in MIRROR_MOUNTS:
+    _d = _skin.find_nearest(_p)[3]
+    assert _d < 0.015, f"{_n} mount is {_d * 1000:.0f} mm off the cab skin"
 
 # ---------------------------------------------------------------------------------------------- cab surface detail
 # Pressings, rails and hinges that the outline cannot show; positions follow the line work of the side/top/front views.
