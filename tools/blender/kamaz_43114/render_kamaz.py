@@ -314,6 +314,13 @@ def shot_cab(p):
     camera((3.9, 2.9, 1.95), (0.55, 0.25, 1.75), 50)
 
 
+def shot_mirrors(p):
+    """Both mirror brackets and the bumper carriers, from the front-right."""
+    setup(30, 105)
+    studio(p)
+    camera((4.6, -3.1, 2.35), (0.9, -0.2, 1.75), 42)
+
+
 def shot_chassis(p):
     setup(26, 80)
     studio(p)

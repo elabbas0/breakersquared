@@ -9,7 +9,7 @@ Usage: python check_rig.py <kamaz_43114.blend>
    everything that does not move with the axle (cab, fenders, steps, frame, springs' hangers, tanks).
    Writes wheel_clearance.json: per steer angle, the bump travel available before first contact. The game must
    clamp suspension travel/steer lock to it.
-4. Attachment: every part must touch (or sit within 6 mm of) another part: nothing may float.
+4. Attachment: every part must be connected to the frame rails through a chain of touching parts (6 mm tolerance).
 """
 import json
 import math
@@ -157,40 +157,49 @@ if table[26] < 60:
     fails.append(f"only {table[26]} mm of bump travel at full lock")
 
 # ----------------------------------------------------------------------------------------------- 4. nothing floats
+# Parts are nodes, "touching" (overlapping or within GAP) is an edge. Everything must be reachable from the frame
+# rails, so a group of parts that only hold on to each other is caught too.
 p = kz_pose.load(BLEND)
 p.apply()
 objs = [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.name.startswith("mud_")]
-info = []
+GAP = 0.006
+info = {}
 for o in objs:
     pts = world_verts(o)
     lo = Vector((min(v.x for v in pts), min(v.y for v in pts), min(v.z for v in pts)))
     hi = Vector((max(v.x for v in pts), max(v.y for v in pts), max(v.z for v in pts)))
-    info.append((o, lo, hi, pts))
-GAP = 0.006          # parts closer than this count as joined (paint gaps, seals)
+    info[o.name] = (o, lo, hi, pts[::max(1, len(pts) // 500)])
 trees = {}
-floating = []
-for o, lo, hi, pts in info:
-    touching = False
-    for o2, lo2, hi2, _ in info:
-        if o2 is o or any(lo[i] > hi2[i] + GAP or hi[i] < lo2[i] - GAP for i in range(3)):
-            continue
-        if o2.name not in trees:
-            trees[o2.name] = world_bvh([o2])
-        t2 = trees[o2.name]
-        if o.name not in trees:
-            trees[o.name] = world_bvh([o])
-        if trees[o.name].overlap(t2):
-            touching = True
-            break
-        step = max(1, len(pts) // 400)
-        if any((lambda r: r[0] is not None and r[3] <= GAP)(t2.find_nearest(v, GAP)) for v in pts[::step]):
-            touching = True
-            break
-    if not touching:
-        floating.append(o.name)
-print(f"[4] attachment: {len(objs)} parts tested, floating: {floating if floating else 'none'}")
+
+
+def tree_of(name):
+    if name not in trees:
+        trees[name] = world_bvh([info[name][0]])
+    return trees[name]
+
+
+def touching(a, b):
+    _, lo, hi, pts = info[a]
+    _, lo2, hi2, pts2 = info[b]
+    if any(lo[i] > hi2[i] + GAP or hi[i] < lo2[i] - GAP for i in range(3)):
+        return False
+    ta, tb = tree_of(a), tree_of(b)
+    if ta.overlap(tb):
+        return True
+    return any(tb.find_nearest(v, GAP)[0] is not None for v in pts) or any(ta.find_nearest(v, GAP)[0] is not None for v in pts2)
+
+
+names = list(info)
+reached, frontier = {"frame_rails"}, ["frame_rails"]
+while frontier:
+    cur = frontier.pop()
+    for n in names:
+        if n not in reached and touching(cur, n):
+            reached.add(n); frontier.append(n)
+floating = sorted(n for n in names if n not in reached)
+print(f"[4] attachment: {len(names)} parts, {len(reached)} connected to the frame, not connected: {floating if floating else 'none'}")
 if floating:
-    fails.append(f"{len(floating)} floating part(s): {', '.join(floating[:8])}")
+    fails.append(f"{len(floating)} part(s) not connected to the frame: {', '.join(floating[:10])}")
 
 print("RESULT:", "PASS" if not fails else "FAIL: " + "; ".join(fails))
 sys.exit(1 if fails else 0)

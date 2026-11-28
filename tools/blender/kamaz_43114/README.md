@@ -17,7 +17,7 @@ than a 4310 from memory. Visible differences from a 4310: high-roof sleeper cab,
 | `tire_solver.py` | Soft-tyre carcass solver, pure Python. Reference for `Assets/_Project/Scripts/Vehicle/Sim/TireCarcass.cs`. |
 | `kz_pose.py` | Poses the rig the way the game will (steering, axles, bogie, shafts, hinges, tyres on terrain). |
 | `compare_reference.py`, `refmeasure.py`, `refgrid.py` | Reference measuring and silhouette comparison. |
-| `check_rig.py` | Functional checks: skinning, tyres, wheel clearance, nothing floating. |
+| `check_rig.py` | Functional checks: skinning, tyre settling, wheel clearance through full lock, every part connected to the frame. |
 | `render_kamaz.py` | Beauty, rig and tyre renders (Cycles CPU). |
 | `export_unity.py` | FBX/GLB export for Unity plus a decimated LOD. |
 | `run_check.sh` | Build + compare in one step. |
@@ -50,10 +50,10 @@ Silhouette match against the truck four-view (red/blue diff images are written b
 
 | View | IoU |
 |---|---|
-| Side | 0.963 |
-| Front | 0.960 |
-| Rear | 0.963 |
-| Top | 0.953 |
+| Side | 0.966 |
+| Front | 0.959 |
+| Rear | 0.964 |
+| Top | 0.952 |
 
 Known disagreements inside the reference, and how they were resolved:
 
