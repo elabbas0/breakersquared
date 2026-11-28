@@ -103,7 +103,7 @@ namespace Breaker.Vehicle.Sim
         public float Ratio(int wheel) => MathX.Clamp(Pressure[wheel] / Nominal, 0.1f, 1.25f);
 
         /// <summary>Radial and carcass stiffness multiplier: part carcass, part air.</summary>
-        public static float StiffnessScale(float ratio) => 0.38f + 0.62f * ratio;
+        public static float StiffnessScale(float ratio) => 0.26f + 0.74f * ratio;
 
         /// <summary>
         /// μ multiplier. A flatter tyre has a longer patch: on soft or loose ground it bites much harder; on hard

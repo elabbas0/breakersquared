@@ -20,6 +20,8 @@ namespace Breaker.EditorTools
         private const string ConfigDir = Root + "/Configs/Hauler";
         private const string SurfaceDir = Root + "/Configs/Surfaces";
         private const string GenDir = Root + "/Generated/Hauler";
+        private const string AudioDir = Root + "/Audio/Vehicles/Hauler";
+        private const string SmokeTexturePath = Root + "/Art/Effects/smoke_puff.png";
         private const string PrefabPath = Root + "/Prefabs/Vehicles/Hauler.prefab";
         public const string ScenePath = Root + "/Scenes/Hauler_Test.unity";
         private const int VehicleLayer = 8;
@@ -332,17 +334,6 @@ namespace Breaker.EditorTools
             seat.SetParent(root.transform, false);
             seat.localPosition = new Vector3(-0.66f, 2.40f, 0.17f);            // driver's eye point (left-hand drive)
 
-            // Camera on the gear lever for the gear indicator.
-            var leverCamGo = new GameObject("GearLeverCamera");
-            leverCamGo.transform.SetParent(root.transform, false);
-            leverCamGo.transform.localPosition = new Vector3(0.22f, 2.30f, 0.02f);
-            leverCamGo.transform.localRotation = Quaternion.LookRotation(new Vector3(-0.27f, 2.02f, 0.47f) - leverCamGo.transform.localPosition, Vector3.up);
-            var leverCam = leverCamGo.AddComponent<Camera>();
-            leverCam.fieldOfView = 40f;
-            leverCam.nearClipPlane = 0.05f;
-            leverCam.farClipPlane = 60f;
-            leverCam.enabled = false;
-
             var controller = root.AddComponent<VehicleController>();
             controller.EditorAssign(cfg, db, new Transform[0], seat, ~(1 << VehicleLayer) & ~(1 << 2));
             var rig = root.AddComponent<VehicleRig>();
@@ -369,10 +360,96 @@ namespace Breaker.EditorTools
             input.Cabin = cabin;
             input.Electrics = electrics;
 
+            var audio = root.AddComponent<VehicleAudio>();
+            audio.Vehicle = controller;
+            audio.Cabin = cabin;
+            audio.Electrics = electrics;
+            audio.CabMount = cabMount;
+            audio.Ctis = ctis;
+            audio.Driver = input;
+            AssignClips(audio);
+            var exhaust = root.AddComponent<VehicleExhaust>();
+            exhaust.Vehicle = controller;
+            exhaust.SmokeMaterial = SmokeMaterial();
+
             SetLayerRecursive(root, VehicleLayer);
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             Object.DestroyImmediate(root);
             return prefab;
+        }
+
+        /// <summary>Fill every AudioClip field of the audio component from the generated WAVs: field ParkBrakeApply ⇄ park_brake_apply.wav.</summary>
+        private static void AssignClips(VehicleAudio audio)
+        {
+            int found = 0, missing = 0;
+            for (int i = 0; i < audio.EngineRpm.Length; i++)
+            {
+                audio.EngineOff[i] = Clip($"engine_off_{audio.EngineRpm[i]:0}", ref found, ref missing);
+                audio.EngineOn[i] = Clip($"engine_on_{audio.EngineRpm[i]:0}", ref found, ref missing);
+            }
+            foreach (System.Reflection.FieldInfo f in typeof(VehicleAudio).GetFields())
+            {
+                if (f.FieldType != typeof(AudioClip)) continue;
+                var sb = new System.Text.StringBuilder();
+                foreach (char ch in f.Name)
+                {
+                    if (char.IsUpper(ch) && sb.Length > 0) sb.Append('_');
+                    sb.Append(char.ToLowerInvariant(ch));
+                }
+                f.SetValue(audio, Clip(sb.ToString(), ref found, ref missing));
+            }
+            if (missing > 0)
+                Debug.LogWarning($"[breaker²] {missing} hauler sound(s) missing under {AudioDir}. Generate them with tools/audio/generate_hauler_audio.py (or pull Git LFS).");
+            else
+                Debug.Log($"[breaker²] Hauler audio: {found} clips assigned.");
+        }
+
+        private static AudioClip Clip(string file, ref int found, ref int missing)
+        {
+            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"{AudioDir}/{file}.wav");
+            if (clip != null) found++; else missing++;
+            return clip;
+        }
+
+        /// <summary>Soft, lit, alpha-blended billboard material for the exhaust plume.</summary>
+        private static Material SmokeMaterial()
+        {
+            string path = $"{GenDir}/Materials/M_ExhaustSmoke.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m != null) return m;
+
+            var importer = AssetImporter.GetAtPath(SmokeTexturePath) as TextureImporter;
+            if (importer != null && (!importer.alphaIsTransparency || importer.wrapMode != TextureWrapMode.Clamp))
+            {
+                importer.alphaIsTransparency = true;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.SaveAndReimport();
+            }
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(SmokeTexturePath);
+            if (tex == null) Debug.LogWarning("[breaker²] " + SmokeTexturePath + " is missing: the exhaust smoke will be square.");
+
+            Shader shader = Shader.Find("HDRP/Lit");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Particles/Lit");
+            if (shader == null) shader = Shader.Find("Particles/Standard Surface");
+            m = new Material(shader) { name = "M_ExhaustSmoke" };
+            if (m.HasProperty("_BaseColorMap")) m.SetTexture("_BaseColorMap", tex);
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+            if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+            m.SetFloat("_SurfaceType", 1f);          // transparent
+            m.SetFloat("_BlendMode", 0f);            // alpha
+            m.SetFloat("_ZWrite", 0f);
+            m.SetFloat("_TransparentZWrite", 0f);
+            m.SetFloat("_DoubleSidedEnable", 1f);
+            m.SetFloat("_CullMode", 0f);
+            m.SetFloat("_EnableFogOnTransparent", 1f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.renderQueue = 3000;
+            HaulerGlassMaterials.ValidateHdrp(m);
+            AssetDatabase.CreateAsset(m, path);
+            return m;
         }
 
         private static void Box(GameObject root, string name, Vector3 center, Vector3 size)
@@ -542,6 +619,7 @@ namespace Breaker.EditorTools
                 var go = new GameObject("Main Camera") { tag = "MainCamera" };
                 cam = go.AddComponent<Camera>();
             }
+            if (cam.GetComponent<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
             cam.nearClipPlane = 0.06f;
             cam.farClipPlane = 3000f;
             cam.fieldOfView = 70f;
@@ -567,8 +645,6 @@ namespace Breaker.EditorTools
             var hud = cam.gameObject.AddComponent<GearIndicator>();
             hud.Vehicle = controller;
             hud.Player = rig;
-            Transform lever = truck.transform.Find("GearLeverCamera");
-            if (lever != null) hud.LeverCamera = lever.GetComponent<Camera>();
             cam.transform.SetPositionAndRotation(player.transform.position + Vector3.up * 1.68f, player.transform.rotation);
         }
 

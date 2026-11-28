@@ -98,9 +98,21 @@ namespace Breaker.Vehicle
             b.T.SetPositionAndRotation(root.TransformPoint(p.Rot * b.RestPos + p.Pos), root.rotation * p.Rot * b.RestRot);
         }
 
+        /// <summary>
+        /// Where the cab has moved to on its mounts (vehicle space). Everything bolted into the cab — steering wheel,
+        /// needles, pedals, levers, wipers — is posed through <see cref="ApplyCab"/> so it rides with the cab.
+        /// </summary>
+        public Pose CabPose = Pose.Identity;
+
+        /// <summary>Like <see cref="Apply"/>, for a bone that lives in the cab.</summary>
+        public void ApplyCab(Bone b, in Pose p) => Apply(b, CabPose * p);
+
+        private VehicleCtis _ctis;
+
         private void Awake()
         {
             if (Vehicle == null) Vehicle = GetComponent<VehicleController>();
+            _ctis = GetComponent<VehicleCtis>();
         }
 
         private void Start()
@@ -272,7 +284,10 @@ namespace Breaker.Vehicle
                 wb.Casts[k] = sampler.SampleHit[off + k] ? sampler.SampleDepth[off + k] : -1f;
             wb.Solver.SetFromFan(wb.Casts, wb.Rays, wb.HalfArc);
             // Tyre lateral force is + towards the contact frame's lateral axis (the wheel's +axle = right); the solver wants + = left.
-            wb.Solver.Solve(wb.ColumnOffsets, -ws.AvgLatForce, ws.AvgLongForce, UseSimPressure ? ws.StiffnessScale : 1f);
+            // The carcass wants the real air pressure, not the spring rate: a tyre at a fifth of its pressure still has
+            // 40 % of its stiffness, but it balloons like a tyre at a fifth of its pressure.
+            float pressure = !UseSimPressure ? 1f : _ctis != null && _ctis.System != null ? _ctis.System.Ratio(i) : ws.StiffnessScale;
+            wb.Solver.Solve(wb.ColumnOffsets, -ws.AvgLatForce, ws.AvgLongForce, pressure);
             TireDeflection[i] = wb.Solver.MaxDeflection;
 
             int n = wb.Ring.Length;

@@ -193,12 +193,12 @@ namespace Breaker.Vehicle
             VehicleControls c = Vehicle.LastControls;
             _steerShown = Mathf.Lerp(_steerShown, Vehicle.SteerInput, 1f - Mathf.Exp(-dt * 12f));
             if (_wheel != null)
-                Rig.Apply(_wheel, VehicleRig.Pose.About(_wheel.RestPos, Quaternion.AngleAxis(_steerShown * SteeringWheelTurns * 180f, ColumnAxis)));
+                Rig.ApplyCab(_wheel, VehicleRig.Pose.About(_wheel.RestPos, Quaternion.AngleAxis(_steerShown * SteeringWheelTurns * 180f, ColumnAxis)));
             Pedal(_pThrottle, c.Throttle, 20f);
             Pedal(_pBrake, c.Brake, 18f);
             Pedal(_pClutch, sim.Transmission.EffectiveClutchPedal, 22f);
             if (_hand != null)
-                Rig.Apply(_hand, VehicleRig.Pose.About(_hand.RestPos, Quaternion.AngleAxis(ParkBrake ? -38f : 0f, Vector3.right)));
+                Rig.ApplyCab(_hand, VehicleRig.Pose.About(_hand.RestPos, Quaternion.AngleAxis(ParkBrake ? -38f : 0f, Vector3.right)));
 
             // Gear lever through an H gate: R/1 on the left plane, 2/3 in the middle, 4/5 on the right; odd gears and R... see plate.
             int gear = sim.Transmission.Gear;
@@ -213,13 +213,13 @@ namespace Breaker.Vehicle
             _leverFore = Mathf.Lerp(_leverFore, fore, k);
             _leverSide = Mathf.Lerp(_leverSide, side, k);
             if (_lever != null)
-                Rig.Apply(_lever, VehicleRig.Pose.About(_lever.RestPos,
+                Rig.ApplyCab(_lever, VehicleRig.Pose.About(_lever.RestPos,
                     Quaternion.AngleAxis(_leverFore * 9f, Vector3.right) * Quaternion.AngleAxis(-_leverSide * 7f, Vector3.forward)));
 
             if (Electrics != null && _stalkTurn != null)
-                Rig.Apply(_stalkTurn, VehicleRig.Pose.About(_stalkTurn.RestPos, Quaternion.AngleAxis(Electrics.Turn * 10f, ColumnAxis)));
+                Rig.ApplyCab(_stalkTurn, VehicleRig.Pose.About(_stalkTurn.RestPos, Quaternion.AngleAxis(Electrics.Turn * 10f, ColumnAxis)));
             if (_stalkWiper != null)
-                Rig.Apply(_stalkWiper, VehicleRig.Pose.About(_stalkWiper.RestPos, Quaternion.AngleAxis(Wipers ? -9f : 0f, ColumnAxis)));
+                Rig.ApplyCab(_stalkWiper, VehicleRig.Pose.About(_stalkWiper.RestPos, Quaternion.AngleAxis(Wipers ? -9f : 0f, ColumnAxis)));
 
             // ---- wipers: electric motor, so they slow with a tired battery and park at the bottom of the stroke
             bool wiping = Wipers && key;
@@ -230,8 +230,8 @@ namespace Breaker.Vehicle
             }
             float sweep = 0.5f - 0.5f * Mathf.Cos(_wiperPhase * 2f * Mathf.PI);
             Quaternion wq = Quaternion.AngleAxis(sweep * 88f, ScreenNormal);
-            if (_wiperL != null) Rig.Apply(_wiperL, VehicleRig.Pose.About(_wiperL.RestPos, wq));
-            if (_wiperR != null) Rig.Apply(_wiperR, VehicleRig.Pose.About(_wiperR.RestPos, wq));
+            if (_wiperL != null) Rig.ApplyCab(_wiperL, VehicleRig.Pose.About(_wiperL.RestPos, wq));
+            if (_wiperR != null) Rig.ApplyCab(_wiperR, VehicleRig.Pose.About(_wiperR.RestPos, wq));
         }
 
         /// <summary>Current reading of a gauge, 0..1 of full scale (what the needle shows, including its lag).</summary>
@@ -243,7 +243,7 @@ namespace Breaker.Vehicle
             n.Value = Mathf.Clamp01(value);
             n.Shown = Mathf.Lerp(n.Shown, n.Value, 1f - Mathf.Exp(-dt * speed));
             // Clockwise as the driver sees it = negative about the vehicle's forward axis.
-            Rig.Apply(n.Bone, VehicleRig.Pose.About(n.Bone.RestPos, Quaternion.AngleAxis(-n.Sweep * n.Shown, Vector3.forward)));
+            Rig.ApplyCab(n.Bone, VehicleRig.Pose.About(n.Bone.RestPos, Quaternion.AngleAxis(-n.Sweep * n.Shown, Vector3.forward)));
         }
 
         private void SetTell(string name, bool lit, float dt)
@@ -265,7 +265,7 @@ namespace Breaker.Vehicle
 
         private void Pedal(VehicleRig.Bone b, float press, float degrees)
         {
-            if (b != null) Rig.Apply(b, VehicleRig.Pose.About(b.RestPos, Quaternion.AngleAxis(-Mathf.Clamp01(press) * degrees, Vector3.right)));
+            if (b != null) Rig.ApplyCab(b, VehicleRig.Pose.About(b.RestPos, Quaternion.AngleAxis(-Mathf.Clamp01(press) * degrees, Vector3.right)));
         }
     }
 }
