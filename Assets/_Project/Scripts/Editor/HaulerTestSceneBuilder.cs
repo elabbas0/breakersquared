@@ -378,18 +378,31 @@ namespace Breaker.EditorTools
             return prefab;
         }
 
-        /// <summary>Fill every AudioClip field of the audio component from the generated WAVs: field ParkBrakeApply ⇄ park_brake_apply.wav.</summary>
+        /// <summary>
+        /// Fill the audio component from the sound library: engine loops <c>engine_&lt;rpm&gt;.wav</c>, single clips
+        /// (field EngineStop ⇄ engine_stop.wav) and takes (array GearEngage ⇄ gear_engage_1.wav, _2, …).
+        /// </summary>
         private static void AssignClips(VehicleAudio audio)
         {
             int found = 0, missing = 0;
-            for (int i = 0; i < audio.EngineRpm.Length; i++)
+            var loops = new List<KeyValuePair<float, AudioClip>>();
+            foreach (string guid in AssetDatabase.FindAssets("engine_ t:AudioClip", new[] { AudioDir }))
             {
-                audio.EngineOff[i] = Clip($"engine_off_{audio.EngineRpm[i]:0}", ref found, ref missing);
-                audio.EngineOn[i] = Clip($"engine_on_{audio.EngineRpm[i]:0}", ref found, ref missing);
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                string file = System.IO.Path.GetFileNameWithoutExtension(path);
+                if (!file.StartsWith("engine_") || !float.TryParse(file.Substring(7), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rpm)) continue;
+                loops.Add(new KeyValuePair<float, AudioClip>(rpm, AssetDatabase.LoadAssetAtPath<AudioClip>(path)));
             }
+            loops.Sort((a, b) => a.Key.CompareTo(b.Key));
+            audio.EngineRpm = new float[loops.Count];
+            audio.EngineLoops = new AudioClip[loops.Count];
+            for (int i = 0; i < loops.Count; i++) { audio.EngineRpm[i] = loops[i].Key; audio.EngineLoops[i] = loops[i].Value; }
+            found += loops.Count;
+
+            var silent = new List<string>();
             foreach (System.Reflection.FieldInfo f in typeof(VehicleAudio).GetFields())
             {
-                bool takes = f.FieldType == typeof(AudioClip[]) && f.Name != nameof(VehicleAudio.EngineOff) && f.Name != nameof(VehicleAudio.EngineOn);
+                bool takes = f.FieldType == typeof(AudioClip[]) && f.Name != nameof(VehicleAudio.EngineLoops);
                 if (f.FieldType != typeof(AudioClip) && !takes) continue;
                 var sb = new System.Text.StringBuilder();
                 foreach (char ch in f.Name)
@@ -397,7 +410,13 @@ namespace Breaker.EditorTools
                     if (char.IsUpper(ch) && sb.Length > 0) sb.Append('_');
                     sb.Append(char.ToLowerInvariant(ch));
                 }
-                if (!takes) { f.SetValue(audio, Clip(sb.ToString(), ref found, ref missing)); continue; }
+                if (!takes)
+                {
+                    AudioClip one = Clip(sb.ToString(), ref found, ref missing);
+                    if (one == null) silent.Add(sb.ToString());
+                    f.SetValue(audio, one);
+                    continue;
+                }
                 var list = new List<AudioClip>();
                 for (int take = 1; take <= 8; take++)
                 {
@@ -406,13 +425,13 @@ namespace Breaker.EditorTools
                     list.Add(c);
                     found++;
                 }
-                if (list.Count == 0) missing++;
+                if (list.Count == 0) silent.Add(sb.ToString());
                 f.SetValue(audio, list.ToArray());
             }
-            if (missing > 0)
-                Debug.LogWarning($"[breaker²] {missing} hauler sound(s) missing under {AudioDir}. Generate them with tools/audio/generate_hauler_audio.py (or pull Git LFS).");
-            else
-                Debug.Log($"[breaker²] Hauler audio: {found} clips assigned.");
+            if (loops.Count == 0)
+                Debug.LogWarning($"[breaker²] No engine loops under {AudioDir}: the truck will be silent. Build them with tools/audio/build_hauler_library.py (or pull Git LFS).");
+            Debug.Log($"[breaker²] Hauler audio: {found} clips, engine loops at {string.Join(", ", System.Array.ConvertAll(audio.EngineRpm, r => r.ToString("0")))} rpm." +
+                      (silent.Count > 0 ? $" No recording yet (silent): {string.Join(", ", silent)}." : ""));
         }
 
         private static AudioClip Clip(string file, ref int found, ref int missing)
