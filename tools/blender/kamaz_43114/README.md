@@ -10,6 +10,10 @@ wheelbase, 2010 mm track). drawingdatabase.com has no 4310 sheet, so the 43114 w
 than a 4310 from memory. Visible differences from a 4310: high-roof sleeper cab, 425/85 R21 tyres instead of
 1220×400-533, bumper carried forward on brackets.
 
+**Branding.** The truck carries the game's own make, `FORILLA`, in place of the manufacturer's name: on the front
+panel and on the steering-wheel pad, in the same spaced block capitals. It is one constant, `BRAND`, at the top of
+`build_kamaz_43114.py`. File, folder and bone names still say `kamaz_43114`, since they describe what was modelled.
+
 ## Files
 
 | File | Purpose |
