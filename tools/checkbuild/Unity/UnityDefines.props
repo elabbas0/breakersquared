@@ -1,0 +1,21 @@
+<Project>
+  <!--
+    Shared settings for compiling Unity-dependent code outside the editor.
+    Set UNITY_EDITOR_DATA to <Unity install>/Editor/Data (Windows: C:/Program Files/Unity/Hub/Editor/6000.3.x/Editor/Data).
+    Set INPUTSYSTEM_SRC to the extracted com.unity.inputsystem package root (contains InputSystem/).
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <UnityData>$(UNITY_EDITOR_DATA)</UnityData>
+    <UnityManaged>$(UnityData)/Managed/UnityEngine/</UnityManaged>
+    <NoWarn>$(NoWarn);CS0618;CS0414;CS0649;CS0169;CS0067;CS1998;CS0162</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <UnityVersionDefines>UNITY_5_3_OR_NEWER;UNITY_5_4_OR_NEWER;UNITY_5_5_OR_NEWER;UNITY_5_6_OR_NEWER;UNITY_2017_1_OR_NEWER;UNITY_2017_2_OR_NEWER;UNITY_2017_3_OR_NEWER;UNITY_2017_4_OR_NEWER;UNITY_2018_1_OR_NEWER;UNITY_2018_2_OR_NEWER;UNITY_2018_3_OR_NEWER;UNITY_2018_4_OR_NEWER;UNITY_2019_1_OR_NEWER;UNITY_2019_2_OR_NEWER;UNITY_2019_3_OR_NEWER;UNITY_2019_4_OR_NEWER;UNITY_2020_1_OR_NEWER;UNITY_2020_2_OR_NEWER;UNITY_2020_3_OR_NEWER;UNITY_2021_1_OR_NEWER;UNITY_2021_2_OR_NEWER;UNITY_2021_3_OR_NEWER;UNITY_2022_1_OR_NEWER;UNITY_2022_2_OR_NEWER;UNITY_2022_3_OR_NEWER;UNITY_2023_1_OR_NEWER;UNITY_2023_2_OR_NEWER;UNITY_2023_3_OR_NEWER;UNITY_6000_0_OR_NEWER;UNITY_6000_1_OR_NEWER;UNITY_6000_2_OR_NEWER;UNITY_6000_3_OR_NEWER;UNITY_6000_3;UNITY_6000</UnityVersionDefines>
+    <UnityPlatformDefines>UNITY_64;PLATFORM_ARCH_64;UNITY_STANDALONE_WIN;UNITY_STANDALONE;ENABLE_INPUT_SYSTEM;NET_STANDARD_2_0;NET_STANDARD_2_1;NET_STANDARD;CSHARP_7_3_OR_NEWER;UNITY_INPUT_SYSTEM_ENABLE_PHYSICS;UNITY_INPUT_SYSTEM_ENABLE_PHYSICS2D;UNITY_INPUT_SYSTEM_PLATFORM_SCROLL_DELTA;UNITY_INPUT_SYSTEM_PLATFORM_POLLING_FREQUENCY</UnityPlatformDefines>
+    <DefineConstants>$(DefineConstants);$(UnityVersionDefines);$(UnityPlatformDefines)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(UnityManaged)UnityEngine*.dll" Exclude="$(UnityManaged)UnityEngine.dll" Private="false" />
+  </ItemGroup>
+</Project>
