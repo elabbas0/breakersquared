@@ -1,0 +1,113 @@
+using UnityEngine;
+
+namespace Breaker.Vehicle
+{
+    /// <summary>
+    /// The KamAZ cab is not bolted to the frame: it sits on rubber and spring mounts (that is also what lets it tilt
+    /// forward for engine access). It lags the chassis, nods under braking, leans out in corners and bobs over bumps,
+    /// which is a large part of why a heavy truck feels heavy. Everything in the cab (gauges, wheel, pedals) is a
+    /// child of the cab bone and follows; the driver's eye point follows too. The cargo bed is different: it is rigid
+    /// on the frame, as on the real truck.
+    /// </summary>
+    [DefaultExecutionOrder(-50)]
+    [RequireComponent(typeof(VehicleController))]
+    public sealed class VehicleCabMount : MonoBehaviour
+    {
+        public Transform Cab;
+        public Transform Seat;
+
+        [Header("Heave / surge / sway (cab body on its mounts)")]
+        public float LinearFrequency = 2.0f;
+        [Range(0.05f, 1f)] public float LinearDamping = 0.28f;
+        public float MaxTravel = 0.035f;
+
+        [Header("Pitch / roll about the front mounts")]
+        public float PitchFrequency = 1.3f;
+        public float RollFrequency = 1.5f;
+        [Range(0.05f, 1f)] public float AngularDamping = 0.30f;
+        [Tooltip("Radians of pitch per m/s² of braking or acceleration.")]
+        public float PitchPerAccel = 0.0075f;
+        [Tooltip("Radians of lean per m/s² of cornering.")]
+        public float RollPerAccel = 0.0085f;
+        public float MaxAngleDeg = 4f;
+        [Tooltip("1 = fully on its mounts, 0 = bolted down.")]
+        [Range(0f, 1.5f)] public float Amount = 1f;
+
+        private VehicleController _vehicle;
+        private Vector3 _pivotRoot;
+        private Vector3 _cabPosRoot, _seatPosRoot;
+        private Quaternion _cabRotRoot, _seatRotRoot;
+        private bool _ready;
+
+        private Vector3 _lastVel, _accel;
+        private Vector3 _lin, _linVel;          // x right, y up, z forward (chassis space)
+        private float _pitch, _pitchVel, _roll, _rollVel;
+
+        private void Awake() { _vehicle = GetComponent<VehicleController>(); }
+
+        private void Capture()
+        {
+            if (Cab == null) return;
+            Transform root = transform;
+            _pivotRoot = root.InverseTransformPoint(Cab.position);
+            _cabPosRoot = _pivotRoot;
+            _cabRotRoot = Quaternion.Inverse(root.rotation) * Cab.rotation;
+            if (Seat != null)
+            {
+                _seatPosRoot = root.InverseTransformPoint(Seat.position);
+                _seatRotRoot = Quaternion.Inverse(root.rotation) * Seat.rotation;
+            }
+            _ready = true;
+        }
+
+        private void FixedUpdate()
+        {
+            Rigidbody body = _vehicle != null ? _vehicle.Body : null;
+            if (body == null) return;
+            Vector3 v = body.linearVelocity;
+            Vector3 a = (v - _lastVel) / Time.fixedDeltaTime;
+            _lastVel = v;
+            a = transform.InverseTransformDirection(a);
+            a = Vector3.ClampMagnitude(a, 30f);
+            _accel = Vector3.Lerp(_accel, a, 0.35f);          // contact impulses are spiky; the rubber filters them
+        }
+
+        private void LateUpdate()
+        {
+            if (Cab == null) return;
+            if (!_ready) { Capture(); if (!_ready) return; }
+
+            float dt = Mathf.Min(Time.deltaTime, 0.033f);
+            const int steps = 3;
+            float h = dt / steps;
+            float wl = 2f * Mathf.PI * LinearFrequency, wp = 2f * Mathf.PI * PitchFrequency, wr = 2f * Mathf.PI * RollFrequency;
+            float maxA = MaxAngleDeg * Mathf.Deg2Rad;
+            for (int i = 0; i < steps; i++)
+            {
+                Vector3 acc = -_accel - 2f * LinearDamping * wl * _linVel - wl * wl * _lin;
+                _linVel += acc * h;
+                _lin += _linVel * h;
+                _lin = Vector3.ClampMagnitude(_lin, MaxTravel);
+
+                float pitchEq = -PitchPerAccel * _accel.z;
+                float rollEq = RollPerAccel * _accel.x;
+                _pitchVel += (-2f * AngularDamping * wp * _pitchVel - wp * wp * (_pitch - pitchEq)) * h;
+                _pitch = Mathf.Clamp(_pitch + _pitchVel * h, -maxA, maxA);
+                _rollVel += (-2f * AngularDamping * wr * _rollVel - wr * wr * (_roll - rollEq)) * h;
+                _roll = Mathf.Clamp(_roll + _rollVel * h, -maxA, maxA);
+            }
+
+            Quaternion r = Quaternion.Euler(_pitch * Mathf.Rad2Deg * Amount, 0f, _roll * Mathf.Rad2Deg * Amount);
+            Vector3 d = _lin * Amount;
+            Transform root = transform;
+
+            Cab.SetPositionAndRotation(
+                root.TransformPoint(_pivotRoot + r * (_cabPosRoot - _pivotRoot) + d),
+                root.rotation * (r * _cabRotRoot));
+            if (Seat != null)
+                Seat.SetPositionAndRotation(
+                    root.TransformPoint(_pivotRoot + r * (_seatPosRoot - _pivotRoot) + d),
+                    root.rotation * (r * _seatRotRoot));
+        }
+    }
+}
