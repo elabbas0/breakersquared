@@ -1,0 +1,16 @@
+{
+    "name": "Breaker.Vehicle.Sim",
+    "rootNamespace": "Breaker.Vehicle.Sim",
+    "references": [
+        "Breaker.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}
