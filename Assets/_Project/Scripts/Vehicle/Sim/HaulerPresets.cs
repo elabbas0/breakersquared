@@ -68,10 +68,10 @@ namespace Breaker.Vehicle.Sim
         {
             Travel = 0.26f,
             UnsprungMass = 290f,
-            SpringRate = 180000f,
-            Preload = 3500f,
-            BumpDamping = 9000f,
-            ReboundDamping = 16000f,
+            SpringRate = 130000f,
+            Preload = 8600f,                // keeps the unladen ride height the stiffer spring gave (about 0.10 m static),
+            BumpDamping = 7600f,
+            ReboundDamping = 13500f,
             DamperKneeSpeed = 0.25f,
             DamperFastRatio = 0.45f,
             BumpStopLength = 0.05f,
@@ -84,10 +84,10 @@ namespace Breaker.Vehicle.Sim
         {
             Travel = 0.26f,
             UnsprungMass = 330f,
-            SpringRate = 130000f,          // unladen the bogie rides high: ≈ 0.07 m at 10.7 t, ≈ 0.15 m at 15.4 t
-            Preload = 1300f,
-            BumpDamping = 11000f,
-            ReboundDamping = 15000f,
+            SpringRate = 95000f,           // softened; the preload keeps the ride height (about 0.11 m unladen)
+            Preload = 5100f,
+            BumpDamping = 9400f,
+            ReboundDamping = 12800f,
             DamperKneeSpeed = 0.25f,
             DamperFastRatio = 0.5f,
             BumpStopLength = 0.05f,
