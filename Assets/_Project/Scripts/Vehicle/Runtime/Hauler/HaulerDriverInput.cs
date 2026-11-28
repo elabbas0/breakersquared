@@ -16,6 +16,7 @@ namespace Breaker.Vehicle
     {
         public VehicleCabin Cabin;
         public VehicleElectrics Electrics;
+        public VehicleCtis Ctis;
         [Tooltip("Set by the player rig when someone sits in the driver's seat.")]
         public bool Occupied;
 
@@ -38,6 +39,7 @@ namespace Breaker.Vehicle
         {
             _vehicle = GetComponent<VehicleController>();
             if (Cabin == null) Cabin = GetComponent<VehicleCabin>();
+            if (Ctis == null) Ctis = GetComponent<VehicleCtis>();
             if (Electrics == null) Electrics = GetComponent<VehicleElectrics>();
         }
 
@@ -66,6 +68,11 @@ namespace Breaker.Vehicle
                 if (kb.digit3Key.wasPressedThisFrame) input.SelectTransfer = (int)TransferMode.FourLow;     // low range (only when stopped)
                 if (kb.backspaceKey.wasPressedThisFrame) _vehicle.ResetVehicle(true);
                 if (kb.f5Key.wasPressedThisFrame) _vehicle.ResetVehicle(false);
+                if (Ctis != null)
+                {
+                    if (kb.commaKey.wasPressedThisFrame) Ctis.StepMode(-1);    // less air
+                    if (kb.periodKey.wasPressedThisFrame) Ctis.StepMode(1);    // more air
+                }
 
                 if (Cabin != null)
                 {
@@ -107,6 +114,11 @@ namespace Breaker.Vehicle
                 if (gp.buttonWest.wasPressedThisFrame) input.ShiftDown++;
                 input.ToggleIgnition |= gp.buttonNorth.wasPressedThisFrame;
                 input.ToggleDiffLock |= gp.dpad.left.wasPressedThisFrame;
+                if (Ctis != null)
+                {
+                    if (gp.dpad.down.wasPressedThisFrame) Ctis.StepMode(-1);
+                    if (gp.dpad.up.wasPressedThisFrame) Ctis.StepMode(1);
+                }
                 if (Cabin != null && gp.buttonEast.wasPressedThisFrame) Cabin.ParkBrake = !Cabin.ParkBrake;
                 if (Electrics != null && gp.dpad.right.wasPressedThisFrame) Electrics.Lights = (LightSwitch)(((int)Electrics.Lights + 1) % 3);
             }

@@ -52,6 +52,8 @@ truck rolls away if you left it out of gear without the parking brake.
 | Wipers | V | |
 | Cab light / searchlight | O / P | |
 | Put the truck back on its wheels / at the start | Backspace / F5 | Select |
+| Tyre pressure: less air / more air (CTIS) | , / . | D-pad down / up |
+| Time of day: scrub, run/stop, next preset | [ ] /  / ' | (none) |
 
 **Starting from cold:** I (ignition, the red tell-tales come on), hold T until it fires, wait for the air: the
 air gauges on the sub-panel must pass 4.5 bar before the spring brakes will release, and the red air lamps go
@@ -115,3 +117,20 @@ If the rims spin and the tyres stand still, Unity imported the truck without its
 `Assets/_Project/Art/Vehicles/Kamaz43114/kamaz_43114_game.fbx`, open the **Rig** tab, set **Animation Type** to
 **Generic** and **Avatar Definition** to **No Avatar**, press **Apply**, then run **Breaker ▸ Hauler ▸ Build Test Scene**
 again. The builder sets this itself and logs `Soft tyres: 6 skinned tyre meshes found` when it worked.
+
+## Central tyre inflation (CTIS)
+
+Press `,` and `.` (D-pad down and up) to step the selector between **ROAD** (4.3 bar), **DIRT** (2.8), **MUD** (1.8)
+and **SAND / SNOW** (0.9). The six tyres move toward the target on their own, with a small panel bottom-left showing each
+tyre. Letting air out is quick; putting it back takes a few minutes because it comes from the brake reservoir, so
+keep the engine running, and inflation stops below 6 bar so the brakes always keep their air.
+
+What changes with pressure:
+
+* **Softer tyre**: it squashes under the load, the ride gets lower, and a very low tyre on a heavy corner can bottom
+  out on the rim. The visual tyre sags with it.
+* **Soft ground**: a longer contact patch means more grip and less sinking. Mud and clay are far easier at DIRT or MUD.
+* **Hard ground**: low pressure costs rolling resistance and grip, and steering and traction answer later (the tyre
+  squirms). Go back to ROAD before driving fast on a hard surface.
+
+Tuning is in `CtisSystem` (`Sim/Ctis.cs`). `VehicleCtis.PunctureWheel(i)` flattens one tyre if you want to test a flat.
