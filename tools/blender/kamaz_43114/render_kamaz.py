@@ -329,9 +329,39 @@ def shot_chassis(p):
 
 def shot_interior(p):
     """Driver's eye: the game is first-person only."""
-    setup(38, 20, strength=1.3, exposure=-0.1)
+    setup(38, 20, strength=1.3, exposure=0.55)
     studio(p)
-    camera((0.20, 0.62, 2.42), (2.2, 0.35, 2.05), 15)
+    camera((0.17, 0.66, 2.40), (2.2, 0.30, 2.02), 15)
+
+
+def shot_interior_dash(p):
+    """Instrument cluster and steering wheel, from just behind the driver's shoulder."""
+    setup(38, 20, strength=1.3, exposure=0.9)
+    studio(p, steer=6)
+    camera((0.10, 0.50, 2.34), (0.85, 0.60, 2.02), 30)
+
+
+def shot_interior_wide(p):
+    """Across the cab from the passenger door."""
+    setup(38, 200, strength=1.3, exposure=0.9)
+    studio(p)
+    p.hinge("door_R", 70)
+    p.apply()
+    camera((0.42, -1.02, 2.36), (0.55, 0.9, 1.90), 14)
+
+
+def shot_interior_photo(p):
+    """Same viewpoint as the user's reference photo: from the passenger side, looking across the dash at the wheel."""
+    setup(38, 20, strength=1.3, exposure=0.9)
+    studio(p)
+    camera((0.22, 0.12, 2.36), (0.90, 0.42, 1.92), 17)
+
+
+def shot_interior_rear(p):
+    """Seats and sleeper, looking back from the windscreen."""
+    setup(38, 20, strength=1.3, exposure=1.0)
+    studio(p)
+    camera((0.84, -0.05, 2.50), (-0.6, 0.15, 1.95), 13)
 
 
 def shot_rig_pose(p):

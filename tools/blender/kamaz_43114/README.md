@@ -16,6 +16,7 @@ than a 4310 from memory. Visible differences from a 4310: high-roof sleeper cab,
 |---|---|
 | `build_kamaz_43114.py` | Builds the whole truck and rig. Measured constants at the top, each tagged with the view it came from. |
 | `kz_common.py`, `kz_wheel.py` | Mesh, material and rig helpers; wheel and tyre builder. |
+| `kz_interior.py` | Cab interior for the first-person view: dashboard, instruments, wheel, seats, door furniture. |
 | `tire_solver.py` | Soft-tyre carcass solver, pure Python. Reference for `Assets/_Project/Scripts/Vehicle/Sim/TireCarcass.cs`. |
 | `kz_pose.py` | Poses the rig the way the game will (steering, axles, bogie, shafts, hinges, tyres on terrain). |
 | `compare_reference.py`, `refmeasure.py`, `refgrid.py` | Reference measuring and silhouette comparison. |
@@ -66,18 +67,28 @@ Known disagreements inside the reference, and how they were resolved:
 * Front and rear views disagree on the tilt shoulder height (3.07 vs 3.01 m).
 
 Not legible on the sheets and therefore approximate: the exhaust silencer, engine and gearbox under the cab,
-steering linkage, interior. The chassis sheet states that wiring, steering and brake pipes are not drawn.
+steering linkage.
+
+The interior is not on the sheets at all. Its character follows one photo of this cab family supplied by the
+project owner (flat black metal dash, framed instrument panel with white-faced gauges and square tell-tales,
+square push switches, louvred grille, padded bar with a sub-panel, thin two-spoke wheel, ball-knob gear lever).
+Layout and sizes are estimated from that photo and fitted to the measured cab shell; they are not measured.
+Gauge faces and the shift-pattern plate are generated images, packed into the `.blend` and written to
+`out/textures/`. The chassis sheet states that wiring, steering and brake pipes are not drawn.
 
 ## Rig
 
-324 bones, all with rest axes equal to the vehicle axes (+X forward, +Y left, +Z up), so game code can work
+345 bones, all with rest axes equal to the vehicle axes (+X forward, +Y left, +Z up), so game code can work
 in the vehicle frame. `rig_hierarchy.json` lists every bone with its head, parent, kind, axis and limits.
 
 * `frame` (root) → `cab` (tilts 42°), `bed`, `axle_1..3`, `bogie_L/R`, `propshaft_*`, `spare_wheel`, `mudflap_*`.
 * `axle_1` → `knuckle_L/R` (kingpin axis, ±28°) → `wheel_FL/FR` → 32 ring bones `ts_FL_00..31`.
 * `axle_2`, `axle_3` → `wheel_ML/MR/RL/RR` → ring bones.
-* Cab: `door_L/R`, `roof_hatch`, `mirror_L/R`, `wiper_L/R`, `searchlight`, `steering_wheel`, `gear_lever`,
-  `handbrake`, `pedal_*`.
+* Cab: `door_L/R`, `roof_hatch`, `mirror_L/R`, `wiper_L/R`, `searchlight`.
+* Interior: `steering_wheel`, `stalk_turn`, `stalk_wiper`, `gear_lever`, `handbrake`, `pedal_*`, `glovebox_lid`,
+  `visor_L/R`, `window_crank_L/R` and eight gauge needles (`needle_speed`, `needle_tacho`, `needle_fuel`,
+  `needle_coolant`, `needle_oil`, `needle_volt`, `needle_air_front`, `needle_air_rear`). A needle rotates about
+  its bone's `axis`: 0 is the minimum mark, the negative `sweep_deg` limit is full scale.
 * Bed: `sideboard_L1/L2/R1/R2`, `tailgate`, `tilt`.
 * Every other independent part has its own `p_<object>` bone under whatever it is bolted to.
 * Skinned (deforming) parts: tyres, leaf springs, shock absorbers, torque rods, mud flaps.

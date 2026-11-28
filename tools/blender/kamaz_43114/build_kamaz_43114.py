@@ -73,6 +73,7 @@ def texset(name, **kw):
 
 
 PAINT = M("paint_cab", (0.56, 0.085, 0.012), 0.36, dirt=0.9, wear=1.0, coat=0.3, streaks=0.9, mud=1.0, mud_top=2.15, mud_pow=1.9, bump=0.02, bump_scale=220)   # KamAZ orange
+PAINT_IN = M("paint_cab_inside", (0.50, 0.08, 0.012), 0.45, dirt=0.6, wear=0.5, mud=0)     # same colour, no road dirt
 PAINT_BED = M("paint_bed", (0.105, 0.135, 0.12), 0.5, dirt=0.9, wear=1.0, streaks=0.6, rust=0.5, mud=0.9, mud_top=2.1, mud_pow=1.6)
 FRAME_BLACK = M("paint_frame", (0.018, 0.018, 0.019), 0.55, dirt=0.7, rust=0.6, wear=0.6, bump=0.1, bump_scale=90, mud=1.6, mud_top=2.3, mud_pow=1.15)
 STEEL = M("steel", (0.30, 0.29, 0.28), 0.42, metal=0.85, dirt=0.8, rust=0.45, mud=1.3, mud_top=2.2, mud_pow=1.3)
@@ -91,7 +92,7 @@ WOOD = M("wood_floor", (0.25, 0.17, 0.10), 0.8, dirt=0.6, mud=0.4, image=texset(
 PLASTIC = M("plastic_dark", (0.03, 0.03, 0.032), 0.55, dirt=0.5, mud=1.1, mud_top=2.0, mud_pow=1.5, bump=0.04, bump_scale=300)
 PLASTIC_IN = M("plastic_interior", (0.035, 0.035, 0.037), 0.6, mud=0, bump=0.05, bump_scale=350)
 SEAT = M("seat_vinyl", (0.055, 0.045, 0.038), 0.55, mud=0, bump=0.2, bump_scale=250, dirt=0.4)
-INTERIOR = M("interior_paint", (0.20, 0.23, 0.22), 0.55, mud=0, dirt=0.5)
+INTERIOR = M("interior_paint", (0.30, 0.30, 0.275), 0.62, mud=0, dirt=0.5, bump=0.15, bump_scale=300)
 ENGINE = M("engine_cast", (0.14, 0.15, 0.145), 0.6, metal=0.4, dirt=0.9, rust=0.2, mud=1.4, mud_top=2.0, mud_pow=1.2)
 WHITE = M("paint_white", (0.60, 0.60, 0.56), 0.45, dirt=0.9, wear=1.0, streaks=0.6, rust=0.3, mud=1.1, mud_top=2.0, mud_pow=1.3)
 MUD = M("mud_caked", (0.085, 0.062, 0.042), 0.93, mud=0, bump=1.0, bump_scale=55)
@@ -146,6 +147,17 @@ def offset_poly(pts, d):
         k = 1.0 / max(0.5, 1.0 + n0.dot(n1))
         out.append(tuple(p1 + m * (d * k)))
     return out
+
+
+def paint_inside(ob, centre=(0.25, 0.0, 2.15)):
+    """Give the faces that look into the cab their own clean paint slot (the outside one carries mud and streaks)."""
+    c = Vector(centre)
+    ob.data.materials.append(PAINT_IN)
+    slot = len(ob.data.materials) - 1
+    for pl in ob.data.polygons:
+        if pl.normal.dot(c - pl.center) > 0.02:
+            pl.material_index = slot
+    return ob
 
 
 def tumble(ob):
@@ -574,6 +586,7 @@ for s, sn in ((1, "L"), (-1, "R")):
 for s in (1, -1):
     boolean(shell, K.box("c", (0.040, 1.077), (s * 0.80, s * 1.40), (1.560, 2.634), None))
 tumble(shell)
+paint_inside(shell)
 K.bevel(shell, 0.028, 3, 50.0)     # the pressed-steel cab has soft ~3 cm corners
 add(shell, "cab")
 assert len(shell.data.polygons) > 60, "cab shell boolean failed"
@@ -582,7 +595,7 @@ for s, sn in ((1, "L"), (-1, "R")):
     hinge = (1.077, s * CAB_HALF_W, 2.05)
     db = f"door_{sn}"
     rig.bone(db, hinge, "cab", axis=(0, 0, 1), limits=dict(open_deg=(-72, 0) if s > 0 else (0, 72)), note="hinged at the front edge")
-    d = tumble(doors[sn])
+    d = paint_inside(tumble(doors[sn]))
     assert len(d.data.polygons) > 10, "door boolean failed"
     K.bevel(d, 0.010, 2, 50.0)
     add(d, db)
@@ -602,7 +615,7 @@ for s, sn in ((1, "L"), (-1, "R")):
         add(sl, db, sub=True)
     hd = K.join(f"door_handle_{sn}", [K.box("h", (0.105, 0.245), (s * CAB_HALF_W, s * (CAB_HALF_W + 0.03)), (1.715, 1.765), PLASTIC, 0.008)])   # [side] px 760-850 -> x 0.06..0.25, z 1.74
     add(hd, db)
-    trim = K.box(f"door_inner_panel_{sn}", (0.07, 1.04), (s * (CAB_HALF_W - WALL - 0.012), s * (CAB_HALF_W - WALL)), (1.60, 2.00), PLASTIC, 0.004)
+    trim = K.box(f"door_inner_panel_{sn}", (0.07, 1.04), (s * (CAB_HALF_W - WALL - 0.012), s * (CAB_HALF_W - WALL)), (1.60, 2.00), INTERIOR, 0.004)
     add(trim, db, sub=True)
     sg = tumble(K.prism(f"sleeper_glass_{sn}", K.rounded_rect(0.36, 0.555, 0.06, 5, -0.3825, 2.30), y0 - 0.003, y0 + 0.003, GLASS, axis="y"))
     add(sg, "cab", sub=True)
@@ -800,64 +813,9 @@ for k, (z0, z1) in enumerate(((0.885, 0.905), (1.100, 1.120))):
     add(lip, pb(bumper), sub=True)
 
 # ---------------------------------------------------------------------------------------------- interior (first-person view)
-floor_parts = [K.box("f", (0.70, 1.20), (-1.08, 1.08), (1.225, 1.245), PLASTIC_IN),             # foot well
-               K.box("f", (-0.62, 0.70), (-1.08, 1.08), (1.565, 1.585), PLASTIC_IN),            # over the arch boxes
-               K.box("hump", (-0.60, 0.86), (-0.34, 0.34), (1.24, 1.83), INTERIOR, 0.05),       # engine cover between the seats
-               K.box("hump_pad", (-0.50, 0.70), (-0.30, 0.30), (1.83, 1.85), SEAT, 0.02),
-               K.box("bunk", (-0.62, -0.16), (-1.08, 1.08), (1.585, 1.86), SEAT, 0.03),
-               K.box("headliner", (-0.58, 0.82), (-0.93, 0.93), (2.845, 2.862), INTERIOR),
-               K.box("rear_trim", (CAB_REAR + 0.036, CAB_REAR + 0.05), (-1.05, 1.05), (1.90, 2.60), INTERIOR),
-               K.box("pedal_box", (1.07, 1.222), (0.36, 0.88), (1.47, 1.53), PLASTIC_IN, 0.006)]
-for s_ in (1, -1):
-    floor_parts.append(tumble(K.transform(K.box("visor", (0.84, 0.86), (s_ * 0.12, s_ * 0.86), (2.555, 2.66), PLASTIC_IN, 0.006), K.rot_about((0.85, 0, 2.66), (0, 1, 0), math.radians(-25)))))
-interior = K.join("cab_interior", floor_parts)
-add(interior, "cab")
-dash = K.prism("dashboard", [(1.10, 1.78), (1.115, 2.05), (0.86, 2.085), (0.80, 2.02), (0.80, 1.86), (0.92, 1.78)], -1.07, 1.07, PLASTIC_IN, axis="y", bev=0.02)
-add(dash, "cab")
-dash_bits = [K.box("glovebox", (0.792, 0.802), (-0.95, -0.42), (1.88, 2.00), INTERIOR, 0.004),
-             K.box("centre_panel", (0.792, 0.802), (-0.30, 0.30), (1.87, 2.01), INTERIOR, 0.004),
-             K.tube("grab", [(0.80, -0.92, 2.03), (0.76, -0.90, 2.045), (0.76, -0.46, 2.045), (0.80, -0.44, 2.03)], 0.010, PLASTIC_IN, 8)]
-for k in range(6):       # rocker switches and warning lamps on the centre panel
-    dash_bits.append(K.box("sw", (0.786, 0.794), (-0.25 + k * 0.09, -0.21 + k * 0.09), (1.955, 1.985), PLASTIC_IN, 0.003))
-    dash_bits.append(K.cyl("wl", (0.790, -0.23 + k * 0.09, 1.905), (0.784, -0.23 + k * 0.09, 1.905), 0.011, (AMBER, RED, LENS)[k % 3], 10))
-for k in range(4):       # demister vents on the dash top
-    dash_bits.append(K.box("vent", (0.93, 1.03), (-0.80 + k * 0.50, -0.56 + k * 0.50), (2.062, 2.070), PLASTIC_IN))
-add(K.join("dashboard_fittings", dash_bits), pb(dash))
-rig.bone("handbrake", (0.30, 0.30, 1.84), "cab", axis=(0, 1, 0), limits=dict(pull_deg=(0, 35)))
-add(K.join("handbrake_lever", [K.tube("h", [(0.30, 0.30, 1.84), (0.22, 0.30, 2.00)], 0.010, STEEL, 8), K.cyl("k", (0.225, 0.30, 1.99), (0.19, 0.30, 2.06), 0.016, PLASTIC_IN, 10)]), "handbrake")
-cluster = K.join("instrument_cluster", [
-    K.prism("c", [(0.81, 1.97), (0.79, 2.10), (0.86, 2.13), (0.90, 2.08)], 0.36, 0.90, PLASTIC_IN, axis="y", bev=0.012)] + [
-    K.transform(K.cyl("g", (0.795, y, 2.045), (0.789, y, 2.045), r, DIAL, 20), K.rot_about((0.795, y, 2.045), (0, 1, 0), math.radians(-9))) for y, r in ((0.52, 0.05), (0.66, 0.05), (0.79, 0.035), (0.43, 0.03))] + [
-    K.transform(K.box("n", (0.787, 0.790), (y - 0.003, y + 0.003), (2.045, 2.045 + r * 0.85), RED), K.rot_about((0.79, y, 2.045), (1, 0, 0), math.radians(a_))) for y, r, a_ in ((0.52, 0.05, 40), (0.66, 0.05, -65), (0.79, 0.035, 20), (0.43, 0.03, -30))])
-add(cluster, pb(dash))
-for s, sn in ((1, "driver"), (-1, "passenger")):
-    seat = K.join(f"seat_{sn}", [K.box("c", (0.08, 0.56), (s * 0.40, s * 0.92), (1.72, 1.84), SEAT, 0.04),
-                                 K.transform(K.box("b", (-0.02, 0.10), (s * 0.40, s * 0.92), (1.80, 2.48), SEAT, 0.045), K.rot_about((0.08, 0, 1.82), (0, 1, 0), math.radians(-9))),
-                                 K.transform(K.box("hr", (-0.05, 0.05), (s * 0.54, s * 0.78), (2.50, 2.68), SEAT, 0.04), K.rot_about((0.08, 0, 1.82), (0, 1, 0), math.radians(-9))),
-                                 K.box("base", (0.14, 0.50), (s * 0.48, s * 0.84), (1.585, 1.72), PLASTIC_IN, 0.01)])
-    add(seat, "cab")
-# Steering column and wheel (driver on the left)
-SW_C, SW_TILT = Vector((0.735, 0.66, 2.045)), math.radians(28)       # wheel plane tilted 28 deg from horizontal
-sw_axis = Vector((-math.sin(SW_TILT), 0, math.cos(SW_TILT)))            # column axis, pointing up and back towards the driver
-col = K.cyl("steering_column", tuple(SW_C - sw_axis * 0.62), tuple(SW_C - sw_axis * 0.03), 0.040, PLASTIC_IN, 14)
-add(col, "cab")
-rig.bone("steering_wheel", tuple(SW_C), "cab", axis=tuple(sw_axis), limits=dict(turn_deg=(-900, 900)), note="rotate about `axis`")
-u = sw_axis.cross(Vector((0, 1, 0))).normalized()
-vv = sw_axis.cross(u)
-ring = [tuple(SW_C + (u * math.cos(2 * math.pi * k / 40) + vv * math.sin(2 * math.pi * k / 40)) * 0.235) for k in range(40)]
-swm = K.join("steering_wheel_rim", [K.tube("r", ring, 0.017, PLASTIC_IN, 12, closed=True),
-                                    K.cyl("hub", tuple(SW_C - sw_axis * 0.045), tuple(SW_C + sw_axis * 0.01), 0.05, PLASTIC, 16)] +
-             [K.tube("sp", [tuple(SW_C - sw_axis * 0.02), tuple(SW_C + (u * math.cos(a) + vv * math.sin(a)) * 0.235)], 0.011, PLASTIC, 6) for a in (math.radians(90), math.radians(210), math.radians(330))])
-add(swm, "steering_wheel")
-rig.bone("gear_lever", (0.42, 0.20, 1.83), "cab", axis=(0, 1, 0), limits=dict(tilt_deg=(-14, 14)))
-gl = K.join("gear_lever_stick", [K.tube("s", [(0.42, 0.20, 1.83), (0.44, 0.27, 2.02), (0.40, 0.33, 2.12)], 0.011, STEEL, 8),
-                                 K.cyl("k", (0.40, 0.33, 2.11), (0.395, 0.337, 2.155), 0.026, PLASTIC, 12)])
-add(gl, "gear_lever")
-for i, (y, nm) in enumerate(((0.44, "clutch"), (0.62, "brake"), (0.80, "throttle"))):
-    rig.bone(f"pedal_{nm}", (1.10, y, 1.50), "cab", axis=(0, 1, 0), limits=dict(press_deg=(0, 22)))
-    pd = K.join(f"pedal_{nm}_arm", [K.tube("a", [(1.10, y, 1.50), (1.04, y, 1.36)], 0.008, STEEL, 6),
-                                    K.transform(K.box("p", (1.00, 1.065), (y - 0.04, y + 0.04), (1.335, 1.35), PLASTIC), K.rot_about((1.03, y, 1.34), (0, 1, 0), math.radians(35)))])
-    add(pd, f"pedal_{nm}")
+import types
+import kz_interior
+kz_interior.build(types.SimpleNamespace(**{k: v for k, v in globals().items() if not k.startswith("__")}))
 
 # =============================================================================================== PLATFORM
 rig.bone("bed", ((BED_X0 + BED_X1) / 2, 0, BED_FLOOR), "frame", note="drop-side platform")
@@ -1016,7 +974,7 @@ for k, ob in enumerate(rigid_objs):
             break
 
 # --- mud thrown by the wheels
-SKIP_MUD = ("rim_", "tire_", "spare", "door_glass", "windscreen", "sleeper_glass", "mirror", "tilt_", "seat_", "cab_interior", "dashboard",
+SKIP_MUD = ("int_", "needle_", "stalk_", "window_crank", "rim_", "tire_", "spare", "door_glass", "windscreen", "sleeper_glass", "mirror", "tilt_", "seat_", "cab_interior", "dashboard",
             "steering", "instrument", "pedal", "gear_lever", "handbrake", "kamaz_letters", "headlight", "bumper_lamp", "panel_lamp", "number_plate")
 targets = [o for o in rigid_objs if not o.name.startswith(SKIP_MUD)]
 allv, allf, owner = [], [], []

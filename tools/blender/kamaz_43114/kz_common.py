@@ -595,3 +595,154 @@ class Rig:
 
     def hierarchy(self):
         return {n: {k: v for k, v in self.bones[n].items() if k != "owned" and v is not None} for n in self.order}
+
+
+# --------------------------------------------------------------------------------------- instrument faces
+
+def dial_texture(path, label, lo, hi, step, minor=1, red_from=None, unit="", size=256, numbers=True, sweep=270.0, light=False):
+    """Draw a round gauge face (white on black) with PIL: ticks clockwise from lower-left over `sweep` degrees."""
+    from PIL import Image, ImageDraw, ImageFont
+    S = size * 4
+    bg, ink, ink2 = ((226, 224, 210), (18, 18, 18), (40, 40, 40)) if light else ((6, 6, 7), (232, 232, 224), (200, 200, 192))
+    im = Image.new("RGB", (S, S), bg)
+    d = ImageDraw.Draw(im)
+    c = S / 2
+    def font(px):
+        for f in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "DejaVuSans-Bold.ttf", "arialbd.ttf"):
+            try:
+                return ImageFont.truetype(f, px)
+            except OSError:
+                continue
+        return ImageFont.load_default()
+    a0 = 90.0 + sweep / 2.0          # start angle, measured anticlockwise from "right" with y up
+    n = int(round((hi - lo) / step))
+    for i in range(n * minor + 1):
+        val = lo + (hi - lo) * i / (n * minor)
+        a = math.radians(a0 - sweep * i / (n * minor))
+        major = i % minor == 0
+        r0, r1 = (0.74 if major else 0.82) * c, 0.92 * c
+        col = (200, 30, 22) if red_from is not None and val >= red_from - 1e-6 else ink
+        d.line([(c + r0 * math.cos(a), c - r0 * math.sin(a)), (c + r1 * math.cos(a), c - r1 * math.sin(a))], fill=col, width=int(S * (0.016 if major else 0.008)))
+        if major and numbers:
+            t = f"{val:g}"
+            f = font(int(S * 0.105))
+            tw = d.textlength(t, font=f)
+            rt = 0.58 * c
+            d.text((c + rt * math.cos(a) - tw / 2, c - rt * math.sin(a) - S * 0.06), t, fill=ink, font=f)
+    if red_from is not None:
+        a1 = a0 - sweep * (red_from - lo) / (hi - lo)
+        d.arc([c - 0.95 * c, c - 0.95 * c, c + 0.95 * c, c + 0.95 * c], 360 - a1, 360 - (a0 - sweep), fill=(215, 40, 30), width=int(S * 0.02))
+    f = font(int(S * 0.075))
+    for k, t in enumerate([label, unit]):
+        if t:
+            tw = d.textlength(t, font=f)
+            d.text((c - tw / 2, c + S * (0.14 + 0.10 * k)), t, fill=ink2, font=f)
+    d.ellipse([c - S * 0.05, c - S * 0.05, c + S * 0.05, c + S * 0.05], fill=(20, 20, 22))
+    if light:      # old dials yellow and stain towards the rim
+        ov = Image.new("RGB", (S, S), (150, 120, 70))
+        mask = Image.radial_gradient("L").resize((S, S)).point(lambda p: int(max(0, p - 120) * 0.5))
+        im = Image.composite(ov, im, mask)
+    im.resize((size, size), Image.LANCZOS).save(path)
+    return path
+
+
+def image_disc(name, centre, u, v, radius, image_path, seg=40, glow=0.35):
+    """Textured disc (gauge face) with UVs: `u` is the face's right, `v` its up. Emits a little so it stays readable."""
+    centre, u, v = Vector(centre), Vector(u).normalized(), Vector(v).normalized()
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    cv = bm.verts.new(centre)
+    ring = [bm.verts.new(centre + (u * math.cos(2 * math.pi * k / seg) + v * math.sin(2 * math.pi * k / seg)) * radius) for k in range(seg)]
+    for k in range(seg):
+        a, b = ring[k], ring[(k + 1) % seg]
+        f = bm.faces.new((cv, a, b))
+        for lp in f.loops:
+            if lp.vert is cv:
+                lp[uvl].uv = (0.5, 0.5)
+            else:
+                rel = lp.vert.co - centre
+                lp[uvl].uv = (0.5 + 0.5 * rel.dot(u) / radius, 0.5 + 0.5 * rel.dot(v) / radius)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    m = bpy.data.materials.new("face_" + name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    t = nt.nodes.new("ShaderNodeTexImage")
+    t.image = bpy.data.images.load(image_path, check_existing=True)
+    t.image.pack()
+    nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
+    nt.links.new(t.outputs["Color"], b.inputs["Emission Color"])
+    b.inputs["Emission Strength"].default_value = glow
+    b.inputs["Roughness"].default_value = 0.35
+    me.materials.append(m)
+    return ob
+
+
+def plate_texture(path, kind, size=256):
+    """Small printed plates: 'gears' = shift-pattern diagram, 'label' = lines of instruction text (illegible on purpose)."""
+    from PIL import Image, ImageDraw, ImageFont
+    S = size
+    im = Image.new("RGB", (S, S), (10, 10, 11) if kind == "gears" else (205, 200, 180))
+    d = ImageDraw.Draw(im)
+    if kind == "gears":
+        try:
+            f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", S // 7)
+        except OSError:
+            f = ImageFont.load_default()
+        w = (228, 228, 220)
+        xs, yt, yb, ym = (S * 0.25, S * 0.5, S * 0.75), S * 0.27, S * 0.73, S * 0.5
+        d.line([(xs[0], ym), (xs[2], ym)], fill=w, width=S // 40)
+        for x in xs:
+            d.line([(x, yt), (x, yb)], fill=w, width=S // 40)
+        for (x, y, t) in ((xs[0], yt, "R"), (xs[0], yb, "1"), (xs[1], yt, "2"), (xs[1], yb, "3"), (xs[2], yt, "4"), (xs[2], yb, "5")):
+            r = S * 0.085
+            d.ellipse([x - r, y - r, x + r, y + r], fill=(10, 10, 11), outline=w, width=S // 64)
+            tw = d.textlength(t, font=f)
+            d.text((x - tw / 2, y - S / 11), t, fill=w, font=f)
+    else:
+        d.rectangle([4, 4, S - 5, S - 5], outline=(40, 40, 40), width=3)
+        import random
+        rnd = random.Random(7)
+        y = S * 0.14
+        while y < S * 0.86:
+            x = S * 0.08
+            while x < S * 0.9:
+                L = rnd.uniform(0.04, 0.16) * S
+                d.line([(x, y), (min(S * 0.92, x + L), y)], fill=(35, 35, 35), width=max(2, S // 50))
+                x += L + S * 0.03
+            y += S * 0.11
+    im.save(path)
+    return path
+
+
+def image_quad(name, corners, image_path, glow=0.0, rough=0.4):
+    """Textured quad: corners in order bottom-left, bottom-right, top-right, top-left (as the viewer sees it)."""
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    vs = [bm.verts.new(Vector(c)) for c in corners]
+    f = bm.faces.new(vs)
+    for lp, uv in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+        lp[uvl].uv = uv
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    m = bpy.data.materials.new("plate_" + name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    t = nt.nodes.new("ShaderNodeTexImage")
+    t.image = bpy.data.images.load(image_path, check_existing=True)
+    t.image.pack()
+    nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
+    if glow:
+        nt.links.new(t.outputs["Color"], b.inputs["Emission Color"])
+        b.inputs["Emission Strength"].default_value = glow
+    b.inputs["Roughness"].default_value = rough
+    me.materials.append(m)
+    return ob
