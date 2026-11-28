@@ -54,3 +54,7 @@ desktop.ini
 /tools/checkbuild/bin/
 /tools/checkbuild/obj/
 /tools/checkbuild/ref/
+
+# Blender build outputs (regenerate with tools/blender/<vehicle>/build_*.py); reference drawings stay outside the repo
+/tools/blender/*/out/
+__pycache__/

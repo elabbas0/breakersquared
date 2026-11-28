@@ -86,5 +86,34 @@ namespace Breaker.Vehicle.Sim
             RollingResistance = 0.015f,
             NominalPressure = 2.4f,
         };
+
+        /// <summary>
+        /// 425/85 R21 off-road tyre on a 310-533 disc wheel with central tyre inflation (hauler truck, KamAZ-43114).
+        /// Radial stiffness is set so the laden wheel load (25 kN) gives the manufacturer's 630 → 590 mm static radius.
+        /// </summary>
+        public static TireParams HaulerOffroad => new TireParams
+        {
+            Radius = 0.630f,
+            Width = 0.425f,
+            RimRadius = 0.295f,
+            ShoulderDrop = 0.011f,
+            Mass = 150f,
+            Inertia = 0f,
+            RadialStiffness = 640000f,
+            RadialDamping = 2200f,
+            RimStiffness = 6000000f,
+            RollingRadiusFactor = 0.33f,
+            Longitudinal = new MagicFormulaParams(0.16f, 1.50f, 0.10f, 0.95f),
+            Lateral = new MagicFormulaParams(0.19f, 1.30f, -0.20f, 0.90f),
+            NominalLoad = 25000f,
+            LoadSensitivity = 0.08f,
+            RelaxationLengthLong = 0.22f,
+            RelaxationLengthLat = 0.60f,
+            LowSpeedDamping = 95000f,
+            LowSpeedThreshold = 3f,
+            PneumaticTrail = 0.05f,
+            RollingResistance = 0.02f,
+            NominalPressure = 4.3f,
+        };
     }
 }
