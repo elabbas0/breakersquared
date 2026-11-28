@@ -1,0 +1,21 @@
+{
+    "name": "Breaker.Editor",
+    "rootNamespace": "Breaker.EditorTools",
+    "references": [
+        "Breaker.Core",
+        "Breaker.Vehicle.Sim",
+        "Breaker.Vehicle",
+        "Breaker.DebugTools"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

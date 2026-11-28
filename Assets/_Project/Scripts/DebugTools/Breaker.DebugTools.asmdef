@@ -1,0 +1,19 @@
+{
+    "name": "Breaker.DebugTools",
+    "rootNamespace": "Breaker.DebugTools",
+    "references": [
+        "Breaker.Core",
+        "Breaker.Vehicle.Sim",
+        "Breaker.Vehicle",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
