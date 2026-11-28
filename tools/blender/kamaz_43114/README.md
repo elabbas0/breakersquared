@@ -30,8 +30,10 @@ panel and on the steering-wheel pad, in the same spaced block capitals. It is on
 | `run_check.sh` | Build + compare in one step. |
 | `reference_43114.example.json` | View calibration, bounds and known disagreements of the sheet. |
 
-Outputs go to `out/` (git-ignored): `.blend`, `.fbx`, `.glb`, `rig_hierarchy.json`, `wheel_clearance.json`,
-`build_summary.json`, `export_summary.json`.
+Outputs go to `out/` (git-ignored): `.blend`, `.fbx`, `.glb`, `rig_hierarchy.json`, `wheel_clearance.json`, `lamps.json`,
+`build_summary.json`, `export_summary.json`. The game uses `kamaz_43114_game.fbx` (decimated, mud clumps kept), which
+is committed with its JSON files under `Assets/_Project/Art/Vehicles/Kamaz43114/` (Git LFS). Re-copy it after
+rebuilding the model.
 
 ## Running
 
@@ -100,6 +102,20 @@ in the vehicle frame. `rig_hierarchy.json` lists every bone with its head, paren
 Solid axles: translate `axle_n` in Z by the mean travel of its two wheels and roll it about X by
 `atan((zL − zR)/track)`. `kz_pose.Poser` is the worked example, including the bogie balancers and prop shafts.
 
+## Lamps, tell-tales and switches
+
+Every lamp is a real unit, not a glowing plate: a chromed reflector bowl, a halogen capsule on its stem and a
+glass lens (fluted on the rectangular headlamps, ringed on the round ones, moulded and coloured on the signals).
+The game finds them by object name: `lens_<id>` is the glass, `bulb_<id>` the filament, `reflector_<id>` the
+rest. Ids: `low_L/R`, `high_L/R`, `fog_L/R`, `drive_L/R`, `park_L/R`, `turn_FL/FR`, `side_FL/FR`, `turn_RL/RR`,
+`stop_L/R`, `reverse_L/R`, `marker_roof_L/R`, `marker_id_0..2`, `marker_side_L/R`, `search`, `dome`.
+`lamps.json` lists each with its position and facing.
+
+On the dashboard, each tell-tale is its own object `tell_<name>` (`turn_left`, `turn_right`, `high_beam`,
+`lights`, `diff_lock`, `low_range`, `oil`, `charge`, `coolant`, `air_front`, `air_rear`, `park_brake`, `stop`)
+and each push switch its own `switch_<name>` (`lights`, `fog`, `drive_lamps`, `hazard`, `wiper`, `diff_lock`,
+`low_range`, `dome`, `search`, `starter`, `ignition`).
+
 ## Soft tyres
 
 The tyre is one watertight skin (chevron tread on a sheared grid) weighted to 32 ring bones: the tread follows
@@ -126,9 +142,9 @@ Measured on the rig by `check_rig.py` (flat ground, laden):
 
 ## Limits of this asset
 
-* **Not yet verified in Unity.** The FBX exports and the C# compiles and passes its tests off-Unity, but the
-  import, the bone axes after conversion and the Unity-side adapter that writes ring-bone transforms have not
-  been run in the editor. That adapter (`VehicleController` side) does not exist yet.
+* **Not yet verified in Unity.** The FBX exports, and the Unity-side adapter (`VehicleRig`, which drives the
+  axles, wheels and tyre ring bones) compiles against Unity 6000.3.29f1's libraries, but none of it has been run
+  in the editor. See `docs/HAULER_TESTING.md`.
 * **Materials are procedural Cycles shaders.** Only base colour, metallic and roughness export. Paint wear,
   grime and mud must be baked to textures (needs UVs, which the build does not create) before the truck can
   look in HDRP the way it does in these renders.
