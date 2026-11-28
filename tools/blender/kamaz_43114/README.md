@@ -1,5 +1,7 @@
 # KamAZ-43114 hauler truck (6×6 flatbed)
 
+The process this build follows, and the mistakes it made first, are in `docs/VEHICLE_MODELLING_GUIDE.md`.
+
 Procedural Blender build of the hauler: measured from a manufacturer drawing, rigged part by part, with soft
 tyres driven by the same contact data the vehicle sim already produces.
 
