@@ -70,8 +70,8 @@ namespace Breaker.Vehicle
                 if (kb.f5Key.wasPressedThisFrame) _vehicle.ResetVehicle(false);
                 if (Ctis != null)
                 {
-                    if (kb.commaKey.wasPressedThisFrame) Ctis.StepMode(-1);    // less air
-                    if (kb.periodKey.wasPressedThisFrame) Ctis.StepMode(1);    // more air
+                    if (kb.commaKey.wasPressedThisFrame || kb.gKey.wasPressedThisFrame || kb.pageDownKey.wasPressedThisFrame) Ctis.StepMode(-1);    // less air
+                    if (kb.periodKey.wasPressedThisFrame || kb.hKey.wasPressedThisFrame || kb.pageUpKey.wasPressedThisFrame) Ctis.StepMode(1);    // more air
                 }
 
                 if (Cabin != null)
