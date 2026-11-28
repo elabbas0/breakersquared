@@ -88,6 +88,11 @@ LENS = M("lens_clear", (0.80, 0.80, 0.76), 0.16, metal=0.35, mud=0.5, dirt=0.4, 
 AMBER = M("lens_amber", (0.80, 0.27, 0.012), 0.2, mud=0.5, dirt=0.4, bump=0.25, bump_scale=420)
 RED = M("lens_red", (0.45, 0.012, 0.012), 0.2, mud=0.5, dirt=0.4, bump=0.25, bump_scale=420)
 REFLECTOR = M("reflector", (0.9, 0.9, 0.9), 0.06, metal=1.0, mud=0)
+GLASS_LAMP = M("lamp_glass_clear", (0.96, 0.96, 0.94), 0.03, transmission=1.0, ior=1.5, mud=0)
+GLASS_AMBER = M("lamp_glass_amber", (0.95, 0.40, 0.03), 0.05, transmission=1.0, ior=1.5, mud=0)
+GLASS_RED = M("lamp_glass_red", (0.70, 0.03, 0.02), 0.05, transmission=1.0, ior=1.5, mud=0)
+BULB_GLASS = M("lamp_bulb_glass", (0.95, 0.95, 0.95), 0.02, transmission=1.0, ior=1.5, mud=0)
+FILAMENT = M("lamp_filament", (0.85, 0.80, 0.70), 0.35, mud=0, emission=((1.0, 0.70, 0.38), 0.0))    # tungsten; the game drives its emission
 CANVAS = M("canvas", (0.115, 0.135, 0.095), 0.9, dirt=0.6, bump=0.5, bump_scale=700, mud=0.5, streaks=0.5)
 WOOD = M("wood_floor", (0.25, 0.17, 0.10), 0.8, dirt=0.6, mud=0.4, image=texset("weathered_planks", scale=0.55, normal_strength=1.2))
 PLASTIC = M("plastic_dark", (0.03, 0.03, 0.032), 0.55, dirt=0.5, mud=1.1, mud_top=2.0, mud_pow=1.5, bump=0.04, bump_scale=300)
@@ -104,6 +109,85 @@ DIAL = M("dial_face", (0.32, 0.32, 0.30), 0.45, mud=0)
 
 def add(ob, mount, sub=False, pivot=None):
     return rig.add(ob, mount, sub, pivot)
+
+
+LAMPS = []      # (id, function, lens centre, facing) for the game-side light rig
+
+
+def _lamp_register(lamp_id, centre, facing):
+    LAMPS.append(dict(id=lamp_id, function=lamp_id.rsplit("_", 1)[0] if lamp_id[-1:] in "LR0123456789" and "_" in lamp_id else lamp_id,
+                      lens="lens_" + lamp_id, bulb="bulb_" + lamp_id, position=[round(float(c), 4) for c in centre], facing=[round(float(c), 3) for c in facing]))
+
+
+def halogen_lamp(lamp_id, centre, fwd, w, h, mount, glass=None, round_=False, depth=0.07):
+    """A real lamp unit instead of a glowing plate: chromed reflector bowl, tungsten-halogen capsule on its stem,
+    and a fluted (rectangular) or ringed (round) glass lens. Three objects so the game can light them separately:
+    `lens_<id>`, `bulb_<id>` (the filament) and the reflector with the capsule glass. centre = middle of the
+    lens's outer face, fwd = the way it shines."""
+    glass = glass or GLASS_LAMP
+    c, f = Vector(centre), Vector(fwd).normalized()
+    e1 = Vector((0, 0, 1)).cross(f).normalized()
+    e2 = f.cross(e1)
+    secs = []
+    for k in range(6):
+        t = k / 5.0
+        sc = math.sqrt(max(0.06, 1.0 - 0.94 * t))          # parabolic bowl
+        o = c - f * (0.008 + depth * t)
+        if round_:
+            loop = [(w / 2 * sc * math.cos(2 * math.pi * q / 28), w / 2 * sc * math.sin(2 * math.pi * q / 28)) for q in range(28)]
+        else:
+            loop = K.rounded_rect(w * sc, h * sc, min(w, h) * 0.22 * sc, 6)
+        secs.append([tuple(o + e1 * a + e2 * b) for a, b in loop])
+    bowl = K.loft("bowl", secs, REFLECTOR, caps=False, smooth=60.0)
+    back = c - f * (0.008 + depth)
+    stem = K.cyl("stem", tuple(back - f * 0.004), tuple(back + f * 0.022), 0.008, DARK, 10)
+    capsule = K.cyl("capsule", tuple(back + f * 0.018), tuple(back + f * 0.050), 0.009, BULB_GLASS, 12)
+    add(K.join(f"reflector_{lamp_id}", [bowl, stem, capsule]), mount, sub=True)
+    add(K.cyl(f"bulb_{lamp_id}", tuple(back + f * 0.024), tuple(back + f * 0.044), 0.0042, FILAMENT, 8), mount, sub=True)
+    if round_:
+        r = w / 2
+        prof = [(-0.008, 0.0), (-0.008, r), (0.0, r)]
+        for q in range(6, 0, -1):          # concentric prism rings, slightly domed
+            rr = r * q / 6.5
+            prof += [(0.0015 + 0.004 * (1 - q / 6.5), rr + r * 0.03), (0.004 + 0.004 * (1 - q / 6.5), rr - r * 0.04)]
+        prof += [(0.0075, 0.0)]
+        lens = K.lathe(f"lens_{lamp_id}", prof, glass, origin=tuple(c), axis=tuple(f), seg=32, smooth=50.0)
+    else:
+        n, verts, faces = 44, [], []
+        for i in range(n + 1):
+            a = -w / 2 + w * i / n
+            bump = 0.0028 * abs(math.sin(math.pi * i * 11 / n))          # vertical flutes
+            for b in (-h / 2, h / 2):
+                verts.append(tuple(c + e1 * a + e2 * b + f * bump))
+                verts.append(tuple(c + e1 * a + e2 * b - f * 0.008))
+        for i in range(n):
+            k = i * 4
+            faces += [(k, k + 4, k + 6, k + 2), (k + 1, k + 3, k + 7, k + 5), (k, k + 1, k + 5, k + 4), (k + 2, k + 6, k + 7, k + 3)]
+        faces += [(0, 2, 3, 1), (n * 4, n * 4 + 1, n * 4 + 3, n * 4 + 2)]
+        lens = K.mesh_obj(f"lens_{lamp_id}", verts, faces, glass, smooth=40.0)
+    add(lens, mount, sub=True)
+    _lamp_register(lamp_id, c, f)
+
+
+def box_lamp(lamp_id, xr, yr, zr, glass, mount, facing):
+    """Signal/marker lamp: coloured moulded glass over a bright inner shell, bulb on a stem inside."""
+    (x0, x1), (y0, y1), (z0, z1) = sorted(xr), sorted(yr), sorted(zr)
+    lens = K.box(f"lens_{lamp_id}", (x0, x1), (y0, y1), (z0, z1), glass, 0.004)
+    add(lens, mount, sub=True)
+    c = Vector(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+    f = Vector(facing).normalized()
+    half = abs(f.x) * (x1 - x0) / 2 + abs(f.y) * (y1 - y0) / 2 + abs(f.z) * (z1 - z0) / 2
+    i = 0.007
+    plate_c = c - f * (half - i)
+    ex = Vector((abs(f.x), abs(f.y), abs(f.z)))
+    sx, sy, sz = (x1 - x0) / 2 - i, (y1 - y0) / 2 - i, (z1 - z0) / 2 - i
+    px, py, pz = (0.002 if ex.x > 0.5 else sx), (0.002 if ex.y > 0.5 else sy), (0.002 if ex.z > 0.5 else sz)
+    plate = K.box("plate", (plate_c.x - px, plate_c.x + px), (plate_c.y - py, plate_c.y + py), (plate_c.z - pz, plate_c.z + pz), REFLECTOR)
+    stem = K.cyl("stem", tuple(plate_c), tuple(c - f * 0.004), 0.006, DARK, 8)
+    capsule = K.cyl("capsule", tuple(c - f * 0.008), tuple(c + f * min(0.016, half * 0.4)), 0.008, BULB_GLASS, 10)
+    add(K.join(f"reflector_{lamp_id}", [plate, stem, capsule]), mount, sub=True)
+    add(K.cyl(f"bulb_{lamp_id}", tuple(c - f * 0.004), tuple(c + f * min(0.010, half * 0.25)), 0.004, FILAMENT, 8), mount, sub=True)
+    _lamp_register(lamp_id, c + f * half, f)
 
 
 def pb(ob):
@@ -201,6 +285,9 @@ add(hitch, pb(rear_cm))
 bump_prof = [(FRONT_X - 0.045, -1.132), (FRONT_X - 0.012, -0.80), (FRONT_X, -0.30), (FRONT_X, 0.30), (FRONT_X - 0.012, 0.80), (FRONT_X - 0.045, 1.132),
              (FRONT_X - 0.145, 1.132), (FRONT_X - 0.112, 0.80), (FRONT_X - 0.10, 0.30), (FRONT_X - 0.10, -0.30), (FRONT_X - 0.112, -0.80), (FRONT_X - 0.145, -1.132)]
 bumper = K.prism("front_bumper", bump_prof, 0.885, 1.120, WHITE, axis="z", bev=0.012)
+for _s in (1, -1):      # pockets for the lamp units: glass needs air behind it, not bumper steel
+    boolean(bumper, K.box("c", (FRONT_X - 0.20, FRONT_X + 0.10), (_s * 0.405, _s * 0.715), (0.920, 1.090), None))
+    boolean(bumper, K.cyl("c", (FRONT_X - 0.20, _s * 0.838, 1.005), (FRONT_X + 0.10, _s * 0.838, 1.005), 0.086, None, 32))
 add(bumper, "frame")
 for s, n in ((1, "L"), (-1, "R")):
     br = K.join(f"bumper_bracket_{n}", [
@@ -212,15 +299,16 @@ for s, n in ((1, "L"), (-1, "R")):
     add(eye, pb(bumper))
     # headlight unit [front]: y 0.40..0.72, z 0.93..1.11, twin rectangular lamps
     hx = FRONT_X - 0.016
-    hl = K.join(f"headlight_{n}", [
-        K.box("b", (hx - 0.05, hx + 0.022), (s * 0.40, s * 0.72), (0.915, 1.095), DARK, 0.012),
-        K.box("l", (hx + 0.018, hx + 0.028), (s * 0.435, s * 0.545), (0.95, 1.06), LENS, 0.004),
-        K.box("l", (hx + 0.018, hx + 0.028), (s * 0.565, s * 0.675), (0.95, 1.06), LENS, 0.004),
-        K.box("l", (hx + 0.010, hx + 0.019), (s * 0.43, s * 0.68), (0.945, 1.065), REFLECTOR)])
+    hl = K.box(f"headlight_{n}", (hx - 0.075, hx + 0.018), (s * 0.40, s * 0.72), (0.915, 1.095), DARK, 0.012)
+    for cut_y in (0.490, 0.620):        # two rectangular openings: dipped beam outboard, main beam inboard
+        boolean(hl, K.box("c", (hx - 0.068, hx + 0.05), (s * (cut_y - 0.058), s * (cut_y + 0.058)), (0.945, 1.065), None))
     add(hl, pb(bumper))
-    fog = K.join(f"bumper_lamp_{n}", [K.cyl("c", (FRONT_X - 0.06, s * 0.838, 1.005), (FRONT_X - 0.028, s * 0.838, 1.005), 0.088, DARK, 24),
-                                      K.cyl("c", (FRONT_X - 0.03, s * 0.838, 1.005), (FRONT_X - 0.022, s * 0.838, 1.005), 0.078, LENS, 24)])
+    halogen_lamp(f"low_{n}", (hx + 0.014, s * 0.620, 1.005), (1, 0, 0), 0.112, 0.116, pb(hl))
+    halogen_lamp(f"high_{n}", (hx + 0.014, s * 0.490, 1.005), (1, 0, 0), 0.112, 0.116, pb(hl))
+    fog = K.lathe(f"bumper_lamp_{n}", [(-0.075, 0.0), (-0.075, 0.05), (-0.03, 0.088), (0.012, 0.090), (0.012, 0.080), (-0.02, 0.079), (-0.062, 0.042), (-0.062, 0.0)],
+                  DARK, origin=(FRONT_X - 0.022, s * 0.838, 1.005), axis=(1, 0, 0), seg=28)
     add(fog, pb(bumper))
+    halogen_lamp(f"fog_{n}", (FRONT_X - 0.014, s * 0.838, 1.005), (1, 0, 0), 0.150, 0.150, pb(fog), round_=True, depth=0.040)
 plate = K.box("number_plate", (FRONT_X - 0.004, FRONT_X + 0.004), (-0.26, 0.26), (0.95, 1.06), WHITE, 0.003)
 add(plate, pb(bumper))
 
@@ -293,12 +381,12 @@ add(tb, "frame")
 
 # Rear lamps [rear]: y 0.81..1.045, z 1.21..1.30 on brackets; mud flaps y 0.63..1.19, z 0.50..1.31 at x ~ -5.42
 for s, n in ((1, "L"), (-1, "R")):
-    lamp = K.join(f"tail_lamp_{n}", [K.box("b", (-6.02, -5.96), (s * 0.81, s * 1.045), (1.21, 1.30), DARK, 0.008),
-                                     K.box("l", (-6.028, -6.018), (s * 0.82, s * 0.89), (1.22, 1.29), AMBER, 0.003),
-                                     K.box("l", (-6.028, -6.018), (s * 0.895, s * 0.97), (1.22, 1.29), RED, 0.003),
-                                     K.box("l", (-6.028, -6.018), (s * 0.975, s * 1.035), (1.22, 1.29), LENS, 0.003),
+    lamp = K.join(f"tail_lamp_{n}", [K.box("b", (-6.02, -5.955), (s * 0.81, s * 1.045), (1.205, 1.305), DARK, 0.008),
                                      K.box("stay", (-6.075, -5.975), (s * 0.90, s * 0.96), (1.295, 1.335), FRAME_BLACK, 0.004)])
     add(lamp, "frame")
+    box_lamp(f"turn_R{n}", (-6.040, -6.016), (s * 0.820, s * 0.888), (1.218, 1.292), GLASS_AMBER, pb(lamp), (-1, 0, 0))
+    box_lamp(f"stop_{n}", (-6.040, -6.016), (s * 0.894, s * 0.970), (1.218, 1.292), GLASS_RED, pb(lamp), (-1, 0, 0))
+    box_lamp(f"reverse_{n}", (-6.040, -6.016), (s * 0.976, s * 1.036), (1.218, 1.292), GLASS_LAMP, pb(lamp), (-1, 0, 0))
     brk = K.join(f"mudflap_bracket_{n}", [K.tube("t", [(-5.42, s * 0.44, 1.10), (-5.42, s * 0.70, 1.30), (-5.42, s * 1.19, 1.30)], 0.018, FRAME_BLACK, 8)])
     add(brk, "frame", sub=True)
 
@@ -634,26 +722,30 @@ for s, sn in ((1, "L"), (-1, "R")):
     # wipers [front]: both lie towards -Y; pivots at y +0.72 / -0.28 on the cowl, blade z ~2.145
     wpv = (1.135, 0.72 if s > 0 else -0.28, 2.075)
     wn = f"wiper_{sn}"
-    rig.bone(wn, wpv, "cab", axis=(0.342, 0.0, 0.940), limits=dict(sweep_deg=(0, 95)), note="rotate about the windscreen normal")
+    rig.bone(wn, wpv, "cab", axis=(0.940, 0.0, 0.342), limits=dict(sweep_deg=(0, 90)), note="rotate about the windscreen normal (pointing out of the glass)")
     bx = ws_x(2.145) + 0.012
     wp = K.join(f"wiper_arm_{sn}", [K.cyl("boss", (1.095, wpv[1], 2.045), (1.142, wpv[1], 2.082), 0.018, PLASTIC, 10), K.tube("a", [wpv, (bx + 0.006, wpv[1] - 0.47, 2.145)], 0.006, PLASTIC, 6),
                                     K.box("b", (bx - 0.004, bx + 0.008), (wpv[1] - 0.69, wpv[1] - 0.29), (2.137, 2.153), PLASTIC)])
     add(wp, wn)
     # corner lamp cluster [front]: y 1.03..1.16, z 1.30..1.59; [top]: wraps the corner, x 1.08..1.29
-    cl = K.join(f"corner_lamp_{sn}", [K.box("b", (1.10, 1.325), (s * 1.02, s * 1.165), (1.275, 1.615), PLASTIC, 0.02),
-                                      K.box("l", (1.17, 1.332), (s * 1.035, s * 1.172), (1.51, 1.595), AMBER, 0.006),
-                                      K.box("l", (1.17, 1.332), (s * 1.035, s * 1.172), (1.405, 1.49), LENS, 0.006),
-                                      K.box("l", (1.17, 1.332), (s * 1.035, s * 1.172), (1.295, 1.385), AMBER, 0.006)])
+    cl = K.box(f"corner_lamp_{sn}", (1.10, 1.325), (s * 1.02, s * 1.165), (1.275, 1.615), PLASTIC, 0.02)
+    for _z0, _z1 in ((1.505, 1.600), (1.400, 1.495), (1.290, 1.390)):      # three open cells, front and outer side
+        boolean(cl, K.box("c", (1.165, 1.40), (s * 1.030, s * 1.25), (_z0, _z1), None))
     add(cl, "cab")
+    box_lamp(f"turn_F{sn}", (1.17, 1.336), (s * 1.035, s * 1.172), (1.510, 1.595), GLASS_AMBER, pb(cl), (1, 0, 0))
+    box_lamp(f"park_{sn}", (1.17, 1.336), (s * 1.035, s * 1.172), (1.405, 1.490), GLASS_LAMP, pb(cl), (1, 0, 0))
+    box_lamp(f"side_F{sn}", (1.17, 1.336), (s * 1.035, s * 1.172), (1.295, 1.385), GLASS_AMBER, pb(cl), (0, s, 0))
     dfl = K.box(f"corner_deflector_{sn}", (1.13, 1.275), (s * 1.135, s * 1.160), (1.62, 2.12), PAINT, 0.01)     # [side] diff: x 1.13..1.275, z 1.62..2.12
     add(dfl, "cab")
     # round lamps in the front panel [front]: (y 0.84, z 1.36), r 0.105
-    rl = K.join(f"panel_lamp_{sn}", [K.cyl("r", (CAB_FRONT - 0.01, s * 0.84, 1.36), (CAB_FRONT + 0.022, s * 0.84, 1.36), 0.107, PLASTIC, 28),
-                                     K.cyl("l", (CAB_FRONT + 0.02, s * 0.84, 1.36), (CAB_FRONT + 0.03, s * 0.84, 1.36), 0.088, LENS, 28)])
+    rl = K.lathe(f"panel_lamp_{sn}", [(-0.06, 0.0), (-0.06, 0.06), (-0.01, 0.104), (0.024, 0.107), (0.024, 0.092), (-0.008, 0.091), (-0.048, 0.052), (-0.048, 0.0)],
+                 PLASTIC, origin=(CAB_FRONT, s * 0.84, 1.36), axis=(1, 0, 0), seg=28)
     add(rl, "cab")
+    halogen_lamp(f"drive_{sn}", (CAB_FRONT + 0.020, s * 0.84, 1.36), (1, 0, 0), 0.176, 0.176, pb(rl), round_=True, depth=0.040)
     # roof marker lamps [front]: y 0.865, z 2.89
-    ml = K.box(f"roof_marker_{sn}", (0.56, 0.62), (s * 0.83, s * 0.90), (2.865, 2.905), AMBER, 0.008)
+    ml = K.box(f"roof_marker_{sn}", (0.555, 0.625), (s * 0.825, s * 0.905), (2.862, 2.874), PLASTIC, 0.003)
     add(ml, "cab")
+    box_lamp(f"marker_roof_{sn}", (0.56, 0.62), (s * 0.83, s * 0.90), (2.870, 2.908), GLASS_AMBER, pb(ml), (0, 0, 1))
 
 # Wheel-arch flares [side]/[dim]: 2500 wide, outer edge through the points below; rear part drops behind the wheel.
 ARCH = [(0.700, 0.800), (0.700, 1.020), (0.640, 1.220), (0.500, 1.390), (0.300, 1.490), (0.050, 1.530), (-0.240, 1.530), (-0.300, 1.470),
@@ -679,8 +771,9 @@ def _fender(name):
     return K.join(name, [lip, roof])
 both("fender", _fender, "cab")
 for s, sn in ((1, "L"), (-1, "R")):   # side marker lamp on the arch [side]: x -0.02..0.11, z 1.49..1.56
-    sm = K.box(f"side_marker_{sn}", (-0.02, 0.11), (s * 1.22, s * 1.262), (1.485, 1.545), AMBER, 0.006)
+    sm = K.box(f"side_marker_{sn}", (-0.025, 0.115), (s * 1.215, s * 1.232), (1.480, 1.550), PLASTIC, 0.003)
     add(sm, "cab")
+    box_lamp(f"marker_side_{sn}", (-0.02, 0.11), (s * 1.228, s * 1.264), (1.485, 1.545), GLASS_AMBER, pb(sm), (0, s, 0))
     skirt = K.box(f"lower_cab_panel_{sn}", (0.70, 1.20), (s * (CAB_HALF_W - 0.0), s * (CAB_HALF_W + 0.012)), (1.20, 1.54), PAINT, 0.004)
     add(skirt, "cab", sub=True)
 
@@ -719,13 +812,14 @@ rig.bone("roof_hatch", (0.25, 0, CAB_ROOF), "cab", axis=(0, 1, 0), limits=dict(o
 hatch = K.prism("roof_hatch_lid", K.rounded_rect(0.42, 0.52, 0.06, 5, 0.46, 0.0), CAB_ROOF - 0.005, CAB_ROOF + 0.03, PAINT, axis="z", bev=0.008)
 add(hatch, "roof_hatch")
 for i, y in enumerate((-0.19, 0.0, 0.17)):
-    il = K.cyl(f"roof_id_lamp_{i}", (0.705, y, 2.84), (0.705, y, 2.912), 0.045, AMBER, 16)
+    il = K.cyl(f"roof_id_lamp_{i}", (0.705, y, 2.84), (0.705, y, 2.872), 0.048, PLASTIC, 16)
     add(il, "cab")
+    box_lamp(f"marker_id_{i}", (0.672, 0.738), (y - 0.033, y + 0.033), (2.868, 2.914), GLASS_AMBER, pb(il), (0, 0, 1))
 rig.bone("searchlight", (0.93, 1.06, 2.72), "cab", axis=(0, 0, 1), limits=dict(pan_deg=(-120, 120), tilt_deg=(-30, 45)))
 sl = K.join("searchlight_head", [K.lathe("b", [(-0.07, 0.0), (-0.06, 0.04), (-0.02, 0.062), (0.035, 0.066), (0.04, 0.060)], PLASTIC, origin=(0.93, 1.10, 2.72), axis=(1, 0, 0), seg=20),
-                                 K.cyl("l", (0.965, 1.10, 2.72), (0.972, 1.10, 2.72), 0.058, LENS, 20),
                                  K.tube("a", [(0.93, 1.10, 2.655), (0.93, 1.06, 2.62), (0.90, 1.00, 2.62)], 0.008, PLASTIC, 6)])
 add(sl, "searchlight")
+halogen_lamp("search", (0.972, 1.10, 2.72), (1, 0, 0), 0.112, 0.112, "searchlight", round_=True, depth=0.05)
 
 # Mirrors [front]: left head y 1.19..1.36, z 2.12..2.48; right: main y -1.43..-1.26, z 2.06..2.40 plus a small one above. [side] x ~1.06..1.10
 def cab_half_width(z):
@@ -976,7 +1070,7 @@ for k, ob in enumerate(rigid_objs):
             break
 
 # --- mud thrown by the wheels
-SKIP_MUD = ("int_", "needle_", "stalk_", "window_crank", "rim_", "tire_", "spare", "door_glass", "windscreen", "sleeper_glass", "mirror", "tilt_", "seat_", "cab_interior", "dashboard",
+SKIP_MUD = ("lens_", "bulb_", "reflector_", "tell_", "switch_", "int_", "needle_", "stalk_", "window_crank", "rim_", "tire_", "spare", "door_glass", "windscreen", "sleeper_glass", "mirror", "tilt_", "seat_", "cab_interior", "dashboard",
             "steering", "instrument", "pedal", "gear_lever", "handbrake", "brand_letters", "headlight", "bumper_lamp", "panel_lamp", "number_plate")
 targets = [o for o in rigid_objs if not o.name.startswith(SKIP_MUD)]
 allv, allf, owner = [], [], []
@@ -1068,6 +1162,8 @@ json.dump(dict(frame="+X forward, +Y left, +Z up, metres; origin on the ground u
                                ring_prefix=v["prefix"], ring_bones=W.SECTORS) for k, v in WHEELS.items()},
                tyre=summary["tyre"], bones=hier), open(os.path.join(OUT, "rig_hierarchy.json"), "w"), indent=1)
 json.dump(summary, open(os.path.join(OUT, "build_summary.json"), "w"), indent=1)
+json.dump(dict(frame="+X forward, +Y left, +Z up, metres", note="lens_<id> is the glass, bulb_<id> the filament; `function` groups lamps that switch together",
+               lamps=LAMPS), open(os.path.join(OUT, "lamps.json"), "w"), indent=1)
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "kamaz_43114.blend"))
 print("saved", os.path.join(OUT, "kamaz_43114.blend"))

@@ -7,6 +7,8 @@ namespace Breaker.Vehicle
     public sealed class SurfaceConfig : ScriptableObject
     {
         public SurfaceParams Params = SurfaceParams.Default;
+        [Tooltip("How much this surface cakes tyres and bodywork: 0 = clean and firm, 1 = deep wet mud.")]
+        [Range(0f, 1f)] public float Mud;
         [Tooltip("Colour used by the debug overlay for contacts on this surface.")]
         public Color DebugColor = Color.gray;
     }

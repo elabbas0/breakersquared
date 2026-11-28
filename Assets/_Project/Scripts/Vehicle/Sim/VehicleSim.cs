@@ -124,7 +124,8 @@ namespace Breaker.Vehicle.Sim
             DiffLocked = c.DiffLock;
             ComputeDriveWeights(c.Transfer);
 
-            float range = (Drivetrain.PartTime4WD && c.Transfer == TransferMode.FourLow && Drivetrain.LowRangeRatio > 1f)
+            // Low range is a property of the transfer case, whether the drive is part-time or permanent.
+            float range = (c.Transfer == TransferMode.FourLow && Drivetrain.LowRangeRatio > 1f)
                 ? Drivetrain.LowRangeRatio : 1f;
             float finalTimesRange = Transmission.P.FinalDrive * range;
 

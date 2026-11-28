@@ -23,6 +23,18 @@ Each milestone ends with a **test scene**, a **"what good feels like"** checklis
 - ☐ Editor menu: build test terrain scene + scout car prefab + default configs
 - ☐ Verified in Unity (elabbas0)
 
+## Hauler prototype (out of sequence) ◐
+A drivable 6×6 hauler ahead of M2, to judge the truck, its tyres and its cab. See `docs/HAULER_TESTING.md`.
+
+- ◐ Hauler model, rig, soft tyres (`tools/blender/kamaz_43114`, `VehicleRig`, `TireCarcass`)
+- ◐ Hauler sim presets: diesel, 5-speed + range, permanent 6×6 with lockable centre diff (`HaulerPresets`)
+- ◐ Lamps as filaments, flasher, battery/alternator voltage (`VehicleElectrics`)
+- ◐ Working cab: gauges, tell-tales, switches, pedals, lever, wipers; air-brake reservoir (`VehicleCabin`)
+- ◐ Mud that packs tyres and cakes the chassis (`MudState`, `VehicleMud`), ahead of M4's deforming ground
+- ◐ Camera-only player: walk, get in and out, third-person test camera (`PlayerRig`)
+- ◐ Gear indicator that fades in on a shift (`GearIndicator`); no other driving HUD
+- ☐ Verified in Unity (elabbas0)
+
 ## M2 — Networked 2-vehicle driving ☐
 - Fish-Net install, `NetworkBootstrap` (host / join / solo)
 - Transport abstraction: Tugboat (local/LAN) now, FishySteamworks (Steam P2P) behind the same interface

@@ -1,0 +1,110 @@
+# Hauler prototype — setup and test guide
+
+A drivable prototype of the 6×6 hauler (badged FORILLA) on a small proving ground, with a camera-only player who
+walks, gets in and drives. **Written and compile-checked outside Unity; not yet run in the editor.** Expect to
+find things that need adjusting on first play: section 6 says where to look.
+
+## 1. Build the scene
+
+1. Open the project in Unity 6000.3 (see `docs/M1_TESTING.md` for first-time setup). `git lfs install` must
+   have been run before cloning, or the truck model is a text pointer instead of an FBX.
+2. Menu **Breaker ▸ Hauler ▸ Build Test Scene**. It creates:
+   * `Assets/_Project/Configs/Hauler/*.asset` and `Configs/Surfaces/*`: your tuning, commit these;
+   * `Prefabs/Vehicles/Hauler.prefab`, `Scenes/Hauler_Test.unity`, `Generated/Hauler/**`: rebuild at any time.
+3. Press **Play** and click the Game view to capture the mouse (Esc releases it).
+
+The console prints one line when the model is aligned, for example
+`Model aligned: scale ×1, track 2.01 m, front hub height 0.59 m`. If scale is not ×1 or the track is not 2.01 m,
+the FBX import went wrong.
+
+## 2. On foot
+
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Walk / run | W A S D / Left Shift | Left stick / click |
+| Look | Mouse | Right stick |
+| Jump | Space | A |
+| Get in / out | **F** at the driver's door (left side) | Y |
+| Third-person test camera | **Tab** (mouse orbits, wheel zooms) | |
+
+Getting out changes nothing on the truck. If the engine is running it stays running, lights stay on, and the
+truck rolls away if you left it out of gear without the parking brake.
+
+## 3. Driving
+
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Throttle / brake | W / S | RT / LT |
+| Steer | A / D | Left stick |
+| Clutch | Left Shift | LB |
+| Shift up / down | E / Q | RB / X |
+| Ignition | I | Y |
+| Starter (hold) | T | A |
+| **Parking brake valve (latches)** | Space | B |
+| High / low range (only when stopped) | 1 / 3 | |
+| Differential locks (centre + axles) | L | D-pad left |
+| Clutch assist on/off | C | |
+| Lights: off → side → dipped | K | D-pad right |
+| Main beam | J | |
+| Fog lamps / driving lamps | N / M | |
+| Indicators left / right (self-cancel) | Z / X | |
+| Hazard | B | |
+| Wipers | V | |
+| Cab light / searchlight | O / P | |
+| Put the truck back on its wheels / at the start | Backspace / F5 | Select |
+
+**Starting from cold:** I (ignition, the red tell-tales come on), hold T until it fires, wait for the air: the
+air gauges on the sub-panel must pass 4.5 bar before the spring brakes will release, and the red air lamps go
+out at 5 bar. Then Space to release the parking brake, E for first gear, and go. The scene starts with 7 bar in
+the tanks so you can move off straight away; set `VehicleCabin ▸ Initial Air Pressure` to 0 for the full wait.
+
+**There is no speedometer on screen.** Speed, revs, fuel, temperature, oil pressure, voltage and air pressure
+are on the dashboard. The only HUD is a small panel that fades in when you change gear or range, showing the
+gear lever and the gear, and a one-line prompt for getting in and out.
+
+## 4. What to try
+
+* **Lamps.** Switch the lights on and watch them swell rather than snap; crank the engine with the lights on
+  and they go dim and yellow, then brighten when the alternator charges. Indicators fade in and out.
+* **Air brakes.** Pump the brake pedal with the engine off: every application costs pressure. Below 4.5 bar
+  the truck stops itself.
+* **Mud pit** (east of the start, marked MUD). The wheels sink 0.38 m to a firm floor; grip is low and drag
+  high. Low range and the diff locks get you through. Tyres come out caked.
+* **After the mud.** On the hard pack the caked tyres slip more until you get some speed up and the mud flies
+  off. What flies off stays on the chassis.
+* **Wet clay** (CLAY): slippery, cakes the tread, no sinking.
+* **Logs** (LOGS): alternate sides, to watch the axles articulate and the tyres wrap.
+* **Boulders, steps, the 20 % climb and the 25 % side slope.**
+
+## 5. Tuning
+
+All in `Assets/_Project/Configs/Hauler/`: tyre, the two suspension configs, engine, transmission, vehicle.
+**Breaker ▸ Hauler ▸ Reset Hauler Configs To Code Defaults** rewrites them from `HaulerPresets`.
+Lamp output and filament timing are on `VehicleElectrics`; instrument ranges on `VehicleCabin`; mud pickup and
+shedding in `MudState` (defaults) and `VehicleMud`.
+
+## 6. Known limits and first things to check
+
+Unverified until someone plays it:
+
+* **Model import.** Bones are found by name and the model is aligned from its own axle and wheel bones, so
+  FBX axis conventions should not matter, but the import itself has not been run.
+* **Signs.** Steering-wheel direction, needle direction, pedal and lever directions and wiper sweep were
+  derived on paper. If one runs backwards, flip the sign in `VehicleCabin`.
+* **Light levels.** Lamp intensities are in candela and emissive values in nits for HDRP; they may need
+  scaling to your exposure settings.
+* **Lamp glass.** Imported materials are opaque, so lenses glow (emissive) rather than show the bulb through
+  clear glass. Making `lamp_glass_*` transparent in HDRP is a material setup step.
+* **Suspension.** Each wheel is sprung on its own in the sim; the rig then draws solid axles through the two
+  wheel positions. The bogie's load sharing between its two axles is not modelled.
+
+By design, for now:
+
+* **Mud is a surface, not a volume.** The pit is a hard floor under a mud-coloured sheet; ground does not
+  deform and there are no ruts (roadmap M4).
+* **Mud on the truck** is tyre colour, flying clods, and the model's pre-placed clump meshes appearing on the
+  chassis as it gets dirty. It does not wash off.
+* **Interior controls are keys, not mouse clicks.** Every switch, gauge, lamp and lever moves and reads true,
+  but you operate them from the keyboard.
+* **No sound.**
+* **The third-person camera is a test tool**, not part of the game.

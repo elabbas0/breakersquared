@@ -58,7 +58,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       licensed: ${{ steps.check.outputs.licensed }}
-      has_scene: ${{ steps.check.outputs.has_scene }}
+      buildable: ${{ steps.check.outputs.buildable }}
     steps:
       - uses: actions/checkout@v4
       - id: check
@@ -66,11 +66,12 @@ jobs:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
         run: |
           if [ -n "$UNITY_LICENSE" ]; then echo "licensed=true" >> "$GITHUB_OUTPUT"; else echo "licensed=false" >> "$GITHUB_OUTPUT"; fi
-          if grep -q "path: Assets/.*\.unity" ProjectSettings/EditorBuildSettings.asset; then
-            echo "has_scene=true" >> "$GITHUB_OUTPUT"
+          # The build generates the hauler test scene itself (Breaker.EditorTools.CiBuild), which needs the model.
+          if [ -f Assets/_Project/Art/Vehicles/Kamaz43114/kamaz_43114_game.fbx ] || grep -q "path: Assets/.*\.unity" ProjectSettings/EditorBuildSettings.asset; then
+            echo "buildable=true" >> "$GITHUB_OUTPUT"
           else
-            echo "has_scene=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::No scene in EditorBuildSettings yet: the Windows build is skipped."
+            echo "buildable=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No truck model and no scene in the build settings: the Windows build is skipped."
           fi
 
   unity-tests:
@@ -106,7 +107,7 @@ jobs:
   build-windows:
     name: Windows build (.exe)
     needs: unity-gate
-    if: needs.unity-gate.outputs.licensed == 'true' && needs.unity-gate.outputs.has_scene == 'true'
+    if: needs.unity-gate.outputs.licensed == 'true' && needs.unity-gate.outputs.buildable == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Free disk space
@@ -129,6 +130,7 @@ jobs:
           containerRegistryImageVersion: ${{ env.UNITY_IMAGE_VERSION }}
           targetPlatform: StandaloneWindows64
           buildName: breaker2
+          buildMethod: Breaker.EditorTools.CiBuild.Windows
       - uses: actions/upload-artifact@v4
         with:
           name: breaker2-windows
