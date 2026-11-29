@@ -43,7 +43,7 @@ python build_kamaz_43114.py
 python compare_reference.py ~/refs/kamaz_4310/reference_43114.json out/kamaz_43114.blend /tmp/cmp
 python check_rig.py out/kamaz_43114.blend
 python render_kamaz.py out/kamaz_43114.blend /tmp/renders front34,mud_hero,tyre_rock_soft --spp 64
-python export_unity.py out/kamaz_43114.blend
+python ../common/optimize_export.py out/kamaz_43114.blend out forilla   # copy forilla_game.fbx to Assets/_Project/Art/Vehicles/Kamaz43114/kamaz_43114_game.fbx
 ```
 
 Reference drawings live in `~/refs/kamaz_4310/` and are never committed. The renders use CC0 Poly Haven HDRIs

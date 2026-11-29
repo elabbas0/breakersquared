@@ -1,0 +1,188 @@
+{
+ "subject": "Toyota Land Cruiser 78 Troop Carrier, 2007-on face (drawingdatabase.com/toyota-land-cruiser-2010, Toyota_Land_Cruiser_2010.gif, 1600x1750). No printed dimensions: scaled from the 2980 mm wheelbase",
+ "image": "~/refs/landcruiser/lc.png  (drawingdatabase.com/toyota-land-cruiser-2010 -> Toyota_Land_Cruiser_2010.gif; use an absolute path, never commit the image)",
+ "frame": "+X forward, +Y left, +Z up, origin on the ground under the front axle centre",
+ "views": {
+  "side": {
+   "h_axis": "x",
+   "h0_px": 1238.5,
+   "h_sign": 1,
+   "px_per_m": 246.3,
+   "v0_px": 1721.0,
+   "v_sign": 1,
+   "px_per_m_v": 246.3,
+   "calibration": "tyre contact runs 477..532 and 1211..1266 -> wheel centres 504.5 / 1238.5 = 2980 mm; ground row 1721. Height then 2.10 m (catalogue 2.115), overall 5.35 m with spare and tow hook",
+   "bbox_h": [
+    0.93,
+    -4.46
+   ],
+   "bbox_v": [
+    0.0,
+    2.12
+   ],
+   "ground": true,
+   "outside": [
+    [
+     [
+      -0.5,
+      0.02
+     ],
+     [
+      -2.48,
+      0.02
+     ],
+     [
+      -2.48,
+      0.3
+     ],
+     [
+      -0.5,
+      0.3
+     ]
+    ],
+    [
+     [
+      0.47,
+      0.02
+     ],
+     [
+      0.9,
+      0.02
+     ],
+     [
+      0.9,
+      0.38
+     ],
+     [
+      0.47,
+      0.38
+     ]
+    ],
+    [
+     [
+      -3.47,
+      0.02
+     ],
+     [
+      -4.4,
+      0.02
+     ],
+     [
+      -4.4,
+      0.4
+     ],
+     [
+      -3.47,
+      0.4
+     ]
+    ]
+   ],
+   "threshold": 240,
+   "dilate": 3
+  },
+  "front": {
+   "h_axis": "y",
+   "h0_px": 403.5,
+   "h_sign": 1,
+   "px_per_m": 246.3,
+   "v0_px": 608.0,
+   "v_sign": 1,
+   "px_per_m_v": 246.3,
+   "calibration": "tyre contact runs 184..235 / 573..622, centre 403.5, ground row 608; track 388 px = 1.575 m (catalogue 1.555)",
+   "bbox_h": [
+    -0.98,
+    0.98
+   ],
+   "bbox_v": [
+    0.0,
+    2.12
+   ],
+   "ground": true,
+   "outside": [
+    [
+     [
+      -0.62,
+      0.02
+     ],
+     [
+      0.62,
+      0.02
+     ],
+     [
+      0.62,
+      0.2
+     ],
+     [
+      -0.62,
+      0.2
+     ]
+    ]
+   ],
+   "threshold": 240,
+   "dilate": 3
+  },
+  "rear": {
+   "h_axis": "y",
+   "h0_px": 1204.5,
+   "h_sign": -1,
+   "px_per_m": 246.3,
+   "v0_px": 609.0,
+   "v_sign": 1,
+   "px_per_m_v": 246.3,
+   "calibration": "tyre contact runs 983..1034 / 1375..1426, centre 1204.5, ground row 609",
+   "bbox_h": [
+    -0.98,
+    0.98
+   ],
+   "bbox_v": [
+    0.0,
+    2.12
+   ],
+   "ground": true,
+   "outside": [
+    [
+     [
+      -0.62,
+      0.02
+     ],
+     [
+      0.62,
+      0.02
+     ],
+     [
+      0.62,
+      0.2
+     ],
+     [
+      -0.62,
+      0.2
+     ]
+    ]
+   ],
+   "threshold": 240,
+   "dilate": 3
+  },
+  "top": {
+   "h_axis": "x",
+   "h0_px": 372.0,
+   "h_sign": -1,
+   "px_per_m": 246.3,
+   "v0_px": 925.0,
+   "v_sign": -1,
+   "px_per_m_v": 246.3,
+   "calibration": "faces left; extents 143..1468 matched to the side view's; centre row 920",
+   "bbox_h": [
+    0.95,
+    -4.47
+   ],
+   "bbox_v": [
+    -0.98,
+    0.98
+   ],
+   "ground": false,
+   "outside": [],
+   "threshold": 240,
+   "dilate": 3
+  }
+ }
+}

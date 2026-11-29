@@ -1,0 +1,939 @@
+{
+ "summary": {
+  "model": "banz",
+  "tolerance_mm": 1.0,
+  "tyre_tolerance_mm": 1.5,
+  "objects": 125,
+  "triangles_before": 785970,
+  "triangles_after_lossless": 785470,
+  "triangles_after": 83765,
+  "worst_deviation_mm": 1.338,
+  "worst_object": "tire_RL",
+  "topology_problems_found": {
+   "body_shell": {
+    "non_manifold_edges": 37,
+    "zero_area_faces": 168,
+    "duplicate_verts": 106
+   },
+   "rear_bumper": {
+    "zero_area_faces": 24,
+    "duplicate_verts": 13
+   },
+   "side_trim_L": {
+    "zero_area_faces": 12,
+    "duplicate_verts": 12
+   },
+   "brand_letters": {
+    "duplicate_verts": 270
+   },
+   "brand_letters_rear": {
+    "duplicate_verts": 270
+   },
+   "brand_letters_side_L": {
+    "duplicate_verts": 270
+   },
+   "brand_letters_side_R": {
+    "duplicate_verts": 270
+   },
+   "steering_wheel_rim": {
+    "zero_area_faces": 46,
+    "duplicate_verts": 297
+   }
+  },
+  "topology_problems_remaining": {
+   "brand_letters": {
+    "non_manifold_edges": 2
+   },
+   "brand_letters_rear": {
+    "non_manifold_edges": 3
+   },
+   "brand_letters_side_L": {
+    "non_manifold_edges": 4
+   },
+   "brand_letters_side_R": {
+    "non_manifold_edges": 3
+   },
+   "steering_wheel_rim": {
+    "non_manifold_edges": 28,
+    "zero_area_faces": 10
+   }
+  }
+ },
+ "objects": {
+  "frame_rails": {
+   "before": 1728,
+   "cleaned": 1728,
+   "after": 1728,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "gearbox": {
+   "before": 432,
+   "cleaned": 432,
+   "after": 432,
+   "deviation_mm": 0.002,
+   "ratio": 1.0
+  },
+  "fuel_tank": {
+   "before": 216,
+   "cleaned": 216,
+   "after": 216,
+   "deviation_mm": 0.003,
+   "ratio": 1.0
+  },
+  "exhaust": {
+   "before": 372,
+   "cleaned": 372,
+   "after": 296,
+   "deviation_mm": 0.677,
+   "ratio": 0.8
+  },
+  "axle_1_housing": {
+   "before": 276,
+   "cleaned": 276,
+   "after": 276,
+   "deviation_mm": 0.002,
+   "ratio": 1.0
+  },
+  "knuckle_L_body": {
+   "before": 256,
+   "cleaned": 256,
+   "after": 256,
+   "deviation_mm": 0.004,
+   "ratio": 1.0
+  },
+  "rim_FL": {
+   "before": 3964,
+   "cleaned": 3962,
+   "after": 2456,
+   "deviation_mm": 0.979,
+   "ratio": 0.62
+  },
+  "tire_FL": {
+   "before": 128480,
+   "cleaned": 128480,
+   "after": 5781,
+   "deviation_mm": 1.231,
+   "ratio": 0.045
+  },
+  "knuckle_R_body": {
+   "before": 256,
+   "cleaned": 256,
+   "after": 256,
+   "deviation_mm": 0.004,
+   "ratio": 1.0
+  },
+  "rim_FR": {
+   "before": 3964,
+   "cleaned": 3962,
+   "after": 2456,
+   "deviation_mm": 0.979,
+   "ratio": 0.62
+  },
+  "tire_FR": {
+   "before": 128480,
+   "cleaned": 128480,
+   "after": 5781,
+   "deviation_mm": 1.262,
+   "ratio": 0.045
+  },
+  "spring_front_L": {
+   "before": 1268,
+   "cleaned": 1268,
+   "after": 1268,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "spring_front_R": {
+   "before": 1268,
+   "cleaned": 1268,
+   "after": 1268,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "axle_2_housing": {
+   "before": 276,
+   "cleaned": 276,
+   "after": 276,
+   "deviation_mm": 0.003,
+   "ratio": 1.0
+  },
+  "rim_RL": {
+   "before": 3964,
+   "cleaned": 3962,
+   "after": 2456,
+   "deviation_mm": 0.979,
+   "ratio": 0.62
+  },
+  "tire_RL": {
+   "before": 128480,
+   "cleaned": 128480,
+   "after": 5781,
+   "deviation_mm": 1.338,
+   "ratio": 0.045
+  },
+  "rim_RR": {
+   "before": 3964,
+   "cleaned": 3962,
+   "after": 2456,
+   "deviation_mm": 0.979,
+   "ratio": 0.62
+  },
+  "tire_RR": {
+   "before": 128480,
+   "cleaned": 128480,
+   "after": 5781,
+   "deviation_mm": 1.323,
+   "ratio": 0.045
+  },
+  "spring_rear_L": {
+   "before": 564,
+   "cleaned": 564,
+   "after": 564,
+   "deviation_mm": 0.001,
+   "ratio": 1.0
+  },
+  "spring_rear_R": {
+   "before": 564,
+   "cleaned": 564,
+   "after": 564,
+   "deviation_mm": 0.001,
+   "ratio": 1.0
+  },
+  "propshafts": {
+   "before": 72,
+   "cleaned": 72,
+   "after": 72,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "body_shell": {
+   "before": 59092,
+   "cleaned": 58802,
+   "after": 8820,
+   "deviation_mm": 0.558,
+   "ratio": 0.15
+  },
+  "door_L_skin": {
+   "before": 3542,
+   "cleaned": 3542,
+   "after": 158,
+   "deviation_mm": 0.907,
+   "ratio": 0.045
+  },
+  "rear_door_L_skin": {
+   "before": 86,
+   "cleaned": 76,
+   "after": 76,
+   "deviation_mm": 0.004,
+   "ratio": 1.0
+  },
+  "door_R_skin": {
+   "before": 3542,
+   "cleaned": 3542,
+   "after": 158,
+   "deviation_mm": 0.783,
+   "ratio": 0.045
+  },
+  "rear_door_R_skin": {
+   "before": 78,
+   "cleaned": 74,
+   "after": 74,
+   "deviation_mm": 0.008,
+   "ratio": 1.0
+  },
+  "hood_skin": {
+   "before": 2284,
+   "cleaned": 2284,
+   "after": 228,
+   "deviation_mm": 0.652,
+   "ratio": 0.1
+  },
+  "bonnet_trim": {
+   "before": 324,
+   "cleaned": 324,
+   "after": 144,
+   "deviation_mm": 0.934,
+   "ratio": 0.45
+  },
+  "body_glass": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "door_glass_L": {
+   "before": 12,
+   "cleaned": 12,
+   "after": 12,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "door_glass_R": {
+   "before": 12,
+   "cleaned": 12,
+   "after": 12,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "rear_door_glass_L": {
+   "before": 12,
+   "cleaned": 12,
+   "after": 12,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "rear_door_glass_R": {
+   "before": 12,
+   "cleaned": 12,
+   "after": 12,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "window_seals": {
+   "before": 1440,
+   "cleaned": 1440,
+   "after": 1440,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "door_seal_L": {
+   "before": 288,
+   "cleaned": 288,
+   "after": 288,
+   "deviation_mm": 0.017,
+   "ratio": 1.0
+  },
+  "door_seal_R": {
+   "before": 288,
+   "cleaned": 288,
+   "after": 288,
+   "deviation_mm": 0.017,
+   "ratio": 1.0
+  },
+  "rear_door_seal_L": {
+   "before": 288,
+   "cleaned": 288,
+   "after": 288,
+   "deviation_mm": 0.005,
+   "ratio": 1.0
+  },
+  "rear_door_seal_R": {
+   "before": 288,
+   "cleaned": 288,
+   "after": 288,
+   "deviation_mm": 0.011,
+   "ratio": 1.0
+  },
+  "roof_gutter": {
+   "before": 184,
+   "cleaned": 184,
+   "after": 184,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "flare_FL": {
+   "before": 1116,
+   "cleaned": 1116,
+   "after": 690,
+   "deviation_mm": 0.907,
+   "ratio": 0.62
+  },
+  "mudflap_FL": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "mudflap_hanger_FL": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.016,
+   "ratio": 1.0
+  },
+  "flare_FR": {
+   "before": 1116,
+   "cleaned": 1116,
+   "after": 690,
+   "deviation_mm": 0.871,
+   "ratio": 0.62
+  },
+  "mudflap_FR": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "mudflap_hanger_FR": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.016,
+   "ratio": 1.0
+  },
+  "flare_RL": {
+   "before": 1116,
+   "cleaned": 1116,
+   "after": 892,
+   "deviation_mm": 0.56,
+   "ratio": 0.8
+  },
+  "mudflap_RL": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "mudflap_hanger_RL": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "flare_RR": {
+   "before": 1116,
+   "cleaned": 1116,
+   "after": 690,
+   "deviation_mm": 0.864,
+   "ratio": 0.62
+  },
+  "mudflap_RR": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "mudflap_hanger_RR": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "front_bumper": {
+   "before": 15470,
+   "cleaned": 15470,
+   "after": 1082,
+   "deviation_mm": 0.926,
+   "ratio": 0.07
+  },
+  "bumper_grille": {
+   "before": 60,
+   "cleaned": 60,
+   "after": 60,
+   "deviation_mm": 0.003,
+   "ratio": 1.0
+  },
+  "tow_hook": {
+   "before": 168,
+   "cleaned": 168,
+   "after": 168,
+   "deviation_mm": 0.001,
+   "ratio": 1.0
+  },
+  "rear_bumper": {
+   "before": 8968,
+   "cleaned": 8944,
+   "after": 626,
+   "deviation_mm": 0.789,
+   "ratio": 0.07
+  },
+  "sills": {
+   "before": 216,
+   "cleaned": 216,
+   "after": 216,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "grille": {
+   "before": 972,
+   "cleaned": 972,
+   "after": 212,
+   "deviation_mm": 0.746,
+   "ratio": 0.22
+  },
+  "headlamp_housing_L": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.002,
+   "ratio": 1.0
+  },
+  "headlamp_reflector_L": {
+   "before": 12,
+   "cleaned": 12,
+   "after": 12,
+   "deviation_mm": 0.001,
+   "ratio": 1.0
+  },
+  "lens_low_L": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.002,
+   "ratio": 1.0
+  },
+  "bulb_low_L": {
+   "before": 28,
+   "cleaned": 28,
+   "after": 28,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "lens_turn_FL": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "bulb_turn_FL": {
+   "before": 28,
+   "cleaned": 28,
+   "after": 28,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "reflector_fog_L": {
+   "before": 220,
+   "cleaned": 220,
+   "after": 220,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "bulb_fog_L": {
+   "before": 28,
+   "cleaned": 28,
+   "after": 28,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "lens_fog_L": {
+   "before": 144,
+   "cleaned": 142,
+   "after": 142,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "lens_park_L": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.001,
+   "ratio": 1.0
+  },
+  "bulb_park_L": {
+   "before": 28,
+   "cleaned": 28,
+   "after": 28,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "lens_stop_L": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.003,
+   "ratio": 1.0
+  },
+  "bulb_stop_L": {
+   "before": 28,
+   "cleaned": 28,
+   "after": 28,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "lens_turn_RL": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.001,
+   "ratio": 1.0
+  },
+  "bulb_turn_RL": {
+   "before": 28,
+   "cleaned": 28,
+   "after": 28,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "lens_reverse_L": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.005,
+   "ratio": 1.0
+  },
+  "bulb_reverse_L": {
+   "before": 28,
+   "cleaned": 28,
+   "after": 28,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "mirror_L": {
+   "before": 256,
+   "cleaned": 256,
+   "after": 256,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "door_furniture_L": {
+   "before": 252,
+   "cleaned": 252,
+   "after": 252,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "side_trim_L": {
+   "before": 432,
+   "cleaned": 408,
+   "after": 408,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "headlamp_housing_R": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.002,
+   "ratio": 1.0
+  },
+  "headlamp_reflector_R": {
+   "before": 12,
+   "cleaned": 12,
+   "after": 12,
+   "deviation_mm": 0.001,
+   "ratio": 1.0
+  },
+  "lens_low_R": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.002,
+   "ratio": 1.0
+  },
+  "bulb_low_R": {
+   "before": 28,
+   "cleaned": 28,
+   "after": 28,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "lens_turn_FR": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "bulb_turn_FR": {
+   "before": 28,
+   "cleaned": 28,
+   "after": 28,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "reflector_fog_R": {
+   "before": 220,
+   "cleaned": 220,
+   "after": 220,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "bulb_fog_R": {
+   "before": 28,
+   "cleaned": 28,
+   "after": 28,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "lens_fog_R": {
+   "before": 144,
+   "cleaned": 142,
+   "after": 142,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "lens_park_R": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.001,
+   "ratio": 1.0
+  },
+  "bulb_park_R": {
+   "before": 28,
+   "cleaned": 28,
+   "after": 28,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "lens_stop_R": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.003,
+   "ratio": 1.0
+  },
+  "bulb_stop_R": {
+   "before": 28,
+   "cleaned": 28,
+   "after": 28,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "lens_turn_RR": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.001,
+   "ratio": 1.0
+  },
+  "bulb_turn_RR": {
+   "before": 28,
+   "cleaned": 28,
+   "after": 28,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "lens_reverse_R": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.01,
+   "ratio": 1.0
+  },
+  "bulb_reverse_R": {
+   "before": 28,
+   "cleaned": 28,
+   "after": 28,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "mirror_R": {
+   "before": 256,
+   "cleaned": 256,
+   "after": 256,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "door_furniture_R": {
+   "before": 252,
+   "cleaned": 252,
+   "after": 252,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "side_trim_R": {
+   "before": 324,
+   "cleaned": 324,
+   "after": 324,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "wipers": {
+   "before": 96,
+   "cleaned": 96,
+   "after": 96,
+   "deviation_mm": 0.001,
+   "ratio": 1.0
+  },
+  "antenna": {
+   "before": 48,
+   "cleaned": 48,
+   "after": 48,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "brand_bar": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.001,
+   "ratio": 1.0
+  },
+  "brand_letters": {
+   "before": 560,
+   "cleaned": 546,
+   "after": 245,
+   "deviation_mm": 0.388,
+   "ratio": 0.45
+  },
+  "brand_letters_rear": {
+   "before": 560,
+   "cleaned": 552,
+   "after": 341,
+   "deviation_mm": 0.068,
+   "ratio": 0.62
+  },
+  "brand_letters_side_L": {
+   "before": 560,
+   "cleaned": 554,
+   "after": 343,
+   "deviation_mm": 0.063,
+   "ratio": 0.62
+  },
+  "brand_letters_side_R": {
+   "before": 560,
+   "cleaned": 552,
+   "after": 342,
+   "deviation_mm": 0.063,
+   "ratio": 0.62
+  },
+  "rear_door_furniture_R": {
+   "before": 120,
+   "cleaned": 120,
+   "after": 120,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "rear_door_plate": {
+   "before": 108,
+   "cleaned": 108,
+   "after": 108,
+   "deviation_mm": 0.001,
+   "ratio": 1.0
+  },
+  "rear_door_furniture": {
+   "before": 924,
+   "cleaned": 924,
+   "after": 572,
+   "deviation_mm": 0.844,
+   "ratio": 0.62
+  },
+  "spare_carrier": {
+   "before": 144,
+   "cleaned": 144,
+   "after": 144,
+   "deviation_mm": 0.001,
+   "ratio": 1.0
+  },
+  "spare": {
+   "before": 132444,
+   "cleaned": 132444,
+   "after": 13243,
+   "deviation_mm": 0.786,
+   "ratio": 0.1
+  },
+  "cab_floor": {
+   "before": 540,
+   "cleaned": 540,
+   "after": 432,
+   "deviation_mm": 0.992,
+   "ratio": 0.8
+  },
+  "seats": {
+   "before": 1536,
+   "cleaned": 1536,
+   "after": 1536,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "dashboard": {
+   "before": 364,
+   "cleaned": 364,
+   "after": 364,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "instrument_faces": {
+   "before": 160,
+   "cleaned": 152,
+   "after": 152,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "needle_speed_pointer": {
+   "before": 48,
+   "cleaned": 48,
+   "after": 48,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "needle_tacho_pointer": {
+   "before": 48,
+   "cleaned": 48,
+   "after": 48,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "needle_fuel_pointer": {
+   "before": 48,
+   "cleaned": 48,
+   "after": 48,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "needle_coolant_pointer": {
+   "before": 48,
+   "cleaned": 48,
+   "after": 48,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "steering_column": {
+   "before": 36,
+   "cleaned": 36,
+   "after": 36,
+   "deviation_mm": 0.002,
+   "ratio": 1.0
+  },
+  "steering_wheel_rim": {
+   "before": 1384,
+   "cleaned": 1292,
+   "after": 1031,
+   "deviation_mm": 0.915,
+   "ratio": 0.8
+  },
+  "gear_lever_stick": {
+   "before": 148,
+   "cleaned": 148,
+   "after": 148,
+   "deviation_mm": 0.006,
+   "ratio": 1.0
+  },
+  "transfer_lever_stick": {
+   "before": 148,
+   "cleaned": 148,
+   "after": 148,
+   "deviation_mm": 0.001,
+   "ratio": 1.0
+  },
+  "handbrake_lever": {
+   "before": 56,
+   "cleaned": 56,
+   "after": 56,
+   "deviation_mm": 0.001,
+   "ratio": 1.0
+  },
+  "pedal_clutch_arm": {
+   "before": 120,
+   "cleaned": 120,
+   "after": 120,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "pedal_brake_arm": {
+   "before": 120,
+   "cleaned": 120,
+   "after": 120,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  },
+  "pedal_throttle_arm": {
+   "before": 120,
+   "cleaned": 120,
+   "after": 120,
+   "deviation_mm": 0.0,
+   "ratio": 1.0
+  }
+ }
+}

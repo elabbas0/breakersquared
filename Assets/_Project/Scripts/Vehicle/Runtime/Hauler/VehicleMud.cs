@@ -23,6 +23,16 @@ namespace Breaker.Vehicle
         public float ParticleRate = 260f;
 
         public MudState State { get; private set; }
+        /// <summary>Set by <see cref="VehicleMudDeposits"/> when it is running: it then throws the clods and builds the mud on the chassis.</summary>
+        [NonSerialized] public VehicleMudDeposits Deposits;
+
+        /// <summary>One flying clod from wheel <paramref name="wheel"/>'s spray.</summary>
+        public void EmitClod(int wheel, Vector3 position, Vector3 velocity, float size)
+        {
+            if (wheel < 0 || wheel >= _spray.Length || _spray[wheel] == null) return;
+            var p = new ParticleSystem.EmitParams { position = position, velocity = velocity, startSize = size, rotation3D = UnityEngine.Random.insideUnitSphere * 180f };
+            _spray[wheel].Emit(p, 1);
+        }
 
         private Renderer[] _tyres = Array.Empty<Renderer>();
         private ParticleSystem[] _spray = Array.Empty<ParticleSystem>();
@@ -149,7 +159,7 @@ namespace Breaker.Vehicle
                 if (tyre != null)
                 {
                     tyre.GetPropertyBlock(_block);
-                    Color c = Color.Lerp(new Color(0.03f, 0.03f, 0.032f), MudColor, Mathf.Sqrt(m));
+                    Color c = Color.Lerp(new Color(0.03f, 0.03f, 0.032f), MudColor, Mathf.Sqrt(m) * (Deposits != null && Deposits.Active ? 0.6f : 1f));   // a film; the lumps are separate
                     _block.SetColor(BaseColorId, c);
                     _block.SetColor(ColorId, c);
                     _block.SetFloat(SmoothnessId, Mathf.Lerp(0.25f, 0.45f, m));     // wet mud is shinier than rubber
@@ -157,7 +167,7 @@ namespace Breaker.Vehicle
                 }
 
                 ParticleSystem ps = _spray[i];
-                if (ps == null) continue;
+                if (ps == null || (Deposits != null && Deposits.Active)) continue;      // the deposits throw their own lumps
                 WheelSim ws = sim.Wheels[i];
                 float rim = ws.AngularVelocity * ws.CurrentRadius;                  // tread speed relative to the hub
                 float thrown = State.Thrown[i];
@@ -187,7 +197,7 @@ namespace Breaker.Vehicle
             }
 
             // Caked mud on the chassis: more of the model's clump meshes show as the body level rises. It does not come off.
-            int show = Mathf.RoundToInt(Mathf.Clamp01(State.Body) * _clumps.Count);
+            int show = Deposits != null && Deposits.Active ? 0 : Mathf.RoundToInt(Mathf.Clamp01(State.Body) * _clumps.Count);
             if (show != _shown)
             {
                 for (int i = 0; i < _clumps.Count; i++)

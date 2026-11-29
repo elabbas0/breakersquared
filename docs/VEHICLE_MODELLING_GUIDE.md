@@ -279,3 +279,19 @@ a LOD chain made. Say which of those are still open.
 **Ship**
 - [ ] FBX/GLB and LOD exported; README updated with numbers and open items
 - [ ] Solver tests pass off-Unity; committed, and pushed or handed over as a patch
+
+## Game export: reduce by measured error, not by ratio
+
+`tools/blender/common/optimize_export.py <blend> <out> <name>` replaces the blanket "collapse everything to 22 %"
+of the per-vehicle `export_unity.py` scripts. Per mesh it (1) cleans losslessly: coincident vertices, loose and
+zero-area geometry, coplanar faces dissolved; (2) collapses edges at the smallest ratio for which the two-sided
+deviation from the original surface stays under a tolerance in millimetres (1.0, tyres 1.5). A flat panel then
+costs almost nothing and a tyre lug or lamp bowl keeps what it needs. `optimize_report.json` lists every object's
+triangles before and after with the deviation measured. Lenses, glass and gauge faces are only cleaned.
+
+## Bodies with curvature: loft sections, do not extrude outlines
+
+A car body extruded from its side outline has flat faces and square edges wherever two outlines meet (screen to
+roof, wing to bonnet). Build it as one loft of cross-sections that all have the same runs of points, round the
+breaks of the side profile before sampling it, and put extra stations through every radius (see
+`landcruiser_78/build_lc78.py`). Cut the openings afterwards and give them corner radii of 60 mm or more.

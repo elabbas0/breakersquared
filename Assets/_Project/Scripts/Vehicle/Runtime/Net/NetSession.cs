@@ -24,9 +24,9 @@ namespace Breaker.Net
 
         private INetTransport _link;
         private readonly NetWriter _w = new NetWriter();
-        private bool _wasConnected, _menu = true, _welcomed;
+        private bool _wasConnected, _menu, _welcomed;
         private float _sendTimer;
-        private string _joinAddress = "127.0.0.1", _note = "";
+        private string _note = "";
         private int _mySpawn = -1;
 
         // the other player
@@ -300,55 +300,33 @@ namespace Breaker.Net
             _avatar.rotation = Quaternion.Slerp(_avatar.rotation, Quaternion.Euler(0f, _avatarYaw, 0f), k);
         }
 
-        // ------------------------------------------------------------------------------------------------ menu
-        private void OnGUI()
-        {
-            if (!_menu) return;
-            const float w = 300f;
-            GUILayout.BeginArea(new Rect(16f, 16f, w, 330f), GUI.skin.box);
-            GUILayout.Label("<b>Two players</b>   (F1 hides this)", new GUIStyle(GUI.skin.label) { richText = true });
-            string status = _link != null ? _link.Status : Online ? "" : "Single player";
-            GUILayout.Label(status + (string.IsNullOrEmpty(_note) ? "" : "\n" + _note));
-            if (_link == null)
-            {
+        // ------------------------------------------------------------------------------------------------ menu (drawn by BreakerHud)
+        /// <summary>Whether the two-player panel is asked for (F1).</summary>
+        public bool MenuOpen { get => _menu; set => _menu = value; }
+        public bool HasLink => _link != null;
+        public string Status => _link != null ? _link.Status : Online ? "" : "";
+        public string Note => _note;
 #if BREAKER_STEAM
-                if (GUILayout.Button("Host with Steam"))
-                {
-                    if (SteamTransport.EnsureSteam(out _note)) Open(SteamTransport.Host());
-                }
-                GUILayout.Label("To join over Steam: accept your friend's invite.");
+        public bool SteamBuilt => true;
+        public bool CanInvite => _link is SteamTransport steam && steam.IsHost && steam.HasLobby && !steam.Connected;
+        public void HostSteam() { if (_link == null && SteamTransport.EnsureSteam(out _note)) Open(SteamTransport.Host()); }
+        public void Invite() { if (_link is SteamTransport steam) steam.Invite(); }
 #else
-                GUILayout.Label("Steam is not built in (Steamworks.NET package missing).");
+        public bool SteamBuilt => false;
+        public bool CanInvite => false;
+        public void HostSteam() { }
+        public void Invite() { }
 #endif
-                GUILayout.Space(6f);
-                if (GUILayout.Button("Host directly (LAN / same PC)"))
-                {
-                    try { Open(UdpTransport.Host(LanPort)); } catch (System.Exception e) { _note = e.Message; }
-                }
-                GUILayout.BeginHorizontal();
-                _joinAddress = GUILayout.TextField(_joinAddress, GUILayout.Width(170f));
-                if (GUILayout.Button("Join directly"))
-                {
-                    try { Open(UdpTransport.Join(_joinAddress.Trim(), LanPort)); } catch (System.Exception e) { _note = e.Message; }
-                }
-                GUILayout.EndHorizontal();
-            }
-            else
-            {
-#if BREAKER_STEAM
-                if (_link is SteamTransport steam && steam.IsHost && steam.HasLobby && !steam.Connected && GUILayout.Button("Invite a friend")) steam.Invite();
-#endif
-                if (Online) GUILayout.Label("You are " + (IsHost ? "the host" : "the guest") + (string.IsNullOrEmpty(PeerName) ? "" : ", with " + PeerName));
-                if (GUILayout.Button("Leave")) Leave();
-            }
-            GUILayout.Space(6f);
-            foreach (NetVehicle v in Vehicles)
-            {
-                if (v == null) continue;
-                string who(int p) => p < 0 ? "empty" : p == LocalPeer ? "you" : string.IsNullOrEmpty(PeerName) ? "other player" : PeerName;
-                GUILayout.Label($"{v.DisplayName}: driver {who(v.DriverPeer)}, passenger {who(v.PassengerPeer)}");
-            }
-            GUILayout.EndArea();
+        public void HostDirect()
+        {
+            if (_link != null) return;
+            try { Open(UdpTransport.Host(LanPort)); } catch (System.Exception e) { _note = e.Message; }
+        }
+
+        public void JoinDirect(string address)
+        {
+            if (_link != null) return;
+            try { Open(UdpTransport.Join((address ?? "").Trim(), LanPort)); } catch (System.Exception e) { _note = e.Message; }
         }
     }
 }

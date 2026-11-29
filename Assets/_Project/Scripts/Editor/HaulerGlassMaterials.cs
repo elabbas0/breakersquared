@@ -57,7 +57,7 @@ namespace Breaker.EditorTools
         {
             string path = $"{dir}/M_{g.Name}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (m != null) return m;
+            if (m != null) { if (g.Name.StartsWith("lamp_glass", StringComparison.Ordinal)) Lens(m, g); return m; }
             m = new Material(Shader.Find("HDRP/Lit")) { name = "M_" + g.Name };
             Color c = g.Tint; c.a = g.Alpha;
             m.SetColor("_BaseColor", c);
@@ -71,8 +71,86 @@ namespace Breaker.EditorTools
             m.SetFloat("_CullMode", 0f);
             m.SetOverrideTag("RenderType", "Transparent");
             m.renderQueue = 3000;
+            if (g.Name.StartsWith("lamp_glass", StringComparison.Ordinal)) Lens(m, g);
             ValidateHdrp(m);
             AssetDatabase.CreateAsset(m, path);
+            return m;
+        }
+
+        private const string EffectsDir = "Assets/_Project/Art/Effects";
+
+        private static Texture2D LampTexture(string file, bool normal)
+        {
+            string path = $"{EffectsDir}/{file}.png";
+            if (AssetImporter.GetAtPath(path) is TextureImporter imp)
+            {
+                TextureImporterType want = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                if (imp.textureType != want || imp.wrapMode != (normal ? TextureWrapMode.Repeat : TextureWrapMode.Clamp))
+                {
+                    imp.textureType = want;
+                    imp.wrapMode = normal ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                    imp.SaveAndReimport();
+                }
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        /// <summary>
+        /// Lamp glass is pressed, not polished: flutes or prisms you can see in the reflections, a milky body that hides
+        /// most of what is behind it, and when lit a hot spot in the middle rather than an evenly glowing plate. The
+        /// texture coordinates come from <c>VehicleElectrics.PlanarUv</c> at run time.
+        /// </summary>
+        private static void Lens(Material m, Glass g)
+        {
+            bool clear = g.Name == "lamp_glass_clear";
+            Texture2D normal = LampTexture(clear ? "lens_flutes_n" : "lens_prism_n", true), hot = LampTexture("lens_hotspot", false);
+            Color c = g.Tint; c.a = clear ? 0.42f : Mathf.Max(g.Alpha, 0.72f);
+            m.SetColor("_BaseColor", c);
+            m.SetFloat("_Smoothness", 0.84f);
+            if (normal != null)
+            {
+                m.SetTexture("_NormalMap", normal);
+                m.SetFloat("_NormalScale", clear ? 1.4f : 1.1f);
+                m.EnableKeyword("_NORMALMAP");
+                m.EnableKeyword("_NORMALMAP_TANGENT_SPACE");
+            }
+            if (hot != null)
+            {
+                m.SetTexture("_EmissiveColorMap", hot);
+                m.EnableKeyword("_EMISSIVE_COLOR_MAP");
+            }
+            m.SetColor("_EmissiveColor", Color.black);
+            m.SetFloat("_AlbedoAffectEmissive", 0f);
+            ValidateHdrp(m);
+            EditorUtility.SetDirty(m);
+        }
+
+        /// <summary>The additive sprite <c>VehicleElectrics</c> draws at every lit lamp.</summary>
+        public static Material GlareMaterial(string dir)
+        {
+            string path = $"{dir}/M_lamp_glare.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            Texture2D tex = LampTexture("lamp_glare", false);
+            if (m == null)
+            {
+                Shader sh = Shader.Find("HDRP/Unlit");
+                if (sh == null) return null;
+                m = new Material(sh) { name = "M_lamp_glare" };
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.SetTexture("_UnlitColorMap", tex);
+            m.SetColor("_UnlitColor", Color.black);
+            m.SetFloat("_SurfaceType", 1f);          // transparent
+            m.SetFloat("_BlendMode", 1f);            // additive
+            m.SetFloat("_ZWrite", 0f);
+            m.SetFloat("_TransparentZWrite", 0f);
+            m.SetFloat("_DoubleSidedEnable", 1f);
+            m.SetFloat("_CullMode", 0f);
+            m.SetFloat("_EnableFogOnTransparent", 1f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.renderQueue = 3100;
+            ValidateHdrp(m);
+            EditorUtility.SetDirty(m);
             return m;
         }
 

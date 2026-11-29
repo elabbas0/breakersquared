@@ -78,32 +78,9 @@ namespace Breaker.Vehicle
             if (System.Active) _shownUntil = Mathf.Max(_shownUntil, Time.unscaledTime + 1.5f);
         }
 
-        private void OnGUI()
-        {
-            if (System == null || Time.unscaledTime > _shownUntil) return;
-            float fade = Mathf.Clamp01((_shownUntil - Time.unscaledTime) * 2f);
-            const float w = 250f, h = 150f;
-            var box = new Rect(24f, Screen.height - h - 24f, w, h);
-            GUI.color = new Color(1f, 1f, 1f, fade);
-            GUI.Box(box, GUIContent.none);
-            var title = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold };
-            GUI.Label(new Rect(box.x + 10f, box.y + 6f, w - 20f, 22f), $"CTIS   {ModeNames[(int)System.Mode]}   →  {System.Target:0.0} bar", title);
-
-            // Tyre pressures, vehicle layout: front axle, middle axle, rear axle; left and right.
-            for (int i = 0; i < System.WheelCount; i++)
-            {
-                int axle = i / 2, side = i % 2;
-                float x = box.x + 18f + side * 118f, y = box.y + 36f + axle * 36f;
-                float p = System.Pressure[i], ratio = p / System.Nominal;
-                Color c = System.Punctured[i] ? Color.red : ratio < 0.3f ? new Color(1f, 0.55f, 0.1f) : Color.white;
-                GUI.color = new Color(c.r, c.g, c.b, fade);
-                GUI.Label(new Rect(x, y, 100f, 18f), $"{p:0.00} bar{(System.Punctured[i] ? "  FLAT" : "")}");
-                GUI.color = new Color(0.25f, 0.25f, 0.25f, fade);
-                GUI.DrawTexture(new Rect(x, y + 19f, 100f, 6f), Texture2D.whiteTexture);
-                GUI.color = new Color(c.r, c.g, c.b, fade);
-                GUI.DrawTexture(new Rect(x, y + 19f, 100f * Mathf.Clamp01(ratio), 6f), Texture2D.whiteTexture);
-            }
-            GUI.color = Color.white;
-        }
+        /// <summary>True for a few seconds after the mode is changed and while air is moving: the HUD shows the tyre panel then.</summary>
+        public bool Showing => System != null && Time.unscaledTime <= _shownUntil;
+        /// <summary>1 while showing, falling to 0 over the last half second.</summary>
+        public float ShowFade => System == null ? 0f : Mathf.Clamp01((_shownUntil - Time.unscaledTime) * 2f);
     }
 }

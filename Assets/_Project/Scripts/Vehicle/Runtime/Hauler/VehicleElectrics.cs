@@ -56,6 +56,10 @@ namespace Breaker.Vehicle
         public float LensNits = 1100f;
         [Tooltip("Colour temperature the eye is adapted to (K). Lower = the lamps look whiter, higher = yellower.")]
         public float WhitePointKelvin = 4300f;
+        [Tooltip("Additive sprite drawn at each lit lamp: the bulb's glare (HDRP/Unlit, additive, lamp_glare.png). None = no glare.")]
+        public Material GlareMaterial;
+        [Tooltip("Glare brightness relative to the lit lens.")]
+        public float GlareGain = 1.6f;
 
         /// <summary>Supply voltage right now (V).</summary>
         public float Volts { get; private set; }
@@ -70,7 +74,10 @@ namespace Breaker.Vehicle
 
         private sealed class Lamp
         {
-            public Renderer Lens, Bulb;
+            public Renderer Lens, Bulb, Glare;
+            public Vector3 Facing;      // world direction the lamp shines in, in its parent's space
+            public float Size;
+            public bool Spot;
             public Light Light;
             public Circuit A, B;        // B = second filament in the same lamp (stop/tail), or A again
             public float WeightB;
@@ -86,6 +93,9 @@ namespace Breaker.Vehicle
         private MaterialPropertyBlock _block;
         private static readonly int EmissiveId = Shader.PropertyToID("_EmissiveColor");
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+        private static readonly int UnlitColorId = Shader.PropertyToID("_UnlitColor");
+        private static Mesh _quad;
+        private Camera _cam;
 
         // Big headlamp filaments are slow, small signal bulbs quick (seconds to ~63 %).
         private static readonly float[] Rise = { 0.16f, 0.16f, 0.14f, 0.16f, 0.07f, 0.09f, 0.09f, 0.09f, 0.07f, 0.09f, 0.07f, 0.16f, 0.07f, 0.06f };
@@ -146,9 +156,71 @@ namespace Breaker.Vehicle
                     l.shadows = LightShadows.None;
                 }
                 lamp.Light = l;
+                lamp.Spot = spot;
+                lamp.Size = Mathf.Max(0.05f, Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z)));
+                lamp.Facing = go.transform.parent.InverseTransformDirection(dir);
+                PlanarUv(lamp.Lens, dir);
+                if (GlareMaterial != null)
+                {
+                    var glare = new GameObject("glare_" + id);
+                    glare.transform.SetParent(go.transform.parent, true);
+                    glare.transform.position = bounds.center + dir * 0.025f;
+                    glare.AddComponent<MeshFilter>().sharedMesh = Quad();
+                    var mr = glare.AddComponent<MeshRenderer>();
+                    mr.sharedMaterial = GlareMaterial;
+                    mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    mr.receiveShadows = false;
+                    mr.enabled = false;
+                    lamp.Glare = mr;
+                }
                 _lamps.Add(lamp);
             }
             if (_lamps.Count == 0) Debug.LogWarning($"{name}: no lens_* objects found under {Model.name}; lamps will not light.", this);
+        }
+
+        private static Mesh Quad()
+        {
+            if (_quad != null) return _quad;
+            _quad = new Mesh { name = "LampGlareQuad" };
+            _quad.vertices = new[] { new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 0f), new Vector3(-0.5f, 0.5f, 0f) };
+            _quad.uv = new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f) };
+            _quad.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+            _quad.RecalculateNormals();
+            _quad.RecalculateBounds();
+            return _quad;
+        }
+
+        /// <summary>
+        /// The lens meshes come without texture coordinates. Lay each one flat along the way it shines, 0..1 across its
+        /// own outline, so the pressed-glass normal map and the hot-spot mask sit centred on every lamp.
+        /// </summary>
+        private void PlanarUv(Renderer lens, Vector3 worldFacing)
+        {
+            if (lens == null) return;
+            var mf = lens.GetComponent<MeshFilter>();
+            if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) return;
+            Mesh m = Instantiate(mf.sharedMesh);
+            m.name = mf.sharedMesh.name + "_uv";
+            Transform t = lens.transform;
+            Vector3 n = t.InverseTransformDirection(worldFacing).normalized, up = t.InverseTransformDirection(transform.up).normalized;
+            Vector3 u = Vector3.Cross(up, n);
+            if (u.sqrMagnitude < 1e-4f) u = Vector3.Cross(t.InverseTransformDirection(transform.forward), n);      // a lamp that shines straight up or down
+            u.Normalize();
+            Vector3 v = Vector3.Cross(n, u);
+            Vector3[] verts = m.vertices;
+            var uv = new Vector2[verts.Length];
+            float u0 = float.MaxValue, u1 = float.MinValue, v0 = float.MaxValue, v1 = float.MinValue;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                float a = Vector3.Dot(verts[i], u), b = Vector3.Dot(verts[i], v);
+                uv[i] = new Vector2(a, b);
+                u0 = Mathf.Min(u0, a); u1 = Mathf.Max(u1, a); v0 = Mathf.Min(v0, b); v1 = Mathf.Max(v1, b);
+            }
+            float su = 1f / Mathf.Max(1e-5f, u1 - u0), sv = 1f / Mathf.Max(1e-5f, v1 - v0);
+            for (int i = 0; i < uv.Length; i++) uv[i] = new Vector2((uv[i].x - u0) * su, (uv[i].y - v0) * sv);
+            m.uv = uv;
+            m.RecalculateTangents();
+            mf.sharedMesh = m;
         }
 
         private bool Classify(string id, out Circuit a, out Circuit b, out float weightB, out float candela, out Color tint, out bool spot, out Vector3 facing)
@@ -296,6 +368,31 @@ namespace Breaker.Vehicle
                 }
                 SetEmission(lamp.Bulb, glow * (FilamentNits * lamp.Glow * output));
                 SetEmission(lamp.Lens, glow * (LensNits * lamp.Glow * output));
+
+                // The bulb's glare: strongest looking into the lamp, gone from behind it. It grows with brightness,
+                // which is what tells a 55 W headlamp from a 5 W marker at a glance.
+                if (lamp.Glare == null) continue;
+                if (_cam == null) _cam = Camera.main;
+                Transform gt = lamp.Glare.transform;
+                float view = 0f;
+                Vector3 toCam = Vector3.zero;
+                if (_cam != null && output > 0.004f)
+                {
+                    toCam = _cam.transform.position - gt.position;
+                    float dist = toCam.magnitude;
+                    Vector3 facing = gt.parent.TransformDirection(lamp.Facing);
+                    float d = dist > 1e-3f ? Vector3.Dot(toCam / dist, facing) : 0f;
+                    view = d <= 0f ? 0f : Mathf.Pow(d, lamp.Spot ? 1.6f : 0.6f);
+                }
+                float strength = output * view;
+                bool show = strength > 0.01f;
+                if (lamp.Glare.enabled != show) lamp.Glare.enabled = show;
+                if (!show) continue;
+                gt.rotation = Quaternion.LookRotation(-toCam, _cam.transform.up);
+                gt.localScale = Vector3.one * (lamp.Size * (1.1f + (lamp.Spot ? 3.2f : 1.6f) * strength));
+                lamp.Glare.GetPropertyBlock(_block);
+                _block.SetColor(UnlitColorId, glow * (LensNits * GlareGain * lamp.Glow * strength));
+                lamp.Glare.SetPropertyBlock(_block);
             }
         }
 

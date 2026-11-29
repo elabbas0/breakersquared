@@ -1,0 +1,230 @@
+{
+ "frame": "+X forward, +Y left, +Z up, metres",
+ "note": "lens_<id> is the glass, bulb_<id> the filament",
+ "lamps": [
+  {
+   "id": "low_L",
+   "function": "low",
+   "lens": "lens_low_L",
+   "bulb": "bulb_low_L",
+   "position": [
+    0.72,
+    0.62,
+    1.055
+   ],
+   "facing": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "turn_FL",
+   "function": "turn",
+   "lens": "lens_turn_FL",
+   "bulb": "bulb_turn_FL",
+   "position": [
+    0.72,
+    0.756,
+    1.055
+   ],
+   "facing": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "fog_L",
+   "function": "fog",
+   "lens": "lens_fog_L",
+   "bulb": "bulb_fog_L",
+   "position": [
+    0.923,
+    0.75,
+    0.73
+   ],
+   "facing": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "park_L",
+   "function": "park",
+   "lens": "lens_park_L",
+   "bulb": "bulb_park_L",
+   "position": [
+    0.9185,
+    0.55,
+    0.77
+   ],
+   "facing": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "stop_L",
+   "function": "stop",
+   "lens": "lens_stop_L",
+   "bulb": "bulb_stop_L",
+   "position": [
+    -4.091,
+    0.7325,
+    1.085
+   ],
+   "facing": [
+    -1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "turn_RL",
+   "function": "turn",
+   "lens": "lens_turn_RL",
+   "bulb": "bulb_turn_RL",
+   "position": [
+    -4.099,
+    0.7325,
+    0.93
+   ],
+   "facing": [
+    -1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "reverse_L",
+   "function": "reverse",
+   "lens": "lens_reverse_L",
+   "bulb": "bulb_reverse_L",
+   "position": [
+    -4.265,
+    0.61,
+    0.655
+   ],
+   "facing": [
+    -1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "low_R",
+   "function": "low",
+   "lens": "lens_low_R",
+   "bulb": "bulb_low_R",
+   "position": [
+    0.72,
+    -0.62,
+    1.055
+   ],
+   "facing": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "turn_FR",
+   "function": "turn",
+   "lens": "lens_turn_FR",
+   "bulb": "bulb_turn_FR",
+   "position": [
+    0.72,
+    -0.756,
+    1.055
+   ],
+   "facing": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "fog_R",
+   "function": "fog",
+   "lens": "lens_fog_R",
+   "bulb": "bulb_fog_R",
+   "position": [
+    0.923,
+    -0.75,
+    0.73
+   ],
+   "facing": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "park_R",
+   "function": "park",
+   "lens": "lens_park_R",
+   "bulb": "bulb_park_R",
+   "position": [
+    0.9185,
+    -0.55,
+    0.77
+   ],
+   "facing": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "stop_R",
+   "function": "stop",
+   "lens": "lens_stop_R",
+   "bulb": "bulb_stop_R",
+   "position": [
+    -4.091,
+    -0.7325,
+    1.085
+   ],
+   "facing": [
+    -1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "turn_RR",
+   "function": "turn",
+   "lens": "lens_turn_RR",
+   "bulb": "bulb_turn_RR",
+   "position": [
+    -4.099,
+    -0.7325,
+    0.93
+   ],
+   "facing": [
+    -1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "reverse_R",
+   "function": "reverse",
+   "lens": "lens_reverse_R",
+   "bulb": "bulb_reverse_R",
+   "position": [
+    -4.265,
+    -0.61,
+    0.655
+   ],
+   "facing": [
+    -1.0,
+    0.0,
+    0.0
+   ]
+  }
+ ]
+}

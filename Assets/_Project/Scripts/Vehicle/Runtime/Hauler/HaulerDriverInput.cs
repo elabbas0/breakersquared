@@ -11,6 +11,13 @@ namespace Breaker.Vehicle
     /// high/low range, lights, indicators and wipers. While nobody is in the seat the pedals are released but
     /// nothing is switched off: the engine keeps running and the lights stay as they were left.
     /// </summary>
+    /// <summary>Controls of the truck that can be asked for by name (<see cref="HaulerDriverInput.Command"/>).</summary>
+    public enum VehicleCommand
+    {
+        Ignition, Starter, ShiftUp, ShiftDown, DiffLock, DrivingMode, Range, ParkBrake, Wipers, Lights, HighBeam, Fog, Dome, Hazard,
+        TurnLeft, TurnRight, CtisLess, CtisMore, Count,
+    }
+
     public enum DrivingMode
     {
         /// <summary>Beginner: the gearbox shifts itself and cannot stall. E and Q move the selector R – N – D.</summary>
@@ -69,6 +76,25 @@ namespace Breaker.Vehicle
         [Range(0f, 0.4f)] public float StickDeadzone = 0.08f;
 
         private VehicleController _vehicle;
+        private readonly bool[] _commands = new bool[(int)VehicleCommand.Count];
+        private float _starterUntil;
+
+        /// <summary>
+        /// Ask for a control to be worked, exactly as its key would: the on-screen interface calls this and never
+        /// touches the truck's state itself. <see cref="VehicleCommand.Starter"/> has to be repeated every frame it is held.
+        /// </summary>
+        public void Command(VehicleCommand c)
+        {
+            if (c == VehicleCommand.Starter) _starterUntil = Time.unscaledTime + 0.12f;
+            else _commands[(int)c] = true;
+        }
+
+        private bool Take(VehicleCommand c)
+        {
+            bool v = _commands[(int)c];
+            _commands[(int)c] = false;
+            return v;
+        }
         private float _throttle, _brake, _steer, _clutch;
         private bool _turnCancelArmed;
 
@@ -158,6 +184,39 @@ namespace Breaker.Vehicle
                     if (kb.xKey.wasPressedThisFrame) Electrics.Turn = Electrics.Turn > 0 ? 0 : 1;
                 }
             }
+
+            if (Occupied)
+            {
+                // The same controls, asked for through Command() (mouse on the cab's controls, on-screen prompts).
+                input.Starter |= Time.unscaledTime < _starterUntil;
+                if (Take(VehicleCommand.ShiftUp)) input.ShiftUp++;
+                if (Take(VehicleCommand.ShiftDown)) input.ShiftDown++;
+                input.ToggleIgnition |= Take(VehicleCommand.Ignition);
+                input.ToggleDiffLock |= Take(VehicleCommand.DiffLock);
+                if (Take(VehicleCommand.DrivingMode)) { Mode = (DrivingMode)(((int)Mode + 1) % 3); ModeStamp++; }
+                if (Take(VehicleCommand.Range)) input.SelectTransfer = (int)(_vehicle.Transfer == TransferMode.FourLow ? TransferMode.TwoHigh : TransferMode.FourLow);
+                if (Ctis != null)
+                {
+                    if (Take(VehicleCommand.CtisLess)) Ctis.StepMode(-1);
+                    if (Take(VehicleCommand.CtisMore)) Ctis.StepMode(1);
+                }
+                if (Cabin != null)
+                {
+                    if (Take(VehicleCommand.ParkBrake)) Cabin.ParkBrake = !Cabin.ParkBrake;
+                    if (Take(VehicleCommand.Wipers)) Cabin.Wipers = !Cabin.Wipers;
+                }
+                if (Electrics != null)
+                {
+                    if (Take(VehicleCommand.Lights)) Electrics.Lights = (LightSwitch)(((int)Electrics.Lights + 1) % 3);
+                    if (Take(VehicleCommand.HighBeam)) Electrics.HighBeam = !Electrics.HighBeam;
+                    if (Take(VehicleCommand.Fog)) Electrics.Fog = !Electrics.Fog;
+                    if (Take(VehicleCommand.Dome)) Electrics.Dome = !Electrics.Dome;
+                    if (Take(VehicleCommand.Hazard)) Electrics.Hazard = !Electrics.Hazard;
+                    if (Take(VehicleCommand.TurnLeft)) Electrics.Turn = Electrics.Turn < 0 ? 0 : -1;
+                    if (Take(VehicleCommand.TurnRight)) Electrics.Turn = Electrics.Turn > 0 ? 0 : 1;
+                }
+            }
+            else System.Array.Clear(_commands, 0, _commands.Length);
 
             _throttle = Ramp(_throttle, kThrottle, ThrottleRise, ThrottleFall, dt);
             _brake = Ramp(_brake, kBrake, BrakeRise, BrakeFall, dt);
