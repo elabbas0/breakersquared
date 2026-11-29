@@ -105,8 +105,14 @@ By design, for now:
 
 * **Mud is a surface, not a volume.** The pit is a hard floor under a mud-coloured sheet; ground does not
   deform and there are no ruts (roadmap M4).
-* **Mud on the truck** is tyre colour, flying clods, and the model's pre-placed clump meshes appearing on the
-  chassis as it gets dirty. It does not wash off.
+* **Mud on the truck** (`VehicleMudDeposits`) is made of lumps with volume, each fixed to the part it hit. On a
+  tyre a lump rides that tyre's ring bone: it goes round with the wheel, bulges with the carcass and is pressed
+  flat in the contact patch. On the chassis it belongs to the axle, knuckle, mud flap or body piece it struck.
+  Lumps thicken while the wheel works in mud, tear off with wheel speed (thick wet ones first), part of what is
+  thrown lands on chassis points facing that wheel, wet lumps creep downhill and drip, and everything dries paler
+  in about four minutes. Firm ground squeezes the tread clean. Not modelled: whether a panel stands between the
+  wheel and a landing point; washing (there is no water yet, `Wash()` exists); mud is not synchronised between
+  players. The FBX must be imported readable (the scene builder sets it).
 * **Interior controls are keys, not mouse clicks.** Every switch, gauge, lamp and lever moves and reads true,
   but you operate them from the keyboard.
 * **Sound covers the engine, starting, the door and a rattle only** (see "Sound" below): that is what there are
@@ -239,3 +245,24 @@ Headlamps are 24 V tungsten: about 2950 K, shown as a warm yellow-white (`Vehicl
 lower it for whiter lamps, raise it for yellower). The beams use a pattern (soft cut-off and hot spot for dipped,
 round hot spot for main, a flat band for fog) instead of a plain cone. If they are still too bright or too dim,
 `Low Beam Candela`, `High Beam Candela`, `Lens Nits` and `Filament Nits` are the four numbers to change.
+
+## Round 6: mouse controls, new HUD, lamps, mud that sticks, BANZ
+
+Rebuild the test scene first (**Breaker > Hauler > Build Test Scene**): it creates the HUD, its panel settings,
+the lamp glass materials and the new components, and re-imports the three models readable.
+
+* **Pointing at things.** The dot in the middle of the screen is the pointer; hold **ALT** to use the mouse instead.
+  Outside: point at a door (LMB get in, RMB open/close), the bonnet, tailgate or barn doors (LMB open/close).
+  Inside: point at a control. Ignition: click = key, hold = starter. Every tag shows the keyboard key that does the
+  same; all the old keys still work. **F1** opens the two-player panel. See `design/ux/hud.md`.
+* **Lamps.** Lenses are fluted (headlamps) or prismatic (signals) and milky; lit, they show a hot spot instead of an
+  even plate, and each lamp has a glare that grows with brightness and vanishes from behind.
+* **Sounds.** Indicator relay tick/tock, switch clicks, wind at speed, forest and gusting wind in the scene, and on
+  FORILLA and BANZ a pump hum from ignition-on until the engine runs. These come from the bank mod and are in the
+  git-ignored `Local/` folder (`tools/audio/import_local_sounds.py`): fine to play with, not to publish.
+* **Mud.** Drive through the pit: lumps build on the tread and sunk sidewalls, go round with the wheel, flatten in
+  the contact patch, fly off with speed and land on the arches, axles and flaps. See the limitations list below.
+* **BANZ** is the third vehicle (light 4x4, two rigid axles). Its tuning is a first guess and it reuses the truck's
+  engine recordings, which are far too low and slow for it.
+* **Models.** All three game FBXs now come from `tools/blender/common/optimize_export.py`; per-object numbers are in
+  `docs/optimize/`.

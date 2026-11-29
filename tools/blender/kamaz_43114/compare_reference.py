@@ -84,7 +84,7 @@ for name, v in cfg["views"].items():
     model = np.asarray(mm).astype(bool)
     # ---- reference mask
     g = G[y0:y1, x0:x1]
-    dark = ndi.binary_dilation(g < 205, iterations=1)   # faint anti-aliased strokes must still close outlines
+    dark = ndi.binary_dilation(g < v.get("threshold", 205), iterations=v.get("dilate", 1))   # faint anti-aliased strokes must still close outlines
     free = ~dark
     seed = np.zeros_like(free)
     seed[0, :] = seed[-1, :] = True
@@ -100,6 +100,8 @@ for name, v in cfg["views"].items():
     seed |= forced
     outside = ndi.binary_propagation(seed & free, mask=free)
     ref = ~outside
+    if v.get("dilate", 1) > 1:           # a wide closing stroke fattens the silhouette: take the extra back
+        ref = ndi.binary_erosion(ref, iterations=v["dilate"] - 1)
     if v.get("ground", True):            # compare above the ground line only (the drawing draws tyres through it)
         gy = int(round(to_px(v, 0, 0.015)[1] - y0))
         ref[gy:, :] = False

@@ -81,12 +81,7 @@ namespace Breaker.Vehicle
             Sun.intensity = lux;
         }
 
-        private void OnGUI()
-        {
-            if (Time.unscaledTime > _showUntil) return;
-            int h = Mathf.FloorToInt(Hours), m = Mathf.FloorToInt((Hours - h) * 60f);
-            var style = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.UpperCenter };
-            GUI.Label(new Rect(0, 14, Screen.width, 32), $"{h:00}:{m:00}{(Running ? "  ▶" : "")}", style);
-        }
+        /// <summary>True for a moment after the time is changed by hand: the HUD shows the clock then.</summary>
+        public bool Showing => Time.unscaledTime <= _showUntil;
     }
 }

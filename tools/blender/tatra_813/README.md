@@ -8,7 +8,7 @@ the KamAZ (`../kamaz_43114/kz_*.py`, `tire_solver.py`).
     python check_tatra.py out/tatra_813.blend
     python ../kamaz_43114/compare_reference.py <reference_813.json> out/tatra_813.blend <dir>
     python render_tatra.py out/tatra_813.blend <dir> front34 rear34 side cab interior interior_rear chassis
-    python export_unity.py out/tatra_813.blend out      # copy tatra_813_game.fbx to Assets/_Project/Art/Vehicles/Grog/grog_game.fbx
+    python ../common/optimize_export.py out/tatra_813.blend out grog   # copy grog_game.fbx to Assets/_Project/Art/Vehicles/Grog/
 
 Needs the `bpy` module (Blender 5.x). `ROUGH=0` skips the surface-imperfection pass for quick iterations.
 

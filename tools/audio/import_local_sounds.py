@@ -32,6 +32,14 @@ MAP = [
     ("gear_grind",       "gear_grind_load-*",                 False, 0.12),
     ("engine_stop",      "engine_stop_load",                  False, 0.10),   # a diesel running down from tick-over
     ("engine_stall",     "ZBD04A_engine_stop_ext",            False, 0.12),   # the shortest, hardest stop of the set
+    ("wind",             "wind-002",                          True,  0.07),   # air over the cab at speed
+    ("relay_tick_1",     "select_tross",                      False, 0.10, dict(trim=(0.040, 0.150))),              # flasher relay closing
+    ("relay_tock_1",     "select_tross",                      False, 0.08, dict(trim=(0.040, 0.150), pitch=0.78)),  # and opening: the same click, lower
+    ("switch_click_1",   "manual_light_start_mechanic-003",   False, 0.09, dict(trim=(0.0, 0.13), pitch=1.5)),
+    ("switch_click_2",   "manual_light_stop_mechanic-001",    False, 0.09, dict(trim=(0.10, 0.22), pitch=1.6)),
+    ("fuel_primer",      "transformer",                       True,  0.06, dict(trim=(0.5, 7.3), pitch=1.5)),       # electric lift pump humming with the ignition on
+    ("ambient_forest",   "amb_forest",                        True,  0.035),  # the scene's bed: trees, birds
+    ("ambient_wind",     "wind-003",                          True,  0.05),   # gusts over open ground
 ]
 
 
@@ -71,7 +79,8 @@ os.makedirs(OUT, exist_ok=True)
 for old in glob.glob(os.path.join(OUT, "*.wav")):
     os.remove(old)
 done = 0
-for clip, pattern, loop, rms in MAP:
+for clip, pattern, loop, rms, *more in MAP:
+    o = more[0] if more else {}
     files = sorted(glob.glob(os.path.join(SRC, pattern + ".wav")))
     if not files:
         print(f"  {clip}: no '{pattern}.wav' in {SRC}")
@@ -79,6 +88,13 @@ for clip, pattern, loop, rms in MAP:
     many = pattern.endswith("*")
     for i, path in enumerate(files, start=1):
         x = load(path)
+        if "trim" in o:
+            x = x[int(o["trim"][0] * SR):int(o["trim"][1] * SR)]
+        if "pitch" in o:      # resample: pitch and length change together, as a tape would
+            x = np.interp(np.arange(0, len(x) - 1, o["pitch"]), np.arange(len(x)), x)
+        if not loop:          # no click at either end
+            n = min(len(x) // 4, int(0.004 * SR))
+            x[:n] *= np.linspace(0, 1, n); x[-n:] *= np.linspace(1, 0, n)
         if loop:
             x = seamless(x)
         name = f"{clip}_{i}" if many else clip

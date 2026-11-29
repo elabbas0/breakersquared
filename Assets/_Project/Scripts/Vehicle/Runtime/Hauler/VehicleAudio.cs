@@ -57,6 +57,9 @@ namespace Breaker.Vehicle
         public AudioClip[] GovernorPurge = new AudioClip[0];
         public AudioClip CtisHiss;
         public AudioClip AirBuzzer;
+        [Tooltip("Electric lift pump: hums in the cab from ignition-on until the engine runs. Only played when HasFuelPrimer is set.")]
+        public AudioClip FuelPrimer;
+        public bool HasFuelPrimer;
 
         [Header("Driveline")]
         public AudioClip GearWhine;
@@ -127,12 +130,12 @@ namespace Breaker.Vehicle
         private float _engineCutoff = 22000f;
 
         private Voice[] _eng;
-        private Voice _starter, _turbo, _whine, _ctisHiss, _buzzer, _rattle, _roll, _mud, _scrub, _wind, _wiper;
+        private Voice _starter, _turbo, _whine, _ctisHiss, _buzzer, _primer, _rattle, _roll, _mud, _scrub, _wind, _wiper;
         private Voice _shotEngine, _shotExhaust, _shotCab, _shotChassis, _shotCreak;
         private float _creakWait, _lastActivity;
         private readonly System.Collections.Generic.List<Voice> _all = new System.Collections.Generic.List<Voice>(40);
         private Transform _listener;
-        private float _inside;
+        private float _inside, _primerTime;
 
         private float _firing, _load, _boost;
         private bool _wasRunning, _wasCranking, _wasPark, _wasLoading, _wasFlasher, _wasOccupied;
@@ -166,6 +169,7 @@ namespace Breaker.Vehicle
             _mud = Loop("tyre_mud", TyreMud, new Vector3(0f, 0.4f, -2f), true, 3f, 70f);
             _scrub = Loop("tyre_scrub", TyreScrub, new Vector3(0f, 0.4f, -2f), true, 3f, 90f);
             _buzzer = Loop("air_buzzer", AirBuzzer, CabPosition, false, 0.6f, 12f);
+            _primer = Loop("fuel_primer", HasFuelPrimer ? FuelPrimer : null, CabPosition + new Vector3(0f, -0.6f, -0.4f), false, 0.6f, 14f);
             _rattle = Loop("cab_rattle", CabRattle, CabPosition, false, 0.8f, 18f);
             _wind = Loop("wind", Wind, CabPosition, false, 1.5f, 25f);
             _wiper = Loop("wiper", Wiper, CabPosition + new Vector3(0.3f, 0.1f, 0.7f), false, 0.6f, 14f);
@@ -188,7 +192,7 @@ namespace Breaker.Vehicle
             _starter.Bus = _turbo.Bus = Db(EngineDb);
             _whine.Bus = _ctisHiss.Bus = Db(DrivelineDb);
             _roll.Bus = _mud.Bus = _scrub.Bus = Db(TyreDb);
-            _buzzer.Bus = _wiper.Bus = Db(CabDb);
+            _buzzer.Bus = _wiper.Bus = _primer.Bus = Db(CabDb);
             _rattle.Bus = _wind.Bus = Db(AmbientDb);
             _shotCreak = Shot("shots_creak", CabPosition, false, 0.8f, 18f);
             _shotCreak.Bus = Db(CabDb);
@@ -395,6 +399,11 @@ namespace Breaker.Vehicle
                 _wasLoading = loading;
                 _buzzer.Level = Vehicle.Ignition && Cabin.Air.LowPressure ? 0.8f : 0f;
             }
+            // The lift pump primes hard for a few seconds after the key is turned, then settles; it stops once the engine runs.
+            _primerTime = Vehicle.Ignition && !running ? _primerTime + dt : 0f;
+            float prime = _primerTime <= 0f ? 0f : _primerTime < 4f ? 0.85f : 0.4f;
+            _primer.Level = Mathf.MoveTowards(_primer.Level, prime, dt * 4f);
+            if (_primer.Source != null) _primer.Source.pitch = _primerTime < 4f ? 1.06f : 1f;
             bool moving = Ctis != null && Ctis.System != null && Ctis.System.Active;
             _ctisHiss.Level = Mathf.MoveTowards(_ctisHiss.Level, moving ? 0.45f : 0f, dt * 3f);
 

@@ -51,6 +51,23 @@ namespace Breaker.Vehicle
         public HaulerDriverInput Driver => Driving ? Current.Driver : null;
         /// <summary>One line for the HUD: what F would do now.</summary>
         public string Prompt { get; private set; } = "";
+        /// <summary>Set by the interface while it needs the pointer (ALT held, a panel open): the view stops following the mouse.</summary>
+        [System.NonSerialized] public bool FreeCursor;
+        private bool _released;
+
+        /// <summary>Ask for a seat (0 = driver, 1 = passenger). Refused if it is taken or the player is already seated.</summary>
+        public void Enter(NetVehicle v, int seat)
+        {
+            if (v == null || Seated || v.Seat(seat) == null || v.PeerIn(seat) >= 0) return;
+            if ((transform.position - v.Seat(seat).position).magnitude > EnterRange + 2.5f) return;
+            Take(v, seat, true);
+        }
+
+        /// <summary>Ask to get out.</summary>
+        public void Leave()
+        {
+            if (Seated) Take(Current, CurrentSeat, false);
+        }
 
         private CharacterController _body;
         private float _yaw, _pitch, _vertical, _seatYaw, _seatPitch;
@@ -99,8 +116,10 @@ namespace Breaker.Vehicle
             Gamepad gp = Gamepad.current;
             float dt = Time.deltaTime;
 
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame && GUIUtility.hotControl == 0 && mouse.position.ReadValue().x > 330f) Cursor.lockState = CursorLockMode.Locked;
-            if (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.f1Key.wasPressedThisFrame)) Cursor.lockState = CursorLockMode.None;
+            // The pointer is free while the interface asks for it (held ALT, an open panel) or after Escape, until a click.
+            if (kb != null && kb.escapeKey.wasPressedThisFrame) _released = true;
+            if (_released && !FreeCursor && mouse != null && mouse.leftButton.wasPressedThisFrame) _released = false;
+            Cursor.lockState = FreeCursor || _released ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = Cursor.lockState != CursorLockMode.Locked;
             if (kb != null && kb.tabKey.wasPressedThisFrame) Orbit = !Orbit;
 

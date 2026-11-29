@@ -40,8 +40,11 @@ namespace Breaker.EditorTools
             public Vector3 DriverEye, PassengerEye;        // vehicle space (x right, y up, z forward)
             public (string name, Vector3 centre, Vector3 size)[] Colliders;
             public Vector3 ExhaustOutlet, ExhaustDirection, EnginePosition;
-            public float ColumnTiltDeg, SpeedoMaxKmh;
+            public float ColumnTiltDeg, SpeedoMaxKmh, TachoMaxRpm = 3000f;
+            public float HubHeight = 0.590f;                 // laden hub height the model is built at
+            public Vector2 UpshiftRpm = new Vector2(1500f, 2200f), DownshiftRpm = new Vector2(850f, 1050f);
             public Vector3 NeedleAxis;
+            public VehicleParts.Spec[] Parts = new VehicleParts.Spec[0];     // what opens (bone, name, hinge axis in vehicle space, angle, seat)
         }
 
         private static readonly Truck Forilla = new Truck
@@ -58,6 +61,14 @@ namespace Breaker.EditorTools
             },
             ExhaustOutlet = new Vector3(1.02f, 0.70f, 0.76f), ExhaustDirection = new Vector3(0.9f, -0.35f, -0.2f), EnginePosition = new Vector3(0f, 1.25f, 0.1f),
             ColumnTiltDeg = 24f, SpeedoMaxKmh = 120f, NeedleAxis = Vector3.forward,
+            Parts = new[]
+            {
+                new VehicleParts.Spec { Bone = "door_L", LabelKey = "ext.driver_door", Axis = Vector3.up, OpenAngle = 72f, Seat = 0 },
+                new VehicleParts.Spec { Bone = "door_R", LabelKey = "ext.passenger_door", Axis = Vector3.up, OpenAngle = -72f, Seat = 1 },
+                new VehicleParts.Spec { Bone = "tailgate", LabelKey = "ext.tailgate", Axis = Vector3.right, OpenAngle = -95f, Seat = -1 },
+                new VehicleParts.Spec { Bone = "roof_hatch", LabelKey = "ext.roof_hatch", Axis = Vector3.right, OpenAngle = -60f, Seat = -1 },
+                new VehicleParts.Spec { Bone = "glovebox_lid", LabelKey = "ext.glovebox", Axis = Vector3.right, OpenAngle = -80f, Seat = -1 },
+            },
         };
 
         // tools/blender/tatra_813: eight wheels on swinging half-axles, the first two axles steer.
@@ -75,6 +86,33 @@ namespace Breaker.EditorTools
             },
             ExhaustOutlet = new Vector3(0.40f, 0.72f, -2.08f), ExhaustDirection = new Vector3(0.5f, -0.8f, -0.3f), EnginePosition = new Vector3(0f, 1.5f, 0.5f),
             ColumnTiltDeg = 34f, SpeedoMaxKmh = 90f, NeedleAxis = new Vector3(0f, -0.406f, 0.914f),
+            Parts = new[] { new VehicleParts.Spec { Bone = "tailgate", LabelKey = "ext.tailgate", Axis = Vector3.right, OpenAngle = -95f, Seat = -1 } },
+        };
+
+        // tools/blender/landcruiser_78: a light 4x4 on two rigid axles.
+        private static readonly Truck Banz = new Truck
+        {
+            Id = 2, Name = "BANZ", ModelPath = Root + "/Art/Vehicles/Banz/banz_game.fbx", TextureDir = Root + "/Art/Vehicles/Banz/Textures",
+            PrefabPath = Root + "/Prefabs/Vehicles/Banz.prefab", ConfigName = "Vehicle_Banz", Wheelbase12 = 2.980f,
+            Axle1 = "axle_1", Axle2 = "axle_2", AxleLast = "axle_2", WheelL = "wheel_FL", WheelR = "wheel_FR",
+            WheelNames = new[] { "FL", "FR", "RL", "RR" },
+            DriverEye = new Vector3(-0.42f, 1.52f, -1.42f), PassengerEye = new Vector3(0.42f, 1.52f, -1.42f),
+            Colliders = new[]
+            {
+                ("Col_Frame", new Vector3(0f, 0.62f, -1.65f), new Vector3(0.90f, 0.30f, 4.7f)), ("Col_Body", new Vector3(0f, 1.30f, -1.70f), new Vector3(1.72f, 1.40f, 4.75f)),
+                ("Col_Bumper", new Vector3(0f, 0.70f, 0.84f), new Vector3(1.80f, 0.28f, 0.12f)),
+            },
+            ExhaustOutlet = new Vector3(0.80f, 0.50f, -3.70f), ExhaustDirection = new Vector3(0.8f, -0.3f, -0.5f), EnginePosition = new Vector3(0f, 0.9f, 0.1f),
+            ColumnTiltDeg = 62f, SpeedoMaxKmh = 180f, TachoMaxRpm = 6000f, NeedleAxis = new Vector3(0f, -0.177f, 0.984f), HubHeight = 0.380f,
+            UpshiftRpm = new Vector2(1900f, 3500f), DownshiftRpm = new Vector2(1100f, 1500f),
+            Parts = new[]
+            {
+                new VehicleParts.Spec { Bone = "door_L", LabelKey = "ext.driver_door", Axis = Vector3.up, OpenAngle = 68f, Seat = 0 },
+                new VehicleParts.Spec { Bone = "door_R", LabelKey = "ext.passenger_door", Axis = Vector3.up, OpenAngle = -68f, Seat = 1 },
+                new VehicleParts.Spec { Bone = "hood", LabelKey = "ext.hood", Axis = Vector3.right, OpenAngle = -55f, Seat = -1 },
+                new VehicleParts.Spec { Bone = "rear_door_L", LabelKey = "ext.rear_door_l", Axis = Vector3.up, OpenAngle = 100f, Seat = -1 },
+                new VehicleParts.Spec { Bone = "rear_door_R", LabelKey = "ext.rear_door_r", Axis = Vector3.up, OpenAngle = -100f, Seat = -1 },
+            },
         };
 
         private static Truck T = Forilla;       // the truck being built
@@ -105,17 +143,17 @@ namespace Breaker.EditorTools
             try
             {
                 EditorUtility.DisplayProgressBar("breaker²", "Folders", 0.05f);
-                foreach (string d in new[] { ConfigDir, SurfaceDir, GenDir + "/Materials", GenDir + "/Materials/Grog", Root + "/Prefabs/Vehicles", Root + "/Scenes" }) EnsureFolder(d);
+                foreach (string d in new[] { ConfigDir, SurfaceDir, GenDir + "/Materials", GenDir + "/Materials/Grog", GenDir + "/Materials/Banz", Root + "/Prefabs/Vehicles", Root + "/Scenes" }) EnsureFolder(d);
 
                 Surfaces surf = CreateSurfaces();
                 var prefabs = new List<(Truck truck, GameObject prefab)>();
-                foreach (Truck truck in new[] { Forilla, Grog })
+                foreach (Truck truck in new[] { Forilla, Grog, Banz })
                 {
                     T = truck;
                     if (!File.Exists(T.ModelPath)) { Debug.LogWarning($"[breaker²] {T.Name}: model missing ({T.ModelPath}); built without it."); continue; }
                     EditorUtility.DisplayProgressBar("breaker²", T.Name + ": import, config, prefab", 0.2f + 0.2f * prefabs.Count);
                     ConfigureModelImport();
-                    VehicleConfig cfg = T == Grog ? CreateGrogConfig() : CreateConfigs();
+                    VehicleConfig cfg = T == Grog ? CreateGrogConfig() : T == Banz ? CreateBanzConfig() : CreateConfigs();
                     GameObject prefab = BuildPrefab(cfg, surf.Database);
                     if (prefab != null) prefabs.Add((truck, prefab));
                 }
@@ -193,6 +231,7 @@ namespace Breaker.EditorTools
             if (importer.animationType != ModelImporterAnimationType.Generic) { importer.animationType = ModelImporterAnimationType.Generic; dirty = true; }
             if (importer.avatarSetup != ModelImporterAvatarSetup.NoAvatar) { importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar; dirty = true; }
             if (importer.skinWeights != ModelImporterSkinWeights.Standard) { importer.skinWeights = ModelImporterSkinWeights.Standard; dirty = true; }
+            if (!importer.isReadable) { importer.isReadable = true; dirty = true; }      // VehicleMudDeposits samples the triangles for landing points
             if (importer.importBlendShapes) { importer.importBlendShapes = false; dirty = true; }
             if (importer.meshCompression != ModelImporterMeshCompression.Off) { importer.meshCompression = ModelImporterMeshCompression.Off; dirty = true; }
             if (!importer.optimizeBones) { /* keep every bone: the rig finds them by name */ }
@@ -362,6 +401,78 @@ namespace Breaker.EditorTools
             });
         }
 
+        /// <summary>BANZ (Land Cruiser 78): 2.7 t on two rigid axles, a 4.2 l diesel six and a five-speed box.</summary>
+        private static VehicleConfig CreateBanzConfig()
+        {
+            VehicleConfig hauler = CreateConfigs();
+            TireConfig tire = LoadOrCreate<TireConfig>(ConfigDir + "/Tire_Banz.asset", t =>
+            {
+                TireParams p = TireParams.HaulerOffroad;             // 7.50 R16 on the same carcass model
+                p.Radius = 0.403f; p.Width = 0.215f; p.RimRadius = 0.215f; p.ShoulderDrop = 0.006f; p.Mass = 32f;
+                p.RadialStiffness = 235000f; p.RadialDamping = 650f; p.RimStiffness = 2200000f; p.NominalLoad = 6500f;
+                p.LowSpeedDamping = 26000f; p.PneumaticTrail = 0.03f; p.NominalPressure = 2.4f;
+                t.Params = p;
+                t.RadialSamples = 19;
+                t.LateralColumns = 3;
+                t.SampleArcDegrees = 90f;
+                t.SampleSphereRadius = 0.05f;
+            });
+            SuspensionParams sp = HaulerPresets.SuspensionFront;
+            sp.Travel = 0.19f; sp.UnsprungMass = 75f; sp.SpringRate = 42000f; sp.Preload = 1200f; sp.BumpDamping = 2600f; sp.ReboundDamping = 4600f;
+            sp.BumpStopLength = 0.04f; sp.BumpStopStiffness = 600000f; sp.AntiRollStiffness = 12000f;
+            SuspensionParams front = sp;
+            sp.UnsprungMass = 90f; sp.SpringRate = 52000f; sp.BumpDamping = 3000f; sp.ReboundDamping = 5200f; sp.AntiRollStiffness = 4000f;
+            SuspensionParams rear = sp;
+            SuspensionConfig frontCfg = LoadOrCreate<SuspensionConfig>(ConfigDir + "/Suspension_BanzFront.asset", c => c.Params = front);
+            SuspensionConfig rearCfg = LoadOrCreate<SuspensionConfig>(ConfigDir + "/Suspension_BanzRear.asset", c => c.Params = rear);
+            EngineConfig engine = LoadOrCreate<EngineConfig>(ConfigDir + "/Engine_Banz.asset", e =>
+            {
+                EngineParams p = HaulerPresets.Engine;
+                // 0..4000 rpm in 250 rpm steps: 285 N·m at 2200, about 95 kW at 3800
+                p.TorqueCurve = new Breaker.Core.UniformCurve(4000f, 120f, 170f, 215f, 245f, 262f, 272f, 279f, 283f, 285f, 284f, 280f, 272f, 262f, 250f, 238f, 222f, 0f);
+                p.FrictionCurve = new Breaker.Core.UniformCurve(4000f, 40f, 20f, 17f, 18f, 19f, 21f, 23f, 25f, 28f, 31f, 34f, 37f, 41f, 45f, 49f, 54f, 59f);
+                p.Inertia = 0.42f; p.IdleRpm = 680f; p.StallRpm = 300f; p.LimiterRpm = 3950f; p.StarterTorque = 170f;
+                e.Params = p;
+            });
+            TransmissionConfig trans = LoadOrCreate<TransmissionConfig>(ConfigDir + "/Transmission_Banz.asset", t =>
+            {
+                TransmissionParams p = HaulerPresets.Transmission;
+                p.ForwardRatios = new[] { 4.84f, 2.62f, 1.52f, 1.00f, 0.85f };
+                p.ReverseRatio = 4.84f; p.FinalDrive = 4.30f; p.ClutchMaxTorque = 560f; p.ShiftTime = 0.35f; p.MinTimeBetweenShifts = 0.7f;
+                p.UpshiftRpmLight = 1900f; p.UpshiftRpmFull = 3500f; p.DownshiftRpmLight = 1100f; p.DownshiftRpmFull = 1700f;
+                t.Params = p;
+            });
+            DrivetrainParams drive = hauler.Drivetrain;
+            drive.LowRangeRatio = 2.488f; drive.DrivelineDrag = 12f;
+            return LoadOrCreate<VehicleConfig>(ConfigDir + "/Vehicle_Banz.asset", v =>
+            {
+                v.TotalMass = 2700f;
+                v.CenterOfMass = new Vector3(0f, 0.82f, -1.55f);
+                v.InertiaBoxSize = new Vector3(1.8f, 1.7f, 4.9f);
+                v.Engine = engine;
+                v.Transmission = trans;
+                v.Drivetrain = drive;
+                v.ClutchAssist = true;
+                v.MaxSteerAngle = 32f;                                  // check_lc78.py: 60 mm of bump travel still clear at this lock
+                v.SteerSpeed = 90f;
+                v.HighSpeedSteerFactor = 0.35f;
+                v.HighSpeedReference = 25f;
+                v.DragCoefficient = 0.6f;
+                v.FrontalArea = 3.2f;
+                v.SideDragCoefficient = 1.0f;
+                v.SideArea = 7.5f;
+                v.ForceApplicationHeight = 0.2f;
+                float top = T.HubHeight + front.Travel - 0.105f;        // hub at full bump (about 105 mm of static compression)
+                v.Axles = new[]
+                {
+                    new AxleSetup { Name = "Front", PositionZ = 0f, HalfTrack = 0.7875f, StrutTopHeight = top, Tire = tire, Suspension = frontCfg, SteerFactor = 1f,
+                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Open, BrakeTorque = 3200f, HandbrakeTorque = 0f },
+                    new AxleSetup { Name = "Rear", PositionZ = -2.980f, HalfTrack = 0.795f, StrutTopHeight = top, Tire = tire, Suspension = rearCfg, SteerFactor = 0f,
+                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 2600f, HandbrakeTorque = 3600f },
+                };
+            });
+        }
+
         // ------------------------------------------------------------------ prefab
 
         private static Transform FindDeep(Transform root, string name)
@@ -376,12 +487,12 @@ namespace Breaker.EditorTools
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
             if (asset == null) { Debug.LogError("[breaker²] Could not load " + ModelPath); return null; }
 
-            var root = new GameObject(T == Grog ? "Grog" : "Hauler");
+            var root = new GameObject(T == Grog ? "Grog" : T == Banz ? "Banz" : "Hauler");
             var model = (GameObject)PrefabUtility.InstantiatePrefab(asset);
             model.name = "Model";
             model.transform.SetParent(root.transform, false);
             HaulerGlassMaterials.Apply(model, GenDir + "/Materials");
-            HaulerInteriorMaterials.Apply(model, T.TextureDir, GenDir + "/Materials" + (T == Grog ? "/Grog" : ""));
+            HaulerInteriorMaterials.Apply(model, T.TextureDir, GenDir + "/Materials" + (T == Grog ? "/Grog" : T == Banz ? "/Banz" : ""));
 
             // The rig is posed by VehicleRig, never by an Animator.
             foreach (Animator an in model.GetComponentsInChildren<Animator>(true)) an.enabled = false;
@@ -413,7 +524,7 @@ namespace Breaker.EditorTools
             float scale = T.Wheelbase12 / Mathf.Max(1e-4f, Vector3.Distance(a1.position, a2.position));
             if (Mathf.Abs(scale - 1f) > 0.002f) model.transform.localScale *= scale;
             Vector3 mid = 0.5f * (fl.position + fr.position);
-            model.transform.position += new Vector3(0f, HubHeight, 0f) - mid;
+            model.transform.position += new Vector3(0f, T.HubHeight, 0f) - mid;
             Debug.Log($"[breaker²] Model aligned: scale ×{scale:0.###}, track {Vector3.Distance(fl.position, fr.position):0.###} m, front hub height {0.5f * (fl.position.y + fr.position.y):0.###} m.");
 
             var body = root.AddComponent<Rigidbody>();
@@ -440,6 +551,7 @@ namespace Breaker.EditorTools
             var electrics = root.AddComponent<VehicleElectrics>();
             electrics.Model = model.transform;
             electrics.Vehicle = controller;
+            electrics.GlareMaterial = HaulerGlassMaterials.GlareMaterial(GenDir + "/Materials");
             var cabin = root.AddComponent<VehicleCabin>();
             cabin.Vehicle = controller;
             cabin.Rig = rig;
@@ -447,14 +559,22 @@ namespace Breaker.EditorTools
             cabin.ColumnTiltDeg = T.ColumnTiltDeg;
             cabin.NeedleAxis = T.NeedleAxis;
             cabin.SpeedometerMaxKmh = T.SpeedoMaxKmh;
+            cabin.TachometerMaxRpm = T.TachoMaxRpm;
             var mud = root.AddComponent<VehicleMud>();
             mud.Vehicle = controller;
             mud.Model = model.transform;
             mud.WheelNames = T.WheelNames;
+            var deposits = root.AddComponent<VehicleMudDeposits>();
+            deposits.Vehicle = controller;
+            deposits.Mud = mud;
+            deposits.Model = model.transform;
+            deposits.WheelNames = T.WheelNames;
             var ctis = root.AddComponent<VehicleCtis>();
             ctis.Cabin = cabin;
             var input = root.AddComponent<HaulerDriverInput>();
             input.Ctis = ctis;
+            input.UpshiftRpm = T.UpshiftRpm;
+            input.DownshiftRpm = T.DownshiftRpm;
             var cabMount = root.AddComponent<VehicleCabMount>();
             cabMount.Cab = FindDeep(model.transform, "cab");
             cabMount.Seat = seat;
@@ -469,6 +589,7 @@ namespace Breaker.EditorTools
             audio.CabMount = cabMount;
             audio.Ctis = ctis;
             audio.Driver = input;
+            audio.HasFuelPrimer = T == Forilla || T == Banz;         // GROG has a hand primer on the injection pump
             AssignClips(audio);
             var exhaust = root.AddComponent<VehicleExhaust>();
             exhaust.Vehicle = controller;
@@ -477,6 +598,7 @@ namespace Breaker.EditorTools
             exhaust.Direction = T.ExhaustDirection;
             audio.EnginePosition = T.EnginePosition;
             audio.ExhaustPosition = T.ExhaustOutlet;
+            if (T == Banz) { audio.CabPosition = new Vector3(0f, 1.4f, -1.4f); audio.CabBoxCentre = new Vector3(0f, 1.35f, -2.3f); audio.CabBoxSize = new Vector3(1.66f, 1.25f, 3.4f); }
             if (T == Grog) { audio.CabPosition = new Vector3(-0.3f, 2.1f, 0.2f); audio.CabBoxCentre = new Vector3(0f, 1.87f, 0.15f); audio.CabBoxSize = new Vector3(2.16f, 1.42f, 2.86f); }
 
             var net = root.AddComponent<Breaker.Net.NetVehicle>();
@@ -489,6 +611,13 @@ namespace Breaker.EditorTools
             net.Ctis = ctis;
             net.DriverSeat = seat;
             net.PassengerSeat = passengerSeat;
+            var parts = root.AddComponent<VehicleParts>();
+            parts.Model = model.transform;
+            parts.Specs = T.Parts;
+            var points = root.AddComponent<VehicleInteractions>();
+            points.Net = net;
+            points.Parts = parts;
+            points.Model = model.transform;
 
             SetLayerRecursive(root, VehicleLayer);
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
@@ -772,6 +901,36 @@ namespace Breaker.EditorTools
             Slab(parent, name + "_Top", at.x - width * 0.5f, at.x + width * 0.5f, at.z - 4f, at.z + 4f, rise, rise + 0.5f, s.Ground, s.Hard);
         }
 
+        /// <summary>Panel settings for the HUD: the default runtime theme, scaled from 1920 x 1080.</summary>
+        private static UnityEngine.UIElements.PanelSettings UiPanel()
+        {
+            string dir = Root + "/UI";
+            EnsureFolder(dir);
+            string tss = dir + "/BreakerRuntimeTheme.tss";
+            if (!File.Exists(tss))
+            {
+                File.WriteAllText(tss, "@import url(\"unity-theme://default\");\n");
+                AssetDatabase.ImportAsset(tss);
+            }
+            var theme = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.ThemeStyleSheet>(tss);
+            if (theme == null) Debug.LogWarning("[breaker²] " + tss + " did not import as a theme: HUD text may not draw. Create one with Assets > Create > UI Toolkit > Default Runtime Theme and assign it to BreakerPanel.");
+            string path = dir + "/BreakerPanel.asset";
+            var ps = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.PanelSettings>(path);
+            if (ps == null)
+            {
+                ps = ScriptableObject.CreateInstance<UnityEngine.UIElements.PanelSettings>();
+                AssetDatabase.CreateAsset(ps, path);
+            }
+            ps.themeStyleSheet = theme;
+            ps.scaleMode = UnityEngine.UIElements.PanelScaleMode.ScaleWithScreenSize;
+            ps.referenceResolution = new Vector2Int(1920, 1080);
+            ps.screenMatchMode = UnityEngine.UIElements.PanelScreenMatchMode.MatchWidthOrHeight;
+            ps.match = 0.5f;
+            ps.sortingOrder = 10;
+            EditorUtility.SetDirty(ps);
+            return ps;
+        }
+
         private static void SetupPlayer(List<Breaker.Net.NetVehicle> trucks)
         {
             Camera cam = Camera.main;
@@ -797,9 +956,14 @@ namespace Breaker.EditorTools
             rig.View = cam;
             rig.Trucks = trucks.ToArray();
 
-            var hud = cam.gameObject.AddComponent<GearIndicator>();
-            hud.Vehicle = trucks.Count > 0 ? trucks[0].Vehicle : null;
+            // The whole interface: one UI Toolkit document (callouts, driving cluster, tyre panel, clock, two-player panel).
+            var ui = new GameObject("HUD");
+            var doc = ui.AddComponent<UnityEngine.UIElements.UIDocument>();
+            doc.panelSettings = UiPanel();
+            var hud = ui.AddComponent<BreakerHud>();
             hud.Player = rig;
+            hud.View = cam;
+            hud.Clock = Object.FindFirstObjectByType<TimeOfDay>();
 
             // Spawn points on the hard standing around the trucks: each player starts on a different one, at random.
             var spawnRoot = new GameObject("SpawnPoints").transform;
@@ -814,6 +978,14 @@ namespace Breaker.EditorTools
                 sp.rotation = Quaternion.LookRotation(new Vector3(centre.x - sp.position.x, 0f, centre.z - sp.position.z), Vector3.up);
                 spawns.Add(sp);
             }
+
+            int f0 = 0, m0 = 0;
+            var ambient = new GameObject("Ambient").AddComponent<AmbientAudio>();
+            ambient.Bed = Clip("ambient_forest", ref f0, ref m0);
+            ambient.Wind = Clip("ambient_wind", ref f0, ref m0);
+            ambient.Player = rig;
+            ambient.transform.SetParent(cam.transform, false);
+            if (m0 > 0) Debug.Log("[breaker²] No ambient_forest / ambient_wind clips: the scene has no background sound (tools/audio/import_local_sounds.py).");
 
             var session = new GameObject("NetSession").AddComponent<Breaker.Net.NetSession>();
             session.Player = rig;
