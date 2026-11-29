@@ -147,8 +147,6 @@ Nothing is synthesised. `tools/audio/build_hauler_library.py <folder of recordin
 | `starter_engage_1`, `starter`, `engine_start_1` | start-and-standby | solenoid clack, 0.3 s of cranking looped, the engine catching |
 | `engine_start_2`, `engine_start_3` | the two start-and-rev recordings | the engine catching |
 | `engine_stop`, `engine_stall` | the idle loop | slowed to a stop (there is no recording of a shut-down) |
-| `cab_creak_1` … `_9` | Freesound, CC0: [truck-squeaks](https://freesound.org/people/yurkobb/sounds/399461/) by yurkobb, [Car_Suspension_Creak](https://freesound.org/people/nmscher/sounds/86234/) by nmscher | the separate squeaks and groans, cut apart; one plays when the cab is thrown onto its mounts |
-| `cab_rattle` | Freesound, CC0: [Truck Rattle FF657](https://freesound.org/people/martinimeniscus/sounds/199455/) by martinimeniscus | 9 s looped, high-passed to leave the loose metal |
 | `door_open_1`, `door_close_1` | cab door | cut apart |
 
 `VehicleAudio` cross-fades the five engine loops by crank speed and bends their pitch in between, so one recording
@@ -156,16 +154,19 @@ never has to stretch far. The recordings are all off-load, so load is played: wi
 drops 5 dB and is low-passed, and opens up under power (`Overrun Db`, `Overrun Cutoff`).
 
 **Still silent, because there is no recording for them yet:** turbo, air brakes, parking brake, governor blow-off,
-CTIS hiss, low-air buzzer, gear engage/grind/whine, tyres (road, mud, scrub), wind, suspension thump, relay,
-switch, wiper. Drop a `.wav` with the matching name into the audio folder (the scene builder's log lists the
+CTIS hiss, low-air buzzer, gear engage/grind/whine, tyres (road, mud, scrub), wind, cab creaks (`cab_creak_1` …)
+and rattle (`cab_rattle`), suspension thump, relay, switch, wiper. Drop a `.wav` with the matching name into the audio folder (the scene builder's log lists the
 names it did not find) and rebuild the scene; repeated one-shots take `_1`, `_2`, `_3` suffixes for takes.
 
-**Licence.** The cab creaks and rattle are CC0 (public domain); they were taken from Freesound's MP3 previews
-because the original files need a Freesound login, so download the originals from the links above for full
-quality. The other source files are preview downloads from commercial sound libraries (128 kbit MP3), apart from
-the truck-with-trailer recording, whose licence you should check where you got it.
-They are fine for hearing whether the system works; buy the full files before a build leaves your machine, and
-think before pushing the cut clips to a public repository. The full files will also sound better.
+**Licence.** The source files are preview downloads from commercial sound libraries (128 kbit MP3), apart from
+the truck-with-trailer recording, whose licence you should check where you got it. They are fine for hearing whether
+the system works; buy the full files before a build leaves your machine, and think before pushing the cut clips to a
+public repository.
+
+**Local placeholders.** `Assets/_Project/Audio/Vehicles/Hauler/Local/` is git-ignored. A clip there wins over the
+library clip of the same name, so it is the place for sounds you may not publish (extracted from another game or a
+sound mod) while you look for ones you may. `tools/audio/import_local_sounds.py <folder of .wav>` fills it; its
+`MAP` says which file becomes which clip. Delete a file there to get the shipped clip, or silence, back.
 
 The mix follows a few fixed rules (from the game-audio principles sheet):
 

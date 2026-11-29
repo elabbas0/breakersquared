@@ -418,12 +418,16 @@ namespace Breaker.EditorTools
                     continue;
                 }
                 var list = new List<AudioClip>();
-                for (int take = 1; take <= 8; take++)
+                foreach (string dir in new[] { AudioDir + "/Local", AudioDir })
                 {
-                    var c = AssetDatabase.LoadAssetAtPath<AudioClip>($"{AudioDir}/{sb}_{take}.wav");
-                    if (c == null) break;
-                    list.Add(c);
-                    found++;
+                    for (int take = 1; take <= 8; take++)
+                    {
+                        var c = AssetDatabase.LoadAssetAtPath<AudioClip>($"{dir}/{sb}_{take}.wav");
+                        if (c == null) break;
+                        list.Add(c);
+                        found++;
+                    }
+                    if (list.Count > 0) break;
                 }
                 if (list.Count == 0) silent.Add(sb.ToString());
                 f.SetValue(audio, list.ToArray());
@@ -436,7 +440,9 @@ namespace Breaker.EditorTools
 
         private static AudioClip Clip(string file, ref int found, ref int missing)
         {
-            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"{AudioDir}/{file}.wav");
+            // A placeholder in Local/ (git-ignored, see tools/audio/import_local_sounds.py) wins over the shipped clip.
+            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"{AudioDir}/Local/{file}.wav");
+            if (clip == null) clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"{AudioDir}/{file}.wav");
             if (clip != null) found++; else missing++;
             return clip;
         }
