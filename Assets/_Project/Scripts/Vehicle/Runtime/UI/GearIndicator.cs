@@ -27,6 +27,7 @@ namespace Breaker.Vehicle
         private int _lastGear = int.MinValue;
         private TransferMode _lastRange;
         private bool _lastLock, _lastShifting;
+        private int _lastModeStamp = -1;
         private float _timer = 99f;
         private float _alpha;
 
@@ -74,6 +75,12 @@ namespace Breaker.Vehicle
                 _lastLock = Vehicle.DiffLock;
             }
             _lastShifting = tr.Shifting;
+            HaulerDriverInput driver = Player != null ? Player.Driver : null;
+            if (driver != null && driver.ModeStamp != _lastModeStamp)
+            {
+                if (_lastModeStamp >= 0) _timer = 0f;                  // mode or selector changed: say so
+                _lastModeStamp = driver.ModeStamp;
+            }
             if (tr.Shifting && _timer > FadeIn) _timer = FadeIn;      // stay up for as long as the shift takes
 
             _timer += Time.deltaTime;
@@ -95,7 +102,7 @@ namespace Breaker.Vehicle
             if (_alpha > 0.01f && Vehicle != null && Vehicle.Sim != null)
             {
                 float ph = h * PanelHeight;
-                float pw = ph * 1.55f;
+                float pw = ph * 2.3f;
                 var panel = new Rect(Screen.width - pw - h * Margin, h - ph - h * Margin, pw, ph);
                 // A little slide with the fade, so it reads as arriving rather than blinking on.
                 panel.y += (1f - _alpha) * ph * 0.15f;
@@ -108,11 +115,17 @@ namespace Breaker.Vehicle
                 TransmissionSim tr = Vehicle.Sim.Transmission;
                 _gearStyle.fontSize = Mathf.RoundToInt(ph * 0.58f);
                 _gearStyle.normal.textColor = tr.Shifting ? new Color(1f, 0.72f, 0.25f, _alpha) : new Color(0.96f, 0.96f, 0.93f, _alpha);
-                GUI.Label(new Rect(panel.x, panel.y + ph * 0.02f, pw, ph * 0.70f), tr.Shifting ? "·" : tr.GearLabel, _gearStyle);
-                _rangeStyle.fontSize = Mathf.RoundToInt(ph * 0.15f);
+                HaulerDriverInput driver = Player != null ? Player.Driver : null;
+                bool auto = driver != null && driver.Mode == DrivingMode.Automatic;
+                // Automatic shows the selector, with the gear it has picked beside the D.
+                string gear = !auto ? tr.GearLabel : driver.Selector < 0 ? "R" : driver.Selector == 0 ? "N" : tr.Gear > 0 ? "D" + tr.Gear : "D";
+                if (auto && gear.Length > 1) _gearStyle.fontSize = Mathf.RoundToInt(ph * 0.46f);
+                GUI.Label(new Rect(panel.x, panel.y + ph * 0.02f, pw, ph * 0.70f), tr.Shifting && !auto ? "·" : gear, _gearStyle);
+                _rangeStyle.fontSize = Mathf.RoundToInt(ph * 0.14f);
                 _rangeStyle.normal.textColor = new Color(0.72f, 0.74f, 0.76f, _alpha);
                 string range = Vehicle.Transfer == TransferMode.FourLow ? "LOW RANGE" : "HIGH RANGE";
                 if (Vehicle.DiffLock) range += "  ·  LOCK";
+                if (driver != null) range = (driver.Mode == DrivingMode.Automatic ? "AUTO" : driver.Mode == DrivingMode.Assisted ? "ASSISTED" : "MANUAL") + "  ·  " + range;
                 GUI.Label(new Rect(panel.x, panel.y + ph * 0.70f, pw, ph * 0.24f), range, _rangeStyle);
                 GUI.color = prev;
             }

@@ -40,10 +40,10 @@ truck rolls away if you left it out of gear without the parking brake.
 | Shift up / down | E / Q | RB / X |
 | Ignition | I | Y |
 | Starter (hold) | T | A |
-| **Parking brake valve (latches)** | Space | B |
+| **Parking brake valve**: tap = on/off, hold = pull it on gradually | Space | B |
 | High / low range (only when stopped) | 1 / 3 | |
 | Differential locks (centre + axles) | L | D-pad left |
-| Clutch assist on/off | C | |
+| **Driving mode**: Automatic → Assisted → Manual | C | Start |
 | Lights: off → side → dipped | K | D-pad right |
 | Main beam | J | |
 | Fog lamps / driving lamps | N / M | |
@@ -179,24 +179,52 @@ The mix follows a few fixed rules (from the game-audio principles sheet):
   from inside the cab.
 * **Silence.** A loop that has faded out is paused, not left running at zero.
 
+## Driving modes
+
+**C** cycles them; the gear panel names the one you are in.
+
+| Mode | Gears | Clutch | Can it stall? |
+|---|---|---|---|
+| **Automatic** (default, for learning the truck) | shifts itself; E/Q move a selector R – N – D | automatic | no |
+| **Assisted** | you shift with E/Q | automatic | no |
+| **Manual** | you shift with E/Q | Left Shift, and you must use it | yes, and it grinds if you miss the clutch |
+
+The automatic shifts up later the harder you press, never into a gear that would leave the engine labouring, and
+down when it is about to. It is the same five-speed box with someone else working it, not a different gearbox, so
+range, diff locks and the parking brake are still yours.
+
+## Parking brake
+
+The handle is a graduated air valve on spring brakes, as on the truck. A tap of Space throws it right over. Holding
+Space pulls it back gradually for a gentle stop on the spring brakes; let go before the latch and it springs forward
+again. The brake comes on as fast as air can leave the chambers and comes off only as fast as the reservoir can
+refill them (about a second), and below about 5 bar it cannot come fully off: the truck drags until the compressor
+catches up. The red lamp flashes while it is on.
+
+## Instruments
+
+The dial faces are textures in `Assets/_Project/Art/Vehicles/Kamaz43114/Textures`, drawn by
+`tools/blender/kamaz_43114/make_dial_textures.py` (before this the faces were blank in Unity: the pictures had never
+left Blender). Speedometer with an odometer, tachometer with green, amber and red zones, fuel, temperature, oil
+pressure, volts and two air gauges with their working zones. The instrument lighting shines through the print.
+The speedometer and tachometer needles have mass: they lag, overshoot slightly, waver at a crawl and tremble at
+a lumpy tick-over.
+
 ## Exhaust smoke
 
-A warm diesel running properly shows almost nothing, and so does this one: a faint haze at the tailpipe (right
-side, behind the bumper). Smoke you can see means something:
+A warm diesel running properly shows almost nothing, and so does this one. Smoke you can see means something:
 
 * blue-white for about 20 s after a cold start, and while cranking;
 * black for a second or two when the pedal is stamped down (easing it down makes none);
 * black for as long as the engine is lugged below about 1000 rpm at full pedal;
 * one last breath when it stops or stalls.
 
-It is a continuous stream. The thin wisp is small soft particles; once there is enough smoke to hang in the air, a
-chain of overlapping HDRP Local Volumetric Fog volumes laid along the gas path carries it, so the cloud is lit by
-the sun and the lamps. `VehicleExhaust` has the controls: `Clean Haze` (how visible a healthy engine's exhaust is),
-`Density`, `Volume Threshold` (how thick the smoke must be before the fog volumes join in) and `Mode`
-(`Both`, `Billboards` only, or `Volumetric` only).
-
-The fog volumes need Volumetric Fog on in the scene's Fog override (the scene builder sets it) and Volumetrics
-enabled in the HDRP asset; without them only the particles draw.
+It is one continuous stream of fumes, not puffs: several hundred ragged, nearly transparent sprites a second
+(`Art/Effects/smoke_wisp.png`, four different shapes) leave the pipe millimetres apart, so no single one can be
+seen; together they are a jet that slows, billows to about a dozen times its width, leans with the wind and thins
+away. On `VehicleExhaust`: `Clean Haze` (how visible a healthy engine's exhaust is), `Density`, `Spread`,
+`Sprites Per Second` (below about 200 it breaks into puffs again) and `Wind`. `Mode ▸ Both` adds HDRP fog volumes
+under heavy smoke; they are off by default because they showed as blobs.
 
 ## Cab mounts
 

@@ -21,7 +21,7 @@ namespace Breaker.EditorTools
         private const string SurfaceDir = Root + "/Configs/Surfaces";
         private const string GenDir = Root + "/Generated/Hauler";
         private const string AudioDir = Root + "/Audio/Vehicles/Hauler";
-        private const string SmokeTexturePath = Root + "/Art/Effects/smoke_puff.png";
+        private const string SmokeTexturePath = Root + "/Art/Effects/smoke_wisp.png";
         private const string PrefabPath = Root + "/Prefabs/Vehicles/Hauler.prefab";
         public const string ScenePath = Root + "/Scenes/Hauler_Test.unity";
         private const int VehicleLayer = 8;
@@ -285,6 +285,7 @@ namespace Breaker.EditorTools
             model.name = "Model";
             model.transform.SetParent(root.transform, false);
             HaulerGlassMaterials.Apply(model, GenDir + "/Materials");
+            HaulerInteriorMaterials.Apply(model, Root + "/Art/Vehicles/Kamaz43114/Textures", GenDir + "/Materials");
 
             // The rig is posed by VehicleRig, never by an Animator.
             foreach (Animator an in model.GetComponentsInChildren<Animator>(true)) an.enabled = false;
@@ -451,9 +452,6 @@ namespace Breaker.EditorTools
         private static Material SmokeMaterial()
         {
             string path = $"{GenDir}/Materials/M_ExhaustSmoke.mat";
-            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (m != null) return m;
-
             var importer = AssetImporter.GetAtPath(SmokeTexturePath) as TextureImporter;
             if (importer != null && (!importer.alphaIsTransparency || importer.wrapMode != TextureWrapMode.Clamp))
             {
@@ -463,6 +461,17 @@ namespace Breaker.EditorTools
             }
             var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(SmokeTexturePath);
             if (tex == null) Debug.LogWarning("[breaker²] " + SmokeTexturePath + " is missing: the exhaust smoke will be square.");
+
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m != null)
+            {
+                // keep the material, but always point it at the current sprite sheet
+                if (m.HasProperty("_BaseColorMap")) m.SetTexture("_BaseColorMap", tex);
+                if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+                if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
+                EditorUtility.SetDirty(m);
+                return m;
+            }
 
             Shader shader = Shader.Find("HDRP/Lit");
             if (shader == null) shader = Shader.Find("Universal Render Pipeline/Particles/Lit");

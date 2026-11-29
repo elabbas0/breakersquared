@@ -20,8 +20,18 @@ namespace Breaker.Vehicle
         public VehicleElectrics Electrics;
 
         [Header("Controls latched by the driver")]
-        [Tooltip("Parking-brake valve handle pulled.")]
+        [Tooltip("Parking-brake valve handle pulled right back and latched.")]
         public bool ParkBrake = true;
+        [Tooltip("Handle held part-way by hand (0..1) for a gradual stop on the spring brakes. It springs back when let go unless it reached the latch.")]
+        [Range(0f, 1f)] public float ParkHold;
+
+        [Header("Parking brake (spring brakes)")]
+        [Tooltip("Chamber pressure above which the springs are fully held off (bar).")]
+        public float SpringReleasePressure = 5.0f;
+        [Tooltip("Chamber pressure below which the springs are fully on (bar).")]
+        public float SpringFullPressure = 1.6f;
+        [Tooltip("How fast the chambers fill when the handle is released / empty when it is pulled (bar/s).")]
+        public Vector2 ChamberRates = new Vector2(5.5f, 14f);
         public bool Wipers;
 
         [Header("Air system")]
@@ -43,10 +53,16 @@ namespace Breaker.Vehicle
         public float Coolant { get; private set; } = 15f;
         /// <summary>Oil pressure (bar).</summary>
         public float OilPressure { get; private set; }
-        /// <summary>True while the spring brakes hold the truck (handle pulled or not enough air).</summary>
-        public bool ParkBrakeApplied => ParkBrake || (Air != null && Air.SpringBrakesOn);
+        /// <summary>Where the valve handle is right now, 0 (forward, released) .. 1 (back, latched).</summary>
+        public float ParkLever { get; private set; } = 1f;
+        /// <summary>Air pressure holding the spring brakes off (bar). No air, no release.</summary>
+        public float SpringChamber { get; private set; }
+        /// <summary>Spring-brake force, 0 (released) .. 1 (full).</summary>
+        public float ParkBrakeForce { get; private set; } = 1f;
+        /// <summary>True while the spring brakes are dragging or holding the truck (handle pulled, or not enough air to hold them off).</summary>
+        public bool ParkBrakeApplied => ParkBrakeForce > 0.05f;
 
-        private sealed class Needle { public VehicleRig.Bone Bone; public float Sweep, Value, Shown; }
+        private sealed class Needle { public VehicleRig.Bone Bone; public float Sweep, Value, Shown, Vel; }
         private sealed class Tell { public Renderer Rend; public Color Color; public float Level; }
         private sealed class Switch { public Transform T; public Vector3 RestLocal; public float Level; }
 
@@ -118,6 +134,15 @@ namespace Breaker.Vehicle
             if (sim == null) return;
             float dt = Time.fixedDeltaTime;
             bool running = sim.Engine.Running;
+            // The handle is a graduated valve: it lets air out of the spring chambers in proportion to how far it is
+            // pulled. The springs do the braking, so the brake comes on as fast as air can leave (quick) and comes off
+            // only as fast as the reservoir can refill the chambers (slower), and not at all without pressure.
+            float handle = ParkBrake ? 1f : Mathf.Clamp01(ParkHold);
+            ParkLever = Mathf.MoveTowards(ParkLever, handle, dt * (handle > ParkLever ? 5f : 3.5f));
+            float supply = Mathf.Min(Air.Pressure, 7.5f);
+            float wanted = supply * (1f - ParkLever);
+            SpringChamber = Mathf.MoveTowards(SpringChamber, wanted, dt * (wanted > SpringChamber ? ChamberRates.x : ChamberRates.y));
+            ParkBrakeForce = Mathf.Clamp01(Mathf.InverseLerp(SpringReleasePressure, SpringFullPressure, SpringChamber));
             Air.Step(dt, running, sim.EngineRpm, Vehicle.LastControls.Brake, ParkBrakeApplied);
 
             // Lumped coolant: warms towards the thermostat temperature under load, cools slowly when stopped.
@@ -145,8 +170,13 @@ namespace Breaker.Vehicle
             float volts = Electrics != null ? Electrics.Volts : 24f;
 
             // ---- gauges (electric ones fall to zero with the key off; the air gauges are mechanical)
-            SetNeedle("speed", Mathf.Abs(Vehicle.SpeedKmh) / SpeedometerMaxKmh, dt, 6f);
-            SetNeedle("tacho", sim.EngineRpm / TachometerMaxRpm, dt, 10f);
+            // The speedometer is driven by a cable: at a crawl the needle wavers, and it swings past and back when the
+            // speed changes sharply. The tachometer needle trembles with a lumpy tick-over.
+            float kmh = Mathf.Abs(Vehicle.SpeedKmh);
+            float waver = 1.4f * Mathf.Sin(Time.time * 10.7f) * Mathf.Clamp01(kmh / 4f) * Mathf.Clamp01(1f - kmh / 22f);
+            SwingNeedle("speed", (kmh + waver) / SpeedometerMaxKmh, dt, 13f, 0.5f);
+            float tremble = running ? 14f * Mathf.Sin(Time.time * 31f) * Mathf.Clamp01((1100f - sim.EngineRpm) / 500f) : 0f;
+            SwingNeedle("tacho", (sim.EngineRpm + tremble) / TachometerMaxRpm, dt, 20f, 0.62f);
             SetNeedle("fuel", key ? FuelLevel : 0f, dt, 1.2f);
             SetNeedle("coolant", key ? Mathf.InverseLerp(40f, 120f, Coolant) : 0f, dt, 1.5f);
             SetNeedle("oil", OilPressure / 10f, dt, 6f);
@@ -169,7 +199,8 @@ namespace Breaker.Vehicle
             SetTell("coolant", key && Coolant > 105f, dt);
             SetTell("air_front", key && Air.LowPressure, dt);
             SetTell("air_rear", key && Air.LowPressure, dt);
-            SetTell("park_brake", key && ParkBrakeApplied, dt);
+            // The parking-brake lamp flashes; it does not just glow.
+            SetTell("park_brake", key && ParkBrakeApplied && Mathf.Repeat(Time.time * 1.6f, 1f) < 0.55f, dt);
             SetTell("stop", key && Vehicle.LastControls.Brake > 0.04f, dt);
             if (_dialFaces != null && Electrics != null)
                 Electrics.SetEmission(_dialFaces, new Color(1f, 0.86f, 0.62f) * (DialBacklightNits * Electrics.PanelLight));
@@ -198,7 +229,7 @@ namespace Breaker.Vehicle
             Pedal(_pBrake, c.Brake, 18f);
             Pedal(_pClutch, sim.Transmission.EffectiveClutchPedal, 22f);
             if (_hand != null)
-                Rig.ApplyCab(_hand, VehicleRig.Pose.About(_hand.RestPos, Quaternion.AngleAxis(ParkBrake ? -38f : 0f, Vector3.right)));
+                Rig.ApplyCab(_hand, VehicleRig.Pose.About(_hand.RestPos, Quaternion.AngleAxis(-38f * ParkLever, Vector3.right)));
 
             // Gear lever through an H gate: R/1 on the left plane, 2/3 in the middle, 4/5 on the right; odd gears and R... see plate.
             int gear = sim.Transmission.Gear;
@@ -243,6 +274,23 @@ namespace Breaker.Vehicle
             n.Value = Mathf.Clamp01(value);
             n.Shown = Mathf.Lerp(n.Shown, n.Value, 1f - Mathf.Exp(-dt * speed));
             // Clockwise as the driver sees it = negative about the vehicle's forward axis.
+            Rig.ApplyCab(n.Bone, VehicleRig.Pose.About(n.Bone.RestPos, Quaternion.AngleAxis(-n.Sweep * n.Shown, Vector3.forward)));
+        }
+
+        /// <summary>A needle with mass: it takes a moment to get going, and overshoots a little unless well damped.</summary>
+        private void SwingNeedle(string name, float value, float dt, float omega, float damping)
+        {
+            if (!_needles.TryGetValue(name, out Needle n)) return;
+            n.Value = Mathf.Clamp01(value);
+            float h = Mathf.Min(dt, 0.02f);
+            for (float left = dt; left > 1e-5f; left -= h)
+            {
+                float step = Mathf.Min(h, left);
+                n.Vel += (omega * omega * (n.Value - n.Shown) - 2f * damping * omega * n.Vel) * step;
+                n.Shown += n.Vel * step;
+            }
+            if (n.Shown < 0f) { n.Shown = 0f; n.Vel = Mathf.Max(0f, n.Vel); }      // the stop pin
+            if (n.Shown > 1.03f) { n.Shown = 1.03f; n.Vel = Mathf.Min(0f, n.Vel); }
             Rig.ApplyCab(n.Bone, VehicleRig.Pose.About(n.Bone.RestPos, Quaternion.AngleAxis(-n.Sweep * n.Shown, Vector3.forward)));
         }
 
