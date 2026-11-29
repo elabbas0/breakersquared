@@ -64,3 +64,7 @@ __pycache__/
 /Assets/_Project/Generated.meta
 /Assets/_Project/Prefabs/Vehicles/Hauler.prefab*
 /Assets/_Project/Scenes/Hauler_Test.unity*
+
+# Placeholder sounds from sources that may not be redistributed (tools/audio/import_local_sounds.py)
+/Assets/_Project/Audio/Vehicles/Hauler/Local/
+/Assets/_Project/Audio/Vehicles/Hauler/Local.meta

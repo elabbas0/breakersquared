@@ -12,7 +12,6 @@ Sources are matched by a word in the file name:
     standby     starter, catch, settle               -> starter click, cranking loop, a start
     chain       pass-by with loose chains            -> rattle loop
     door        cab door open, then close            -> door open, door close
-    fs_399461, fs_86234, fs_199455   CC0 recordings from Freesound (see CC0_SOURCES) -> cab creaks, cab rattle
 
 Engine loops: the script finds the stretches where the engine holds one speed, measures that speed from the
 period of the engine cycle, and cuts a loop a whole number of cycles long with its ends cross-faded where they
@@ -36,13 +35,7 @@ SR = 44100
 SRC = sys.argv[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "_Project", "Audio", "Vehicles", "Hauler")
 LEVEL = 0.10          # RMS every loop is brought to; the game sets relative levels
-# Public-domain (CC0) recordings from freesound.org used for the cab. No attribution is required; it is kept anyway.
-CC0_SOURCES = {
-    "fs_399461": dict(title="truck-squeaks.flac", author="yurkobb", url="https://freesound.org/people/yurkobb/sounds/399461/"),
-    "fs_86234": dict(title="Car_Suspension_Creak.aif", author="nmscher", url="https://freesound.org/people/nmscher/sounds/86234/"),
-    "fs_199455": dict(title="Truck Rattle FF657.aif", author="martinimeniscus", url="https://freesound.org/people/martinimeniscus/sounds/199455/"),
-}
-manifest = {"cc0_sources": CC0_SOURCES, "source_note": "cut from field recordings by tools/audio/build_hauler_library.py", "clips": {}}
+manifest = {"source_note": "cut from field recordings by tools/audio/build_hauler_library.py", "clips": {}}
 
 
 def source(key):
@@ -210,25 +203,6 @@ def main():
         stall = run_through(idle, 1.2, lambda u: np.clip(1 - u / 0.45, 0, 1) ** 1.3 * (0.72 + 0.28 * np.cos(2 * np.pi * 8 * u ** 0.7)) * 0.9 + 0.015,
                             lambda u: np.clip(1 - u / 0.45, 0, 1) ** 0.4)
         save("engine_stall", level(fade(stall, 0.002, 0.2), 0.12), "idle loop", "dragged to a stop in 0.5 s, stroke by stroke")
-
-    print("cab (CC0 recordings)")
-    takes = 0
-    for key, events, gain in (("fs_399461", ((0.70, 3.60), (10.60, 12.70), (13.30, 15.25), (39.55, 40.90)), 0.07),
-                              ("fs_86234", ((0.85, 1.75), (2.95, 4.35), (6.35, 8.00), (9.70, 10.75), (17.00, 18.70)), 0.06)):
-        x = source(key)
-        if x is None:
-            continue
-        for t0, t1 in events:
-            takes += 1
-            save(f"cab_creak_{takes}", level(fade(highpass(cut(x, t0, t1), 90), 0.01, 0.12), gain), key, f"{t0:.2f}-{t1:.2f} s", licence="CC0")
-    rt = source("fs_199455")
-    if rt is not None:
-        seg = highpass(cut(rt, 0.8, 10.6), 260)                       # the loose metal, without the engine hum under it
-        n_xf = int(0.25 * SR)
-        body = seg[n_xf:-n_xf].copy()
-        w = np.sin(np.linspace(0, np.pi / 2, n_xf)) ** 2
-        body[:n_xf] = body[:n_xf] * w + seg[-n_xf:] * (1 - w)
-        save("cab_rattle", level(body, 0.07), "fs_199455", "0.8-10.6 s looped, high-passed at 260 Hz", licence="CC0")
 
     print("door")
     dr = source("door")
