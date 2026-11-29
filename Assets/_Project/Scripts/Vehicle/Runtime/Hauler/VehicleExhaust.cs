@@ -9,9 +9,11 @@ namespace Breaker.Vehicle
     /// at the pipe. Smoke you can see means something: blue-white while the engine is cold or being cranked, black
     /// for a second when the pedal goes down faster than the turbo can follow, black for as long as it is lugged
     /// at low revs. A stall or a shut-down leaves one last breath.
-    /// <para>It is one continuous stream, not puffs: the thin wisp at the pipe is many small soft particles, and
-    /// when there is enough smoke to hang in the air it is carried by a chain of overlapping fog volumes laid along
-    /// the gas path, each stretched the way it is travelling.</para>
+    /// <para>It is one continuous stream, not puffs. Several hundred ragged, nearly transparent sprites a second
+    /// leave the pipe a few millimetres apart, each far too faint to be seen alone; together they are a jet that
+    /// slows, billows to a dozen times its width, leans with the wind, rises and thins away. How opaque each sprite
+    /// is follows from how many overlap, so the stream looks as dense as the engine says and no denser.
+    /// <see cref="SmokeMode.Both"/> adds HDRP fog volumes under the heavy smoke; they are off by default.</para>
     /// <para>The plume is volumetric: each puff is an HDRP Local Volumetric Fog volume, so the smoke is lit by the
     /// sun and by the truck's own lamps, casts and receives volumetric shadow, and has no billboard edges. It needs
     /// Volumetric Fog switched on in the scene's Fog override (the scene builder does that) and Volumetrics enabled
@@ -24,7 +26,7 @@ namespace Breaker.Vehicle
         public enum SmokeMode { Volumetric, Billboards, Both }
 
         public VehicleController Vehicle;
-        public SmokeMode Mode = SmokeMode.Both;
+        public SmokeMode Mode = SmokeMode.Billboards;
         [Tooltip("Transparent, lit, soft-blob material (made by the scene builder).")]
         public Material SmokeMaterial;
         [Tooltip("Tailpipe mouth, vehicle space.")]
@@ -43,6 +45,15 @@ namespace Breaker.Vehicle
         [Range(0f, 0.1f)] public float CleanHaze = 0.014f;
         [Tooltip("Smoke thinner than this is left to the particles; above it the fog volumes join in.")]
         [Range(0f, 0.3f)] public float VolumeThreshold = 0.05f;
+
+        [Header("Stream")]
+        [Tooltip("Sprites per second at tick-over and at full speed. Fewer than about 200 and the stream breaks into puffs.")]
+        public Vector2 SpritesPerSecond = new Vector2(260f, 420f);
+        [Tooltip("Width of the stream at the pipe (m).")]
+        public float NozzleSize = 0.09f;
+        [Tooltip("How many times wider the smoke is by the time it fades.")]
+        public float Spread = 13f;
+        public Vector2 SpriteLife = new Vector2(2.2f, 3.6f);
 
         [Header("Volumetric plume")]
         [Tooltip("Fog volumes in the pool. Each puff uses one for its whole life.")]
@@ -227,40 +238,73 @@ namespace Breaker.Vehicle
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startSpeed = 0f;
             main.startLifetime = 3f;
-            main.startSize = 0.1f;
-            main.gravityModifier = -0.035f;              // hot gas rises
-            main.maxParticles = 900;
+            main.startSize = NozzleSize * Spread;
+            main.gravityModifier = -0.045f;              // hot gas rises
+            main.maxParticles = 2600;
+            main.flipRotation = 0.5f;
             ParticleSystem.EmissionModule em = _ps.emission;
             em.rateOverTime = 0f;
             ParticleSystem.ShapeModule shape = _ps.shape;
             shape.enabled = false;
 
+            // Size: fast at first as the jet entrains air, then it just hangs and drifts.
+            float Grow(float u) => (1f + (Spread - 1f) * (1f - Mathf.Exp(-3f * u)) / (1f - Mathf.Exp(-3f))) / Spread;
+            var sizeCurve = new AnimationCurve();
+            for (int k = 0; k <= 8; k++) sizeCurve.AddKey(k / 8f, Grow(k / 8f));
             ParticleSystem.SizeOverLifetimeModule size = _ps.sizeOverLifetime;
             size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.07f, 0f, 3.2f), new Keyframe(0.25f, 0.5f, 1.1f, 1.1f), new Keyframe(1f, 1f, 0.4f, 0f)));
+            size.size = new ParticleSystem.MinMaxCurve(1f, sizeCurve);
 
+            // Opacity: the same smoke spread over a growing disc, and mixing away. Never a hard start or end.
             ParticleSystem.ColorOverLifetimeModule col = _ps.colorOverLifetime;
             col.enabled = true;
             var grad = new Gradient();
-            grad.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                         new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.06f), new GradientAlphaKey(0.45f, 0.4f), new GradientAlphaKey(0f, 1f) });
+            float[] at = { 0f, 0.02f, 0.08f, 0.2f, 0.4f, 0.65f, 0.85f, 1f };
+            var alphaKeys = new GradientAlphaKey[at.Length];
+            for (int k = 0; k < at.Length; k++)
+            {
+                float u = at[k];
+                float a = Mathf.Clamp01(u / 0.02f) * Mathf.Pow(Grow(u) * Spread, -1.2f) * Mathf.Pow(1f - u, 1.2f);
+                alphaKeys[k] = new GradientAlphaKey(Mathf.Clamp01(a), u);
+            }
+            grad.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, alphaKeys);
             col.color = grad;
 
             ParticleSystem.LimitVelocityOverLifetimeModule lim = _ps.limitVelocityOverLifetime;
             lim.enabled = true;
-            lim.limit = 0.35f;                           // the jet stalls in still air within a metre or two
-            lim.dampen = 0.09f;
+            lim.limit = 0.3f;                            // the jet stalls in still air within a metre or two
+            lim.dampen = 0.07f;
+
+            ParticleSystem.VelocityOverLifetimeModule drift = _ps.velocityOverLifetime;
+            drift.enabled = true;
+            drift.space = ParticleSystemSimulationSpace.World;
+            drift.x = Wind.x;
+            drift.y = Wind.y;
+            drift.z = Wind.z;
 
             ParticleSystem.NoiseModule noise = _ps.noise;
             noise.enabled = true;
-            noise.strength = 0.35f;
-            noise.frequency = 0.45f;
-            noise.scrollSpeed = 0.3f;
+            noise.separateAxes = false;
+            noise.strength = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.12f), new Keyframe(0.3f, 0.55f), new Keyframe(1f, 0.9f)));
+            noise.frequency = 0.5f;
+            noise.octaveCount = 2;
+            noise.scrollSpeed = 0.4f;
             noise.damping = true;
 
             ParticleSystem.RotationOverLifetimeModule rot = _ps.rotationOverLifetime;
             rot.enabled = true;
-            rot.z = new ParticleSystem.MinMaxCurve(-0.6f, 0.6f);
+            rot.z = new ParticleSystem.MinMaxCurve(-0.5f, 0.5f);
+
+            // Four different ragged sprites on one sheet; each particle keeps the one it was born with.
+            ParticleSystem.TextureSheetAnimationModule sheet = _ps.textureSheetAnimation;
+            sheet.enabled = true;
+            sheet.mode = ParticleSystemAnimationMode.Grid;
+            sheet.numTilesX = 2;
+            sheet.numTilesY = 2;
+            sheet.animation = ParticleSystemAnimationType.WholeSheet;
+            sheet.frameOverTime = new ParticleSystem.MinMaxCurve(0f);
+            sheet.startFrame = new ParticleSystem.MinMaxCurve(0f, 3.999f);
+            sheet.cycleCount = 1;
 
             var rend = go.GetComponent<ParticleSystemRenderer>();
             rend.renderMode = ParticleSystemRenderMode.Billboard;
@@ -309,13 +353,13 @@ namespace Breaker.Vehicle
             float rate = 0f, gas = 0f, alpha = 0f, soot = _soot, cold = _cold;
             if (running)
             {
-                rate = Mathf.Lerp(34f, 120f, rpmNorm);
+                rate = Mathf.Lerp(SpritesPerSecond.x, SpritesPerSecond.y, rpmNorm);
                 gas = 1.4f + 9f * rpmNorm * (0.35f + 0.65f * throttle);
                 alpha = CleanHaze * (0.35f + 0.65f * throttle * rpmNorm) + 0.45f * soot + 0.11f * cold;
             }
             else if (cranking)
             {
-                rate = 30f;
+                rate = SpritesPerSecond.x * 0.6f;
                 gas = 1.0f;
                 alpha = 0.09f;
                 cold = 1f;
@@ -345,16 +389,21 @@ namespace Breaker.Vehicle
             int count = Mathf.FloorToInt(_emit);
             _emit -= count;
             Color c = Color.Lerp(Color.Lerp(CleanSmoke, ColdSmoke, cold), Soot, Mathf.Clamp01(soot * 1.3f));
-            c.a = Mathf.Clamp01(alpha * Density);
-            for (int i = 0; i < Mathf.Min(count, 24); i++)
+            // So many sprites overlap at the pipe that each must be almost clear for the stream to come out right:
+            // opacity of one = what gives the wanted opacity when `layers` of them are stacked.
+            float layers = Mathf.Clamp(NozzleSize * rate / (gas + 0.5f), 1f, 40f);
+            float one = 1f - Mathf.Pow(1f - Mathf.Clamp(alpha * Density, 0f, 0.95f), 1f / layers);
+            c.a = Mathf.Min(0.5f, one * Mathf.Pow(Spread, 0.55f));
+            if (c.a < 1f / 255f) return;                 // a clean, warm engine: nothing to draw
+            float girth = 1f + 0.35f * soot + 0.25f * cold;
+            for (int i = 0; i < Mathf.Min(count, 40); i++)
             {
-                float big = 0.16f + 0.30f * rpmNorm + 0.55f * soot + 0.30f * cold;
                 var p = new ParticleSystem.EmitParams
                 {
-                    position = pos + Random.insideUnitSphere * 0.02f + dir * (gas * dt * Random.value),
-                    velocity = carried + (dir + Random.insideUnitSphere * 0.16f) * (gas * Random.Range(0.75f, 1.2f)),
-                    startSize = big * Random.Range(0.8f, 1.35f),
-                    startLifetime = Random.Range(1.0f, 2.0f) * (1f + 0.8f * soot + 0.6f * cold),
+                    position = pos + Random.insideUnitSphere * (NozzleSize * 0.25f) + dir * (gas * dt * Random.value),
+                    velocity = carried + (dir + Random.insideUnitSphere * 0.12f) * (gas * Random.Range(0.8f, 1.15f)),
+                    startSize = NozzleSize * Spread * girth * Random.Range(0.8f, 1.3f),
+                    startLifetime = Random.Range(SpriteLife.x, SpriteLife.y) * (1f + 0.3f * soot + 0.3f * cold),
                     startColor = c,
                     rotation = Random.Range(0f, 360f),
                 };
@@ -370,15 +419,15 @@ namespace Breaker.Vehicle
                               2.6f * alpha, Color.Lerp(ColdSmoke, Soot, soot), 1.1f, 1.2f);
             if (_ps == null) return;
             Color c = Color.Lerp(ColdSmoke, Soot, soot);
-            c.a = Mathf.Clamp01(alpha * Density);
-            for (int i = 0; i < count; i++)
+            c.a = Mathf.Clamp(alpha * Density * 0.12f * Mathf.Pow(Spread, 0.55f), 0f, 0.5f);
+            for (int i = 0; i < count * 6; i++)
             {
                 var p = new ParticleSystem.EmitParams
                 {
-                    position = pos + Random.insideUnitSphere * 0.04f,
-                    velocity = carried + (dir + Random.insideUnitSphere * 0.4f) * (gas * Random.Range(0.3f, 1.2f)),
-                    startSize = Random.Range(0.8f, 1.7f),
-                    startLifetime = Random.Range(2.5f, 4.5f),
+                    position = pos + Random.insideUnitSphere * 0.05f + dir * (0.25f * Random.value),
+                    velocity = carried + (dir + Random.insideUnitSphere * 0.35f) * (gas * Random.Range(0.3f, 1.1f)),
+                    startSize = NozzleSize * Spread * Random.Range(1.0f, 1.6f),
+                    startLifetime = Random.Range(SpriteLife.x, SpriteLife.y) * 1.3f,
                     startColor = c,
                     rotation = Random.Range(0f, 360f),
                 };

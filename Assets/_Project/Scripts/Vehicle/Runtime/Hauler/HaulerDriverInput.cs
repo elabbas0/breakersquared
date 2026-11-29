@@ -10,6 +10,16 @@ namespace Breaker.Vehicle
     /// high/low range, lights, indicators and wipers. While nobody is in the seat the pedals are released but
     /// nothing is switched off: the engine keeps running and the lights stay as they were left.
     /// </summary>
+    public enum DrivingMode
+    {
+        /// <summary>Beginner: the gearbox shifts itself and cannot stall. E and Q move the selector R – N – D.</summary>
+        Automatic = 0,
+        /// <summary>You pick the gears; the clutch is worked for you, so it will not stall or grind.</summary>
+        Assisted = 1,
+        /// <summary>You work the clutch. Miss it and the gears grind; let it bite too fast and the engine stalls.</summary>
+        Manual = 2,
+    }
+
     [RequireComponent(typeof(VehicleController))]
     [DefaultExecutionOrder(-60)]
     public sealed class HaulerDriverInput : MonoBehaviour
@@ -19,6 +29,21 @@ namespace Breaker.Vehicle
         public VehicleCtis Ctis;
         [Tooltip("Set by the player rig when someone sits in the driver's seat.")]
         public bool Occupied;
+
+        [Header("Driving mode (C cycles it)")]
+        public DrivingMode Mode = DrivingMode.Automatic;
+        [Tooltip("Automatic: engine speed for an upshift on a light pedal and with it flat.")]
+        public Vector2 UpshiftRpm = new Vector2(1500f, 2200f);
+        [Tooltip("Automatic: engine speed for a downshift on a light pedal and with it flat.")]
+        public Vector2 DownshiftRpm = new Vector2(850f, 1050f);
+        public float MinShiftInterval = 1.3f;
+
+        /// <summary>Automatic selector: −1 reverse, 0 neutral, +1 drive.</summary>
+        public int Selector { get; private set; }
+        /// <summary>Counts up each time the mode or the selector changes (the HUD watches it).</summary>
+        public int ModeStamp { get; private set; }
+        private float _autoTimer, _spaceHeld;
+        private bool _spaceMetering;
 
         [Header("Keyboard ramps (units/s)")]
         public float ThrottleRise = 2.2f;
@@ -63,7 +88,7 @@ namespace Breaker.Vehicle
                 if (kb.qKey.wasPressedThisFrame) input.ShiftDown++;
                 input.ToggleIgnition = kb.iKey.wasPressedThisFrame;
                 input.ToggleDiffLock = kb.lKey.wasPressedThisFrame;
-                input.ToggleClutchAssist = kb.cKey.wasPressedThisFrame;
+                if (kb.cKey.wasPressedThisFrame) { Mode = (DrivingMode)(((int)Mode + 1) % 3); ModeStamp++; }
                 if (kb.digit1Key.wasPressedThisFrame) input.SelectTransfer = (int)TransferMode.TwoHigh;     // high range
                 if (kb.digit3Key.wasPressedThisFrame) input.SelectTransfer = (int)TransferMode.FourLow;     // low range (only when stopped)
                 if (kb.backspaceKey.wasPressedThisFrame) _vehicle.ResetVehicle(true);
@@ -76,7 +101,25 @@ namespace Breaker.Vehicle
 
                 if (Cabin != null)
                 {
-                    if (kb.spaceKey.wasPressedThisFrame) Cabin.ParkBrake = !Cabin.ParkBrake;
+                    // Parking-brake handle: a tap throws it over (on or off); holding it pulls it back gradually for a
+                    // gentle stop on the spring brakes, and it springs forward again when let go short of the latch.
+                    if (kb.spaceKey.isPressed)
+                    {
+                        _spaceHeld += dt;
+                        if (_spaceHeld > 0.22f && !Cabin.ParkBrake)
+                        {
+                            _spaceMetering = true;
+                            Cabin.ParkHold = Mathf.MoveTowards(Cabin.ParkHold, 1f, dt / 1.6f);
+                            if (Cabin.ParkHold >= 0.98f) { Cabin.ParkBrake = true; Cabin.ParkHold = 0f; }
+                        }
+                    }
+                    else
+                    {
+                        if (_spaceHeld > 0f && !_spaceMetering) Cabin.ParkBrake = !Cabin.ParkBrake;      // it was a tap
+                        _spaceHeld = 0f;
+                        _spaceMetering = false;
+                        Cabin.ParkHold = 0f;
+                    }
                     if (kb.vKey.wasPressedThisFrame) Cabin.Wipers = !Cabin.Wipers;
                 }
                 if (Electrics != null)
@@ -114,6 +157,7 @@ namespace Breaker.Vehicle
                 if (gp.buttonWest.wasPressedThisFrame) input.ShiftDown++;
                 input.ToggleIgnition |= gp.buttonNorth.wasPressedThisFrame;
                 input.ToggleDiffLock |= gp.dpad.left.wasPressedThisFrame;
+                if (gp.startButton.wasPressedThisFrame) { Mode = (DrivingMode)(((int)Mode + 1) % 3); ModeStamp++; }
                 if (Ctis != null)
                 {
                     if (gp.dpad.down.wasPressedThisFrame) Ctis.StepMode(-1);
@@ -139,8 +183,61 @@ namespace Breaker.Vehicle
             input.Brake = brake * air;
             input.Steer = steer;
             input.Clutch = clutch;
-            input.Handbrake = Cabin != null && Cabin.ParkBrakeApplied ? 1f : 0f;
+            input.Handbrake = Cabin != null ? Cabin.ParkBrakeForce : 0f;
+            DriveGearbox(ref input, throttle, dt);
             _vehicle.SetInput(input);
+        }
+
+        /// <summary>
+        /// Applies the driving mode. Assisted and Manual only set who works the clutch. Automatic turns the driver's
+        /// E/Q into a selector (R – N – D) and does the shifting: up when the engine has the revs to spare and would
+        /// still be pulling in the next gear, down when it is about to labour. The heavier the foot, the later the shift.
+        /// </summary>
+        private void DriveGearbox(ref DriverInput input, float throttle, float dt)
+        {
+            VehicleSim sim = _vehicle.Sim;
+            if (sim == null) return;
+            TransmissionSim tr = sim.Transmission;
+            tr.ClutchAssist = Mode != DrivingMode.Manual;
+            if (Mode != DrivingMode.Automatic)
+            {
+                Selector = tr.Gear > 0 ? 1 : tr.Gear < 0 ? -1 : 0;
+                return;
+            }
+
+            float speed = _vehicle.ForwardSpeed;
+            int ask = input.ShiftUp - input.ShiftDown;
+            input.ShiftUp = input.ShiftDown = 0;
+            if (ask != 0)
+            {
+                int next = Mathf.Clamp(Selector + (ask > 0 ? 1 : -1), -1, 1);
+                // no reverse while rolling forwards, no drive while rolling back
+                if (!(next < 0 && speed > 1.5f) && !(next > 0 && speed < -1.5f) && next != Selector) { Selector = next; ModeStamp++; }
+            }
+
+            int gear = tr.Gear, want = gear;
+            float rpm = sim.EngineRpm;
+            if (Selector == 0) want = 0;
+            else if (Selector < 0) want = -1;
+            else if (gear <= 0) want = 1;
+            else
+            {
+                float up = Mathf.Lerp(UpshiftRpm.x, UpshiftRpm.y, throttle), down = Mathf.Lerp(DownshiftRpm.x, DownshiftRpm.y, throttle);
+                int top = tr.P.GearCount;
+                if (gear < top && throttle > 0.05f && speed > 0.8f && rpm > up)
+                {
+                    // only if the next gear would not drop the engine straight back into a downshift
+                    float after = rpm * Mathf.Abs(tr.RatioOf(gear + 1) / tr.RatioOf(gear));
+                    if (after > down + 90f) want = gear + 1;
+                }
+                else if (gear > 1 && rpm < down) want = gear - 1;
+            }
+
+            _autoTimer -= dt;
+            if (want == gear || tr.Shifting || _autoTimer > 0f) return;
+            bool selecting = want <= 0 || gear <= 0;           // moving the selector is quick; changing ratio takes its time
+            if (want > gear) input.ShiftUp = 1; else input.ShiftDown = 1;
+            _autoTimer = selecting ? 0.2f : MinShiftInterval;
         }
 
         private static float Ramp(float current, float target, float rise, float fall, float dt) =>

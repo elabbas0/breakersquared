@@ -30,6 +30,8 @@ MAP = [
     ("tyre_scrub",       "wheels_gravel_66",                  True,  0.08),
     ("tyre_mud",         "surface_mud",                       True,  0.09),
     ("gear_grind",       "gear_grind_load-*",                 False, 0.12),
+    ("engine_stop",      "engine_stop_load",                  False, 0.10),   # a diesel running down from tick-over
+    ("engine_stall",     "ZBD04A_engine_stop_ext",            False, 0.12),   # the shortest, hardest stop of the set
 ]
 
 
