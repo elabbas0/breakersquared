@@ -16,19 +16,68 @@ namespace Breaker.EditorTools
     public static class HaulerTestSceneBuilder
     {
         private const string Root = "Assets/_Project";
-        public const string ModelPath = Root + "/Art/Vehicles/Kamaz43114/kamaz_43114_game.fbx";
+        public static string ModelPath => T.ModelPath;
         private const string ConfigDir = Root + "/Configs/Hauler";
         private const string SurfaceDir = Root + "/Configs/Surfaces";
         private const string GenDir = Root + "/Generated/Hauler";
         private const string AudioDir = Root + "/Audio/Vehicles/Hauler";
         private const string SmokeTexturePath = Root + "/Art/Effects/smoke_wisp.png";
-        private const string PrefabPath = Root + "/Prefabs/Vehicles/Hauler.prefab";
+        private static string PrefabPath => T.PrefabPath;
         public const string ScenePath = Root + "/Scenes/Hauler_Test.unity";
         private const int VehicleLayer = 8;
 
         // Model facts (tools/blender/kamaz_43114): axle spacing and the laden hub height the model is built at.
-        private const float Wheelbase12 = 3.340f;
         private const float HubHeight = 0.590f;
+
+        /// <summary>What differs between the trucks the builder can make.</summary>
+        private sealed class Truck
+        {
+            public int Id;
+            public string Name, ModelPath, TextureDir, PrefabPath, ConfigName;
+            public float Wheelbase12;                       // distance between the first two axle bones (m), to check the import scale
+            public string Axle1, Axle2, AxleLast, WheelL, WheelR;   // bones the model is aligned from
+            public string[] WheelNames;
+            public Vector3 DriverEye, PassengerEye;        // vehicle space (x right, y up, z forward)
+            public (string name, Vector3 centre, Vector3 size)[] Colliders;
+            public Vector3 ExhaustOutlet, ExhaustDirection, EnginePosition;
+            public float ColumnTiltDeg, SpeedoMaxKmh;
+            public Vector3 NeedleAxis;
+        }
+
+        private static readonly Truck Forilla = new Truck
+        {
+            Id = 0, Name = "FORILLA", ModelPath = Root + "/Art/Vehicles/Kamaz43114/kamaz_43114_game.fbx", TextureDir = Root + "/Art/Vehicles/Kamaz43114/Textures",
+            PrefabPath = Root + "/Prefabs/Vehicles/Hauler.prefab", ConfigName = "Vehicle_Hauler", Wheelbase12 = 3.340f,
+            Axle1 = "axle_1", Axle2 = "axle_2", AxleLast = "axle_3", WheelL = "wheel_FL", WheelR = "wheel_FR",
+            WheelNames = new[] { "FL", "FR", "ML", "MR", "RL", "RR" },
+            DriverEye = new Vector3(-0.66f, 2.40f, 0.17f), PassengerEye = new Vector3(0.66f, 2.40f, 0.17f),
+            Colliders = new[]
+            {
+                ("Col_Frame", new Vector3(0f, 1.04f, -2.30f), new Vector3(0.95f, 0.34f, 7.7f)), ("Col_Cab", new Vector3(0f, 2.06f, 0.30f), new Vector3(2.28f, 1.72f, 1.86f)),
+                ("Col_Bed", new Vector3(0f, 1.66f, -3.79f), new Vector3(2.42f, 0.46f, 4.84f)), ("Col_Bumper", new Vector3(0f, 1.0f, 1.57f), new Vector3(2.26f, 0.24f, 0.10f)),
+            },
+            ExhaustOutlet = new Vector3(1.02f, 0.70f, 0.76f), ExhaustDirection = new Vector3(0.9f, -0.35f, -0.2f), EnginePosition = new Vector3(0f, 1.25f, 0.1f),
+            ColumnTiltDeg = 24f, SpeedoMaxKmh = 120f, NeedleAxis = Vector3.forward,
+        };
+
+        // tools/blender/tatra_813: eight wheels on swinging half-axles, the first two axles steer.
+        private static readonly Truck Grog = new Truck
+        {
+            Id = 1, Name = "GROG", ModelPath = Root + "/Art/Vehicles/Grog/grog_game.fbx", TextureDir = Root + "/Art/Vehicles/Grog/Textures",
+            PrefabPath = Root + "/Prefabs/Vehicles/Grog.prefab", ConfigName = "Vehicle_Grog", Wheelbase12 = 1.650f,
+            Axle1 = "halfaxle_1L", Axle2 = "halfaxle_2L", AxleLast = "halfaxle_4L", WheelL = "wheel_1L", WheelR = "wheel_1R",
+            WheelNames = new[] { "1L", "1R", "2L", "2R", "3L", "3R", "4L", "4R" },
+            DriverEye = new Vector3(-0.76f, 2.30f, 0.22f), PassengerEye = new Vector3(0.76f, 2.30f, 0.22f),
+            Colliders = new[]
+            {
+                ("Col_Frame", new Vector3(0f, 0.98f, -2.45f), new Vector3(0.95f, 0.50f, 7.9f)), ("Col_Cab", new Vector3(0f, 1.87f, 0.15f), new Vector3(2.16f, 1.42f, 2.86f)),
+                ("Col_Bed", new Vector3(0f, 1.95f, -4.15f), new Vector3(2.40f, 1.26f, 5.0f)), ("Col_Bumper", new Vector3(0f, 1.10f, 1.52f), new Vector3(2.5f, 0.32f, 0.16f)),
+            },
+            ExhaustOutlet = new Vector3(0.40f, 0.72f, -2.08f), ExhaustDirection = new Vector3(0.5f, -0.8f, -0.3f), EnginePosition = new Vector3(0f, 1.5f, 0.5f),
+            ColumnTiltDeg = 34f, SpeedoMaxKmh = 90f, NeedleAxis = new Vector3(0f, -0.406f, 0.914f),
+        };
+
+        private static Truck T = Forilla;       // the truck being built
 
         [MenuItem("Breaker/Hauler/Build Test Scene", priority = 1)]
         public static void Build()
@@ -47,6 +96,7 @@ namespace Breaker.EditorTools
         /// <summary>Builds everything without asking anything (used by the menu item and by CI). Returns false on failure.</summary>
         public static bool BuildScene()
         {
+            T = Forilla;
             if (!File.Exists(ModelPath))
             {
                 Debug.LogError("[breaker²] Truck model missing: " + ModelPath);
@@ -55,18 +105,22 @@ namespace Breaker.EditorTools
             try
             {
                 EditorUtility.DisplayProgressBar("breaker²", "Folders", 0.05f);
-                foreach (string d in new[] { ConfigDir, SurfaceDir, GenDir + "/Materials", Root + "/Prefabs/Vehicles", Root + "/Scenes" }) EnsureFolder(d);
+                foreach (string d in new[] { ConfigDir, SurfaceDir, GenDir + "/Materials", GenDir + "/Materials/Grog", Root + "/Prefabs/Vehicles", Root + "/Scenes" }) EnsureFolder(d);
 
-                EditorUtility.DisplayProgressBar("breaker²", "Importing the truck model", 0.15f);
-                ConfigureModelImport();
-
-                EditorUtility.DisplayProgressBar("breaker²", "Surfaces and configs", 0.3f);
                 Surfaces surf = CreateSurfaces();
-                VehicleConfig cfg = CreateConfigs();
-
-                EditorUtility.DisplayProgressBar("breaker²", "Hauler prefab", 0.45f);
-                GameObject prefab = BuildPrefab(cfg, surf.Database);
-                if (prefab == null) return false;
+                var prefabs = new List<(Truck truck, GameObject prefab)>();
+                foreach (Truck truck in new[] { Forilla, Grog })
+                {
+                    T = truck;
+                    if (!File.Exists(T.ModelPath)) { Debug.LogWarning($"[breaker²] {T.Name}: model missing ({T.ModelPath}); built without it."); continue; }
+                    EditorUtility.DisplayProgressBar("breaker²", T.Name + ": import, config, prefab", 0.2f + 0.2f * prefabs.Count);
+                    ConfigureModelImport();
+                    VehicleConfig cfg = T == Grog ? CreateGrogConfig() : CreateConfigs();
+                    GameObject prefab = BuildPrefab(cfg, surf.Database);
+                    if (prefab != null) prefabs.Add((truck, prefab));
+                }
+                T = Forilla;
+                if (prefabs.Count == 0) return false;
 
                 EditorUtility.DisplayProgressBar("breaker²", "Scene", 0.65f);
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
@@ -75,15 +129,20 @@ namespace Breaker.EditorTools
                 HaulerLighting.Build(sun != null && sun.type == LightType.Directional ? sun : null, GenDir);
                 BuildGround(surf);
 
-                var truck = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-                truck.transform.SetPositionAndRotation(new Vector3(0f, 0.05f, 0f), Quaternion.identity);
-                SetupPlayer(truck);
+                var trucks = new List<Breaker.Net.NetVehicle>();
+                for (int k = 0; k < prefabs.Count; k++)                         // parked side by side, six metres apart
+                {
+                    var go = (GameObject)PrefabUtility.InstantiatePrefab(prefabs[k].prefab);
+                    go.transform.SetPositionAndRotation(new Vector3(-6f * k, 0.05f, 0f), Quaternion.identity);
+                    trucks.Add(go.GetComponent<Breaker.Net.NetVehicle>());
+                }
+                SetupPlayer(trucks);
 
                 EditorUtility.DisplayProgressBar("breaker²", "Saving", 0.95f);
                 EditorSceneManager.SaveScene(scene, ScenePath);
                 AddSceneToBuild(ScenePath);
                 AssetDatabase.SaveAssets();
-                Debug.Log($"[breaker²] Built {ScenePath}. Press Play, walk to the driver's door and press F. See docs/HAULER_TESTING.md.");
+                Debug.Log($"[breaker²] Built {ScenePath} with {prefabs.Count} truck(s). Press Play, walk to a door and press F. Two players: docs/MULTIPLAYER.md.");
                 return true;
             }
             finally
@@ -266,6 +325,43 @@ namespace Breaker.EditorTools
             });
         }
 
+        /// <summary>GROG (Tatra 813 8×8): the hauler's engine, gearbox and tyres on four driven axles, the first two steering.</summary>
+        private static VehicleConfig CreateGrogConfig()
+        {
+            VehicleConfig hauler = CreateConfigs();                 // shares the tyre, engine and gearbox assets
+            AxleSetup like = hauler.Axles[0];
+            return LoadOrCreate<VehicleConfig>(ConfigDir + "/Vehicle_Grog.asset", v =>
+            {
+                v.TotalMass = 18000f;                                   // 14 t kerb + 4 t on the bed
+                v.CenterOfMass = new Vector3(0f, 1.25f, -2.55f);
+                v.InertiaBoxSize = new Vector3(2.5f, 2.2f, 8.6f);
+                v.Engine = hauler.Engine;
+                v.Transmission = hauler.Transmission;
+                v.Drivetrain = hauler.Drivetrain;
+                v.ClutchAssist = true;
+                v.MaxSteerAngle = 25f;                                  // check_tatra.py: 120 mm of bump travel still clear at this lock
+                v.SteerSpeed = 45f;
+                v.HighSpeedSteerFactor = 0.45f;
+                v.HighSpeedReference = 18f;
+                v.DragCoefficient = 0.95f;
+                v.FrontalArea = 7.2f;
+                v.SideDragCoefficient = 1.1f;
+                v.SideArea = 19f;
+                v.ForceApplicationHeight = 0.3f;
+                float top = HubHeight + HaulerPresets.SuspensionFront.Travel - 0.090f;      // hub at full bump (about 90 mm of static compression)
+                AxleSetup Axle(string name, float z, float halfTrack, float steer, float handbrake) => new AxleSetup
+                {
+                    Name = name, PositionZ = z, HalfTrack = halfTrack, StrutTopHeight = top, Tire = like.Tire, Suspension = like.Suspension, SteerFactor = steer,
+                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 12000f, HandbrakeTorque = handbrake,
+                };
+                v.Axles = new[]
+                {
+                    Axle("First", 0f, 1.025f, 1f, 0f), Axle("Second", -1.650f, 1.025f, 0.57f, 0f),
+                    Axle("Third", -3.850f, 1.000f, 0f, 14000f), Axle("Fourth", -5.300f, 1.000f, 0f, 14000f),
+                };
+            });
+        }
+
         // ------------------------------------------------------------------ prefab
 
         private static Transform FindDeep(Transform root, string name)
@@ -280,12 +376,12 @@ namespace Breaker.EditorTools
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
             if (asset == null) { Debug.LogError("[breaker²] Could not load " + ModelPath); return null; }
 
-            var root = new GameObject("Hauler");
+            var root = new GameObject(T == Grog ? "Grog" : "Hauler");
             var model = (GameObject)PrefabUtility.InstantiatePrefab(asset);
             model.name = "Model";
             model.transform.SetParent(root.transform, false);
             HaulerGlassMaterials.Apply(model, GenDir + "/Materials");
-            HaulerInteriorMaterials.Apply(model, Root + "/Art/Vehicles/Kamaz43114/Textures", GenDir + "/Materials");
+            HaulerInteriorMaterials.Apply(model, T.TextureDir, GenDir + "/Materials" + (T == Grog ? "/Grog" : ""));
 
             // The rig is posed by VehicleRig, never by an Animator.
             foreach (Animator an in model.GetComponentsInChildren<Animator>(true)) an.enabled = false;
@@ -295,15 +391,15 @@ namespace Breaker.EditorTools
                 smr.updateWhenOffscreen = true;      // bones move far from the bind pose: keep the bounds honest
                 if (smr.name.StartsWith("tire_")) softTyres++;
             }
-            if (softTyres < 6)
-                Debug.LogError($"[breaker²] Only {softTyres} of 6 tyres came in skinned: they will not turn or deform. " +
+            if (softTyres < T.WheelNames.Length)
+                Debug.LogError($"[breaker²] {T.Name}: only {softTyres} of {T.WheelNames.Length} tyres came in skinned: they will not turn or deform. " +
                                "Select the FBX, Rig tab, Animation Type = Generic, Avatar Definition = No Avatar, Apply, then build again.");
             else
                 Debug.Log($"[breaker²] Soft tyres: {softTyres} skinned tyre meshes found.");
 
             // Align the model to the vehicle frame from its own bones, so nothing depends on how the FBX axes came in.
-            Transform a1 = FindDeep(model.transform, "axle_1"), a2 = FindDeep(model.transform, "axle_2"), a3 = FindDeep(model.transform, "axle_3");
-            Transform fl = FindDeep(model.transform, "wheel_FL"), fr = FindDeep(model.transform, "wheel_FR");
+            Transform a1 = FindDeep(model.transform, T.Axle1), a2 = FindDeep(model.transform, T.Axle2), a3 = FindDeep(model.transform, T.AxleLast);
+            Transform fl = FindDeep(model.transform, T.WheelL), fr = FindDeep(model.transform, T.WheelR);
             if (a1 == null || a2 == null || a3 == null || fl == null || fr == null)
             {
                 Debug.LogError("[breaker²] The model has no axle_1/axle_2/axle_3/wheel_FL/wheel_FR bones: wrong FBX, or bones were stripped on import.");
@@ -314,7 +410,7 @@ namespace Breaker.EditorTools
             Vector3 right = (fr.position - fl.position).normalized;
             Vector3 up = Vector3.Cross(fwd, right).normalized;
             model.transform.rotation = Quaternion.Inverse(Quaternion.LookRotation(fwd, up)) * model.transform.rotation;
-            float scale = Wheelbase12 / Mathf.Max(1e-4f, Vector3.Distance(a1.position, a2.position));
+            float scale = T.Wheelbase12 / Mathf.Max(1e-4f, Vector3.Distance(a1.position, a2.position));
             if (Mathf.Abs(scale - 1f) > 0.002f) model.transform.localScale *= scale;
             Vector3 mid = 0.5f * (fl.position + fr.position);
             model.transform.position += new Vector3(0f, HubHeight, 0f) - mid;
@@ -326,20 +422,21 @@ namespace Breaker.EditorTools
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
 
             // Body collision: three boxes (frame, cab, platform). Wheels have no colliders; the sim casts for them.
-            Box(root, "Col_Frame", new Vector3(0f, 1.04f, -2.30f), new Vector3(0.95f, 0.34f, 7.7f));
-            Box(root, "Col_Cab", new Vector3(0f, 2.06f, 0.30f), new Vector3(2.28f, 1.72f, 1.86f));
-            Box(root, "Col_Bed", new Vector3(0f, 1.66f, -3.79f), new Vector3(2.42f, 0.46f, 4.84f));
-            Box(root, "Col_Bumper", new Vector3(0f, 1.0f, 1.57f), new Vector3(2.26f, 0.24f, 0.10f));
+            foreach (var (colName, centre, size) in T.Colliders) Box(root, colName, centre, size);
 
             var seat = new GameObject("Seat_Driver").transform;
             seat.SetParent(root.transform, false);
-            seat.localPosition = new Vector3(-0.66f, 2.40f, 0.17f);            // driver's eye point (left-hand drive)
+            seat.localPosition = T.DriverEye;                                   // driver's eye point (left-hand drive)
+            var passengerSeat = new GameObject("Seat_Passenger").transform;     // a child of the driver's seat, so it rides on the cab mounts with it
+            passengerSeat.SetParent(seat, false);
+            passengerSeat.localPosition = T.PassengerEye - T.DriverEye;
 
             var controller = root.AddComponent<VehicleController>();
             controller.EditorAssign(cfg, db, new Transform[0], seat, ~(1 << VehicleLayer) & ~(1 << 2));
             var rig = root.AddComponent<VehicleRig>();
             rig.Model = model.transform;
             rig.Vehicle = controller;
+            rig.WheelNames = T.WheelNames;
             var electrics = root.AddComponent<VehicleElectrics>();
             electrics.Model = model.transform;
             electrics.Vehicle = controller;
@@ -347,9 +444,13 @@ namespace Breaker.EditorTools
             cabin.Vehicle = controller;
             cabin.Rig = rig;
             cabin.Electrics = electrics;
+            cabin.ColumnTiltDeg = T.ColumnTiltDeg;
+            cabin.NeedleAxis = T.NeedleAxis;
+            cabin.SpeedometerMaxKmh = T.SpeedoMaxKmh;
             var mud = root.AddComponent<VehicleMud>();
             mud.Vehicle = controller;
             mud.Model = model.transform;
+            mud.WheelNames = T.WheelNames;
             var ctis = root.AddComponent<VehicleCtis>();
             ctis.Cabin = cabin;
             var input = root.AddComponent<HaulerDriverInput>();
@@ -372,6 +473,22 @@ namespace Breaker.EditorTools
             var exhaust = root.AddComponent<VehicleExhaust>();
             exhaust.Vehicle = controller;
             exhaust.SmokeMaterial = SmokeMaterial();
+            exhaust.Outlet = T.ExhaustOutlet;
+            exhaust.Direction = T.ExhaustDirection;
+            audio.EnginePosition = T.EnginePosition;
+            audio.ExhaustPosition = T.ExhaustOutlet;
+            if (T == Grog) { audio.CabPosition = new Vector3(-0.3f, 2.1f, 0.2f); audio.CabBoxCentre = new Vector3(0f, 1.87f, 0.15f); audio.CabBoxSize = new Vector3(2.16f, 1.42f, 2.86f); }
+
+            var net = root.AddComponent<Breaker.Net.NetVehicle>();
+            net.Id = T.Id;
+            net.DisplayName = T.Name;
+            net.Vehicle = controller;
+            net.Driver = input;
+            net.Cabin = cabin;
+            net.Electrics = electrics;
+            net.Ctis = ctis;
+            net.DriverSeat = seat;
+            net.PassengerSeat = passengerSeat;
 
             SetLayerRecursive(root, VehicleLayer);
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
@@ -655,9 +772,8 @@ namespace Breaker.EditorTools
             Slab(parent, name + "_Top", at.x - width * 0.5f, at.x + width * 0.5f, at.z - 4f, at.z + 4f, rise, rise + 0.5f, s.Ground, s.Hard);
         }
 
-        private static void SetupPlayer(GameObject truck)
+        private static void SetupPlayer(List<Breaker.Net.NetVehicle> trucks)
         {
-            var controller = truck.GetComponent<VehicleController>();
             Camera cam = Camera.main;
             if (cam == null)
             {
@@ -668,13 +784,9 @@ namespace Breaker.EditorTools
             cam.nearClipPlane = 0.06f;
             cam.farClipPlane = 3000f;
             cam.fieldOfView = 70f;
-            var seatCam = cam.gameObject.AddComponent<FirstPersonCamera>();
-            seatCam.Target = controller;
-            seatCam.enabled = false;
 
             var player = new GameObject("Player");
-            player.transform.position = truck.transform.TransformPoint(new Vector3(-3.4f, 0.1f, 1.2f));
-            player.transform.rotation = Quaternion.LookRotation(truck.transform.right, Vector3.up);
+            player.transform.position = new Vector3(4f, 0.1f, 3f);
             var cc = player.AddComponent<CharacterController>();
             cc.height = 1.8f;
             cc.radius = 0.3f;
@@ -683,13 +795,30 @@ namespace Breaker.EditorTools
             cc.slopeLimit = 50f;
             var rig = player.AddComponent<PlayerRig>();
             rig.View = cam;
-            rig.SeatCamera = seatCam;
-            rig.Vehicle = controller;
-            rig.Driver = truck.GetComponent<HaulerDriverInput>();
+            rig.Trucks = trucks.ToArray();
 
             var hud = cam.gameObject.AddComponent<GearIndicator>();
-            hud.Vehicle = controller;
+            hud.Vehicle = trucks.Count > 0 ? trucks[0].Vehicle : null;
             hud.Player = rig;
+
+            // Spawn points on the hard standing around the trucks: each player starts on a different one, at random.
+            var spawnRoot = new GameObject("SpawnPoints").transform;
+            var spawns = new List<Transform>();
+            Vector3 centre = new Vector3(-3f * Mathf.Max(0, trucks.Count - 1), 0.1f, -2.5f);
+            for (int k = 0; k < 8; k++)
+            {
+                float a = k * Mathf.PI * 2f / 8f;
+                var sp = new GameObject("Spawn_" + k).transform;
+                sp.SetParent(spawnRoot, false);
+                sp.position = centre + new Vector3(Mathf.Sin(a) * 11f, 0f, Mathf.Cos(a) * 13f);
+                sp.rotation = Quaternion.LookRotation(new Vector3(centre.x - sp.position.x, 0f, centre.z - sp.position.z), Vector3.up);
+                spawns.Add(sp);
+            }
+
+            var session = new GameObject("NetSession").AddComponent<Breaker.Net.NetSession>();
+            session.Player = rig;
+            session.Vehicles = trucks.ToArray();
+            session.SpawnPoints = spawns.ToArray();
             cam.transform.SetPositionAndRotation(player.transform.position + Vector3.up * 1.68f, player.transform.rotation);
         }
 

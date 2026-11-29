@@ -1,24 +1,23 @@
+using Breaker.Net;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Breaker.Vehicle
 {
     /// <summary>
-    /// Stand-in player: a walking capsule with a camera for eyes, able to climb into the truck and out again.
-    /// No body model. Three views of one camera: on foot, in the driver's seat (<see cref="FirstPersonCamera"/>),
-    /// and a third-person orbit for testing (Tab) that follows whichever of the two is current.
-    /// Getting out does not touch the truck's controls: if the engine is running it stays running.
+    /// The player, as a camera on legs: walks, looks, and with <b>F</b> gets into the nearest free seat of any truck
+    /// (the driver's door on the left, the passenger's on the right) and out again. Seated, the view sits at the
+    /// seat and looks around freely. <b>Tab</b> is a third-person test camera. Who actually holds a seat is the
+    /// session's decision (<see cref="NetSession"/>), so the same code works alone and with a second player.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
-    [DefaultExecutionOrder(90)]
     public sealed class PlayerRig : MonoBehaviour
     {
         public Camera View;
-        public FirstPersonCamera SeatCamera;
-        public VehicleController Vehicle;
-        public HaulerDriverInput Driver;
+        [Tooltip("Trucks the player can use. Found in the scene if left empty.")]
+        public NetVehicle[] Trucks = new NetVehicle[0];
 
-        [Header("Walking")]
+        [Header("On foot")]
         public float WalkSpeed = 1.8f;
         public float RunSpeed = 4.2f;
         public float Acceleration = 14f;
@@ -27,10 +26,9 @@ namespace Breaker.Vehicle
         public float MouseSensitivity = 0.12f;
         public float StickSensitivity = 160f;
 
-        [Header("Getting in and out")]
-        [Tooltip("How close to the driver's door you must stand (m).")]
+        [Header("Getting in")]
         public float EnterRange = 2.6f;
-        [Tooltip("Where you stand after getting out, relative to the seat: metres to the left of the truck.")]
+        [Tooltip("How far out from the seat the door point is (m).")]
         public float ExitSide = 1.9f;
 
         [Header("Third-person test camera (Tab)")]
@@ -38,29 +36,60 @@ namespace Breaker.Vehicle
         public float OrbitYaw = 35f;
         public float OrbitPitch = 16f;
 
-        public bool Seated { get; private set; }
+        /// <summary>The truck the player sits in, or null.</summary>
+        public NetVehicle Current { get; private set; }
+        /// <summary>0 = driver, 1 = passenger (meaningful while <see cref="Seated"/>).</summary>
+        public int CurrentSeat { get; private set; }
+        public bool Seated => Current != null;
+        public bool Driving => Current != null && CurrentSeat == 0;
         public bool Orbit { get; private set; }
-        /// <summary>True when standing close enough to the driver's door to get in.</summary>
-        public bool CanEnter { get; private set; }
+        public bool CanEnter => _candidate != null;
+        public float Yaw => _yaw;
+        /// <summary>The truck in use, or the one the player is standing next to.</summary>
+        public VehicleController Vehicle => Current != null ? Current.Vehicle : _candidate != null ? _candidate.Vehicle : null;
+        /// <summary>The controls of the truck being driven, or null when walking or riding.</summary>
+        public HaulerDriverInput Driver => Driving ? Current.Driver : null;
+        /// <summary>One line for the HUD: what F would do now.</summary>
+        public string Prompt { get; private set; } = "";
 
         private CharacterController _body;
-        private float _yaw, _pitch, _vertical;
+        private float _yaw, _pitch, _vertical, _seatYaw, _seatPitch;
         private Vector3 _planar;
+        private NetVehicle _candidate;
+        private int _candidateSeat;
 
         private void Awake()
         {
             _body = GetComponent<CharacterController>();
             _yaw = transform.eulerAngles.y;
             if (View == null) View = Camera.main;
-            if (SeatCamera != null) SeatCamera.enabled = false;
-            if (Driver != null) Driver.Occupied = false;
+            if (Trucks.Length == 0) Trucks = FindObjectsByType<NetVehicle>(FindObjectsSortMode.None);
         }
 
-        /// <summary>Point on the ground beside the driver's door.</summary>
-        private Vector3 DoorPoint()
+        public void Teleport(Vector3 position, float yaw)
         {
-            Transform seat = Vehicle.Seat != null ? Vehicle.Seat : Vehicle.transform;
-            return seat.position - Vehicle.transform.right * ExitSide;
+            bool was = _body.enabled;
+            _body.enabled = false;
+            transform.position = position;
+            _body.enabled = was;
+            _yaw = yaw;
+            _pitch = 0f;
+            _vertical = 0f;
+            _planar = Vector3.zero;
+        }
+
+        private static Vector3 DoorPoint(NetVehicle v, int seat)
+        {
+            Transform s = v.Seat(seat);
+            return s.position + v.transform.right * (seat == 0 ? -1f : 1f) * 1.9f;
+        }
+
+        private int LocalPeer => NetSession.Instance != null ? NetSession.Instance.LocalPeer : 0;
+
+        private void Take(NetVehicle v, int seat, bool enter)
+        {
+            if (NetSession.Instance != null) NetSession.Instance.RequestSeat(v, seat, enter);
+            else v.SetSeat(seat, enter ? 0 : -1);
         }
 
         private void Update()
@@ -70,28 +99,55 @@ namespace Breaker.Vehicle
             Gamepad gp = Gamepad.current;
             float dt = Time.deltaTime;
 
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame) Cursor.lockState = CursorLockMode.Locked;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame && GUIUtility.hotControl == 0 && mouse.position.ReadValue().x > 330f) Cursor.lockState = CursorLockMode.Locked;
+            if (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.f1Key.wasPressedThisFrame)) Cursor.lockState = CursorLockMode.None;
             Cursor.visible = Cursor.lockState != CursorLockMode.Locked;
+            if (kb != null && kb.tabKey.wasPressedThisFrame) Orbit = !Orbit;
 
-            if (kb != null && kb.tabKey.wasPressedThisFrame)
+            // ---- which seat do I hold? (the session's table is the truth; a request may have been refused)
+            NetVehicle held = null;
+            int heldSeat = 0, me = LocalPeer;
+            foreach (NetVehicle v in Trucks)
             {
-                Orbit = !Orbit;
-                if (SeatCamera != null) SeatCamera.enabled = Seated && !Orbit;
+                if (v == null) continue;
+                if (v.DriverPeer == me) { held = v; heldSeat = 0; }
+                else if (v.PassengerPeer == me) { held = v; heldSeat = 1; }
+            }
+            if (held != Current || (held != null && heldSeat != CurrentSeat))
+            {
+                NetVehicle left = Current;
+                int leftSeat = CurrentSeat;
+                Current = held;
+                CurrentSeat = heldSeat;
+                if (held != null) { _body.enabled = false; _planar = Vector3.zero; _seatYaw = 0f; _seatPitch = 0f; }
+                else if (left != null) StepOut(left, leftSeat);
             }
 
-            if (Vehicle != null)
+            // ---- the nearest free seat within reach
+            _candidate = null;
+            if (!Seated)
             {
-                Vector3 door = DoorPoint();
-                Vector3 flat = transform.position - door;
-                flat.y = 0f;
-                CanEnter = !Seated && flat.magnitude < EnterRange;
-                bool use = (kb != null && kb.fKey.wasPressedThisFrame) || (gp != null && gp.buttonNorth.wasPressedThisFrame && !Seated);
-                if (use)
+                float best = EnterRange;
+                foreach (NetVehicle v in Trucks)
                 {
-                    if (Seated) GetOut();
-                    else if (CanEnter) GetIn();
+                    if (v == null) continue;
+                    for (int s = 0; s < 2; s++)
+                    {
+                        if (v.Seat(s) == null || v.PeerIn(s) >= 0) continue;
+                        Vector3 flat = transform.position - DoorPoint(v, s);
+                        flat.y = 0f;
+                        if (flat.magnitude < best) { best = flat.magnitude; _candidate = v; _candidateSeat = s; }
+                    }
                 }
+            }
+            bool stopped = Seated && Current.Vehicle != null && Mathf.Abs(Current.Vehicle.ForwardSpeed) < 0.5f;
+            Prompt = Seated ? (stopped ? "F  get out" : "") : _candidate != null ? $"F  {(_candidateSeat == 0 ? "drive" : "ride in")} {_candidate.DisplayName}" : "";
+
+            bool use = (kb != null && kb.fKey.wasPressedThisFrame) || (gp != null && gp.buttonNorth.wasPressedThisFrame && !Driving);
+            if (use)
+            {
+                if (Seated) Take(Current, CurrentSeat, false);
+                else if (_candidate != null) Take(_candidate, _candidateSeat, true);
             }
 
             Vector2 look = Vector2.zero;
@@ -108,13 +164,19 @@ namespace Breaker.Vehicle
                     if (Mathf.Abs(scroll) > 0.01f) OrbitDistance = Mathf.Clamp(OrbitDistance * (scroll > 0f ? 0.9f : 1.1f), 2.5f, 40f);
                 }
             }
-            else if (!Seated)
+            else if (Seated)
+            {
+                _seatYaw = Mathf.Clamp(_seatYaw + look.x, -150f, 150f);
+                _seatPitch = Mathf.Clamp(_seatPitch - look.y, -70f, 60f);
+            }
+            else
             {
                 _yaw += look.x;
                 _pitch = Mathf.Clamp(_pitch - look.y, -85f, 85f);
             }
 
             if (!Seated) Walk(kb, gp, dt);
+            else transform.position = Current.Seat(CurrentSeat).position;       // so the other player and the door logic know where we are
         }
 
         private void Walk(Keyboard kb, Gamepad gp, float dt)
@@ -136,42 +198,28 @@ namespace Breaker.Vehicle
                 jump |= gp.buttonSouth.wasPressedThisFrame;
             }
             move = Vector2.ClampMagnitude(move, 1f);
-            float heading = Orbit ? OrbitYaw + (Vehicle != null && Seated ? Vehicle.transform.eulerAngles.y : 0f) : _yaw;
-            Quaternion yaw = Quaternion.Euler(0f, heading, 0f);
+            Quaternion yaw = Quaternion.Euler(0f, Orbit ? OrbitYaw : _yaw, 0f);
             Vector3 wish = yaw * new Vector3(move.x, 0f, move.y) * (run ? RunSpeed : WalkSpeed);
             _planar = Vector3.MoveTowards(_planar, wish, Acceleration * dt);
 
-            if (_body.isGrounded)
+            if (_body.enabled && _body.isGrounded)
             {
                 _vertical = -2f;
                 if (jump) _vertical = Mathf.Sqrt(2f * JumpHeight * -Physics.gravity.y);
             }
             else _vertical += Physics.gravity.y * dt;
 
-            _body.Move((_planar + Vector3.up * _vertical) * dt);
+            if (_body.enabled) _body.Move((_planar + Vector3.up * _vertical) * dt);
             transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
         }
 
-        private void GetIn()
+        private void StepOut(NetVehicle v, int seat)
         {
-            Seated = true;
-            _body.enabled = false;
-            _planar = Vector3.zero;
-            if (Driver != null) Driver.Occupied = true;
-            if (SeatCamera != null) SeatCamera.enabled = !Orbit;
-        }
-
-        private void GetOut()
-        {
-            Seated = false;
-            if (Driver != null) Driver.Occupied = false;
-            if (SeatCamera != null) SeatCamera.enabled = false;
-            Vector3 door = DoorPoint();
-            Vector3 from = door + Vector3.up * 3f;
-            int mask = Vehicle != null ? (int)Vehicle.GroundMask : ~0;
-            Vector3 ground = Physics.Raycast(from, Vector3.down, out RaycastHit hit, 12f, mask, QueryTriggerInteraction.Ignore) ? hit.point : door + Vector3.down * 2f;
+            Vector3 door = DoorPoint(v, seat);
+            int mask = v.Vehicle != null ? (int)v.Vehicle.GroundMask : ~0;
+            Vector3 ground = Physics.Raycast(door + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 12f, mask, QueryTriggerInteraction.Ignore) ? hit.point : door + Vector3.down * 2f;
             transform.position = ground + Vector3.up * 0.05f;
-            _yaw = Vehicle != null ? Vehicle.transform.eulerAngles.y - 90f : _yaw;      // facing away from the door
+            _yaw = v.transform.eulerAngles.y + (seat == 0 ? -90f : 90f);          // facing away from the door
             _pitch = 0f;
             _vertical = 0f;
             _body.enabled = true;
@@ -184,20 +232,21 @@ namespace Breaker.Vehicle
             {
                 Vector3 pivot;
                 float baseYaw = 0f;
-                if (Seated && Vehicle != null)
+                if (Seated)
                 {
-                    pivot = Vehicle.transform.TransformPoint(new Vector3(0f, 1.6f, -2.2f));
-                    baseYaw = Vehicle.transform.eulerAngles.y;
+                    pivot = Current.transform.TransformPoint(new Vector3(0f, 1.6f, -2.2f));
+                    baseYaw = Current.transform.eulerAngles.y;
                 }
                 else pivot = transform.position + Vector3.up * 1.2f;
                 Quaternion rot = Quaternion.Euler(OrbitPitch, baseYaw + OrbitYaw, 0f);
                 View.transform.SetPositionAndRotation(pivot - rot * Vector3.forward * OrbitDistance, rot);
             }
-            else if (!Seated)
+            else if (Seated)
             {
-                View.transform.SetPositionAndRotation(transform.position + Vector3.up * EyeHeight, Quaternion.Euler(_pitch, _yaw, 0f));
+                Transform seat = Current.Seat(CurrentSeat);
+                View.transform.SetPositionAndRotation(seat.position, seat.rotation * Quaternion.Euler(_seatPitch, _seatYaw, 0f));
             }
-            // Seated and not orbiting: FirstPersonCamera places the view.
+            else View.transform.SetPositionAndRotation(transform.position + Vector3.up * EyeHeight, Quaternion.Euler(_pitch, _yaw, 0f));
         }
     }
 }

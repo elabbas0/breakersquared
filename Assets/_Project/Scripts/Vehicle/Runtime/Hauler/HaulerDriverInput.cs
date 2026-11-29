@@ -1,3 +1,4 @@
+using System;
 using Breaker.Vehicle.Sim;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -29,6 +30,17 @@ namespace Breaker.Vehicle
         public VehicleCtis Ctis;
         [Tooltip("Set by the player rig when someone sits in the driver's seat.")]
         public bool Occupied;
+        /// <summary>True while another peer drives this truck: the pedals come from the network, not from the keyboard.</summary>
+        [NonSerialized] public bool Remote;
+        /// <summary>The remote driver's pedals and wheel (0..1, steer −1..1).</summary>
+        [NonSerialized] public float RemoteThrottle, RemoteBrake, RemoteSteer, RemoteClutch;
+        /// <summary>What this peer's driver is doing with the pedals right now (sent to the other peer).</summary>
+        public float LocalThrottle { get; private set; }
+        public float LocalBrake { get; private set; }
+        public float LocalSteer { get; private set; }
+        public float LocalClutch { get; private set; }
+        /// <summary>Network: the owner's selector position.</summary>
+        public void NetApplySelector(DrivingMode mode, int selector) { Mode = mode; Selector = selector; }
 
         [Header("Driving mode (C cycles it)")]
         public DrivingMode Mode = DrivingMode.Automatic;
@@ -71,6 +83,17 @@ namespace Breaker.Vehicle
         private void Update()
         {
             float dt = Time.deltaTime;
+            if (Remote)
+            {
+                // The other peer is at the wheel. Their pedals drive this copy of the truck; gears, switches and
+                // the engine state arrive with the same snapshots (NetVehicle).
+                float airR = Cabin != null ? Cabin.Air.ServiceBrakeFactor : 1f;
+                var remote = new DriverInput { SelectTransfer = -1, Throttle = RemoteThrottle, Brake = RemoteBrake * airR, Steer = RemoteSteer, Clutch = RemoteClutch,
+                                               Handbrake = Cabin != null ? Cabin.ParkBrakeForce : 0f };
+                if (_vehicle.Sim != null) _vehicle.Sim.Transmission.ClutchAssist = Mode != DrivingMode.Manual;
+                _vehicle.SetInput(remote);
+                return;
+            }
             Keyboard kb = Occupied ? Keyboard.current : null;
             Gamepad gp = Occupied ? Gamepad.current : null;
             var input = new DriverInput { SelectTransfer = -1 };
@@ -184,6 +207,7 @@ namespace Breaker.Vehicle
             input.Steer = steer;
             input.Clutch = clutch;
             input.Handbrake = Cabin != null ? Cabin.ParkBrakeForce : 0f;
+            LocalThrottle = throttle; LocalBrake = brake; LocalSteer = steer; LocalClutch = clutch;
             DriveGearbox(ref input, throttle, dt);
             _vehicle.SetInput(input);
         }

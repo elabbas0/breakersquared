@@ -48,6 +48,15 @@ that went wrong afterwards was something a silhouette cannot see.
 
 ---
 
+### Added on the second vehicle (Tatra 813)
+
+| What happened | Rule |
+|---|---|
+| Front and rear views gave 3 % less px/m from their printed widths than the side view. Heights then disagreed between views. | **Cross-check every view's scale against a second quantity** (a height from the side view, a width from the top view) before trusting the dimension printed on it. Record which figure you decided is not to scale. |
+| The cab floor was put above the wheel wells, leaving 1 m of headroom. Photographs showed seats standing on the arch boxes and a floor 35 cm lower. | **Seat the driver before building the interior**: window sill − about 0.45 m = cushion top; if the floor that gives is impossible, the floor is wrong, not the person. |
+| Tyres passed straight through a low floor, the steps, the exhaust and the door seams; the clearance check found each one. | **Run the clearance sweep before detailing anything near a wheel**, and again after every interior change: interior parts collide with tyres too. |
+| The site served a bot check to scripted fetching. | Fetch the page with the normal fetch tool for the image URL, then download the image itself; do not script around a challenge page. |
+
 ## 2. Before modelling: identify and gather
 
 1. **Pin the vehicle down.** Write the exact designation, variant and year at the top of the build script,

@@ -420,6 +420,14 @@ namespace Breaker.Vehicle
 
         public float SpeedKmh => ForwardSpeed * 3.6f;
 
+        /// <summary>Network correction: switch states that only the owning peer's driver can change.</summary>
+        public void NetApply(bool ignition, TransferMode transfer, bool diffLock)
+        {
+            Ignition = ignition;
+            Transfer = transfer;
+            DiffLock = diffLock;
+        }
+
         /// <summary>The input the next physics tick will use (levels as last set; edge counters not yet consumed).</summary>
         public DriverInput CurrentInput => _input;
 

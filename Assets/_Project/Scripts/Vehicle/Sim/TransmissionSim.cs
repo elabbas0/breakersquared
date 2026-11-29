@@ -43,6 +43,14 @@ namespace Breaker.Vehicle.Sim
         }
 
         public bool Shifting => _shiftTimer > 0f;
+
+        /// <summary>Network correction: the owner's gear, without the shift sequence.</summary>
+        public void NetApplyGear(int gear)
+        {
+            if (gear == Gear) return;
+            Gear = MathX.Clamp(gear, -1, P.GearCount);
+            _sinceShift = 0f;
+        }
         public bool IsPark => Type == TransmissionType.Automatic && Selector == AutoSelector.Park;
 
         public float RatioOf(int gear)

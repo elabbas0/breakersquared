@@ -36,6 +36,13 @@ namespace Breaker.Vehicle.Sim
         }
 
         public float Rpm => AngularVelocity * MathX.RadPerSecToRpm;
+
+        /// <summary>Network correction: take the owner's word for whether the engine is firing, and how fast it turns.</summary>
+        public void NetApply(bool running, float angularVelocity, float blend)
+        {
+            Running = running;
+            AngularVelocity += (angularVelocity - AngularVelocity) * MathX.Clamp01(blend);
+        }
         public float InvInertia => 1f / Math.Max(0.01f, P.Inertia);
 
         public void Reset(bool running)
