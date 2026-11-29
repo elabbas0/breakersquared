@@ -143,23 +143,27 @@ Nothing is synthesised. `tools/audio/build_hauler_library.py <folder of recordin
 
 | Clip | From | How |
 |---|---|---|
-| `engine_0803`, `engine_1123`, `engine_1539`, `engine_2177` | idle (soft), start-and-rev, idle (loud), start-and-rev | the stretches where the engine holds one speed, cut to a whole number of engine cycles and cross-faded into a loop; the number is the measured rpm |
+| `engine_0602`, `engine_0803`, `engine_1123`, `engine_1539`, `engine_2177` | truck with trailer, idle (soft), start-and-rev, idle (loud), start-and-rev | the stretches where the engine holds one speed, cut to a whole number of engine cycles and cross-faded into a loop; the number is the measured rpm |
 | `starter_engage_1`, `starter`, `engine_start_1` | start-and-standby | solenoid clack, 0.3 s of cranking looped, the engine catching |
 | `engine_start_2`, `engine_start_3` | the two start-and-rev recordings | the engine catching |
 | `engine_stop`, `engine_stall` | the idle loop | slowed to a stop (there is no recording of a shut-down) |
-| `cab_rattle` | pass-by with chains | high-passed to leave the loose metal |
+| `cab_creak_1` … `_9` | Freesound, CC0: [truck-squeaks](https://freesound.org/people/yurkobb/sounds/399461/) by yurkobb, [Car_Suspension_Creak](https://freesound.org/people/nmscher/sounds/86234/) by nmscher | the separate squeaks and groans, cut apart; one plays when the cab is thrown onto its mounts |
+| `cab_rattle` | Freesound, CC0: [Truck Rattle FF657](https://freesound.org/people/martinimeniscus/sounds/199455/) by martinimeniscus | 9 s looped, high-passed to leave the loose metal |
 | `door_open_1`, `door_close_1` | cab door | cut apart |
 
-`VehicleAudio` cross-fades the four engine loops by crank speed and bends their pitch in between, so one recording
+`VehicleAudio` cross-fades the five engine loops by crank speed and bends their pitch in between, so one recording
 never has to stretch far. The recordings are all off-load, so load is played: with the pedal up at speed the engine
 drops 5 dB and is low-passed, and opens up under power (`Overrun Db`, `Overrun Cutoff`).
 
 **Still silent, because there is no recording for them yet:** turbo, air brakes, parking brake, governor blow-off,
-CTIS hiss, low-air buzzer, gear engage/grind/whine, tyres (road, mud, scrub), wind, cab creak, suspension thump,
-relay, switch, wiper. Drop a `.wav` with the matching name into the audio folder (the scene builder's log lists the
+CTIS hiss, low-air buzzer, gear engage/grind/whine, tyres (road, mud, scrub), wind, suspension thump, relay,
+switch, wiper. Drop a `.wav` with the matching name into the audio folder (the scene builder's log lists the
 names it did not find) and rebuild the scene; repeated one-shots take `_1`, `_2`, `_3` suffixes for takes.
 
-**Licence.** The source files used so far are preview downloads from commercial sound libraries (128 kbit MP3).
+**Licence.** The cab creaks and rattle are CC0 (public domain); they were taken from Freesound's MP3 previews
+because the original files need a Freesound login, so download the originals from the links above for full
+quality. The other source files are preview downloads from commercial sound libraries (128 kbit MP3), apart from
+the truck-with-trailer recording, whose licence you should check where you got it.
 They are fine for hearing whether the system works; buy the full files before a build leaves your machine, and
 think before pushing the cut clips to a public repository. The full files will also sound better.
 
@@ -176,19 +180,28 @@ The mix follows a few fixed rules (from the game-audio principles sheet):
 
 ## Exhaust smoke
 
-`VehicleExhaust` puts a plume on the tailpipe (right side, behind the bumper): thin grey at idle, blue-white haze
-for the first 40 s after a cold start and while cranking, a black cloud when the pedal goes down hard or the
-engine is lugged below about 1250 rpm, and a last puff when it stops or stalls. `Density` scales it.
+A warm diesel running properly shows almost nothing, and so does this one: a faint haze at the tailpipe (right
+side, behind the bumper). Smoke you can see means something:
 
-The plume is **volumetric**: every puff is an HDRP Local Volumetric Fog volume (up to 36 at once), so it is lit by
-the sun and the lamps and has no card edges. It needs two things, or nothing is drawn:
+* blue-white for about 20 s after a cold start, and while cranking;
+* black for a second or two when the pedal is stamped down (easing it down makes none);
+* black for as long as the engine is lugged below about 1000 rpm at full pedal;
+* one last breath when it stops or stalls.
 
-1. Volumetric Fog on in the scene's Fog override. The scene builder sets it; rebuild the scene.
-2. **Volumetrics** enabled in the HDRP asset (Lighting ▸ Volumetrics) and in the camera's frame settings. Both are
-   on in a default HDRP project.
+It is a continuous stream. The thin wisp is small soft particles; once there is enough smoke to hang in the air, a
+chain of overlapping HDRP Local Volumetric Fog volumes laid along the gas path carries it, so the cloud is lit by
+the sun and the lamps. `VehicleExhaust` has the controls: `Clean Haze` (how visible a healthy engine's exhaust is),
+`Density`, `Volume Threshold` (how thick the smoke must be before the fog volumes join in) and `Mode`
+(`Both`, `Billboards` only, or `Volumetric` only).
 
-If the plume flickers or looks blocky, raise the fog quality in the Fog override (it is a coarse 3D grid), or set
-`VehicleExhaust ▸ Mode` to `Billboards` for the older particle version, or `Both`.
+The fog volumes need Volumetric Fog on in the scene's Fog override (the scene builder sets it) and Volumetrics
+enabled in the HDRP asset; without them only the particles draw.
+
+## Cab mounts
+
+The cab sits on stiff rubber: it moves about a centimetre and nods about half a degree under hard braking, and
+settles without bouncing. If you want more or less, `VehicleCabMount ▸ Amount` scales all of it; the frequencies
+(4.5 Hz, lower = floatier) and damping (0.8, lower = bouncier) are beside it.
 
 ## Lamps
 

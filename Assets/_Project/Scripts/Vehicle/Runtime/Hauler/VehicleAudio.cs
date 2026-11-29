@@ -64,7 +64,10 @@ namespace Breaker.Vehicle
         public AudioClip[] GearGrind = new AudioClip[0];
 
         [Header("Chassis and cab")]
-        public AudioClip CabCreak;
+        [Tooltip("Separate creaks and groans. One plays each time the cab is thrown about hard enough; never the same twice running.")]
+        public AudioClip[] CabCreak = new AudioClip[0];
+        [Tooltip("Seconds between creaks at the least and at the most.")]
+        public Vector2 CreakGap = new Vector2(0.5f, 2.2f);
         public AudioClip CabRattle;
         public AudioClip[] SuspensionThump = new AudioClip[0];
         public AudioClip TyreRoll;
@@ -124,8 +127,9 @@ namespace Breaker.Vehicle
         private float _engineCutoff = 22000f;
 
         private Voice[] _eng;
-        private Voice _starter, _turbo, _whine, _ctisHiss, _buzzer, _creak, _rattle, _roll, _mud, _scrub, _wind, _wiper;
-        private Voice _shotEngine, _shotExhaust, _shotCab, _shotChassis;
+        private Voice _starter, _turbo, _whine, _ctisHiss, _buzzer, _rattle, _roll, _mud, _scrub, _wind, _wiper;
+        private Voice _shotEngine, _shotExhaust, _shotCab, _shotChassis, _shotCreak;
+        private float _creakWait, _lastActivity;
         private readonly System.Collections.Generic.List<Voice> _all = new System.Collections.Generic.List<Voice>(40);
         private Transform _listener;
         private float _inside;
@@ -162,7 +166,6 @@ namespace Breaker.Vehicle
             _mud = Loop("tyre_mud", TyreMud, new Vector3(0f, 0.4f, -2f), true, 3f, 70f);
             _scrub = Loop("tyre_scrub", TyreScrub, new Vector3(0f, 0.4f, -2f), true, 3f, 90f);
             _buzzer = Loop("air_buzzer", AirBuzzer, CabPosition, false, 0.6f, 12f);
-            _creak = Loop("cab_creak", CabCreak, CabPosition, false, 0.8f, 18f);
             _rattle = Loop("cab_rattle", CabRattle, CabPosition, false, 0.8f, 18f);
             _wind = Loop("wind", Wind, CabPosition, false, 1.5f, 25f);
             _wiper = Loop("wiper", Wiper, CabPosition + new Vector3(0.3f, 0.1f, 0.7f), false, 0.6f, 14f);
@@ -186,7 +189,9 @@ namespace Breaker.Vehicle
             _whine.Bus = _ctisHiss.Bus = Db(DrivelineDb);
             _roll.Bus = _mud.Bus = _scrub.Bus = Db(TyreDb);
             _buzzer.Bus = _wiper.Bus = Db(CabDb);
-            _creak.Bus = _rattle.Bus = _wind.Bus = Db(AmbientDb);
+            _rattle.Bus = _wind.Bus = Db(AmbientDb);
+            _shotCreak = Shot("shots_creak", CabPosition, false, 0.8f, 18f);
+            _shotCreak.Bus = Db(CabDb);
             _shotEngine.Bus = _shotExhaust.Bus = _shotChassis.Bus = _shotCab.Bus = Db(OneShotDb);
             _wasPark = Cabin == null || Cabin.ParkBrakeApplied;
             _wasLoading = Cabin != null && Cabin.Air != null && Cabin.Air.Loading;
@@ -418,8 +423,15 @@ namespace Breaker.Vehicle
 
             // ---- cab
             float activity = CabMount != null ? CabMount.Activity : 0f, shake = CabMount != null ? CabMount.Shake : 0f;
-            _creak.Level = Mathf.Lerp(_creak.Level, Mathf.Clamp01(activity * 1.6f), 1f - Mathf.Exp(-dt * 6f));
-            _creak.Source.pitch = 0.9f + 0.25f * activity;
+            // A creak is an event, not a drone: one take when the cab is thrown onto its mounts, then a pause that is
+            // shorter the harder it is working. A cab sitting still is silent.
+            _creakWait -= dt;
+            if (activity > 0.22f && activity > _lastActivity && _creakWait <= 0f)
+            {
+                Play(_shotCreak, CabCreak, Mathf.Clamp01(0.35f + activity));
+                _creakWait = Mathf.Lerp(CreakGap.y, CreakGap.x, activity) * UnityEngine.Random.Range(0.8f, 1.3f);
+            }
+            _lastActivity = Mathf.Lerp(_lastActivity, activity, 1f - Mathf.Exp(-dt * 4f));
             float idleShake = _firing * Mathf.Clamp01(1.5f - rpm / 600f) * 0.5f;       // a lumpy idle shakes everything loose
             _rattle.Level = Mathf.Lerp(_rattle.Level, Mathf.Clamp01(shake * 1.3f + idleShake + Mathf.Clamp01(tread / 30f) * 0.15f), 1f - Mathf.Exp(-dt * 10f));
             _thumpCooldown -= dt;

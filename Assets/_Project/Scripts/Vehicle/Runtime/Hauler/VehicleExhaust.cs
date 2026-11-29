@@ -5,10 +5,13 @@ using UnityEngine.Rendering.HighDefinition;
 namespace Breaker.Vehicle
 {
     /// <summary>
-    /// Diesel exhaust plume. What comes out of the pipe follows the engine: thin grey at idle, a pulse per firing
-    /// stroke when it is ticking over, blue-white haze while it is cold or being cranked, and a black cloud when the
-    /// pedal goes down faster than the turbo can follow or the engine is lugged at low revs. A stall or a shut-down
-    /// leaves one last puff. Puffs leave at gas speed, inherit the truck's motion, then slow, rise and spread.
+    /// Diesel exhaust plume. A warm diesel that is running properly shows almost nothing: a faint shimmer of haze
+    /// at the pipe. Smoke you can see means something: blue-white while the engine is cold or being cranked, black
+    /// for a second when the pedal goes down faster than the turbo can follow, black for as long as it is lugged
+    /// at low revs. A stall or a shut-down leaves one last breath.
+    /// <para>It is one continuous stream, not puffs: the thin wisp at the pipe is many small soft particles, and
+    /// when there is enough smoke to hang in the air it is carried by a chain of overlapping fog volumes laid along
+    /// the gas path, each stretched the way it is travelling.</para>
     /// <para>The plume is volumetric: each puff is an HDRP Local Volumetric Fog volume, so the smoke is lit by the
     /// sun and by the truck's own lamps, casts and receives volumetric shadow, and has no billboard edges. It needs
     /// Volumetric Fog switched on in the scene's Fog override (the scene builder does that) and Volumetrics enabled
@@ -21,7 +24,7 @@ namespace Breaker.Vehicle
         public enum SmokeMode { Volumetric, Billboards, Both }
 
         public VehicleController Vehicle;
-        public SmokeMode Mode = SmokeMode.Volumetric;
+        public SmokeMode Mode = SmokeMode.Both;
         [Tooltip("Transparent, lit, soft-blob material (made by the scene builder).")]
         public Material SmokeMaterial;
         [Tooltip("Tailpipe mouth, vehicle space.")]
@@ -35,14 +38,20 @@ namespace Breaker.Vehicle
         public Color Soot = new Color(0.035f, 0.035f, 0.04f);
         [Range(0f, 2f)] public float Density = 1f;
         [Tooltip("Seconds for a cold engine to stop hazing.")]
-        public float WarmUpTime = 40f;
+        public float WarmUpTime = 22f;
+        [Tooltip("Opacity of the exhaust of a warm engine at full work with nothing wrong (0 = invisible).")]
+        [Range(0f, 0.1f)] public float CleanHaze = 0.014f;
+        [Tooltip("Smoke thinner than this is left to the particles; above it the fog volumes join in.")]
+        [Range(0f, 0.3f)] public float VolumeThreshold = 0.05f;
 
         [Header("Volumetric plume")]
         [Tooltip("Fog volumes in the pool. Each puff uses one for its whole life.")]
-        [Range(8, 64)] public int MaxPuffs = 36;
+        [Range(8, 64)] public int MaxPuffs = 56;
         [Tooltip("Puff diameter as it leaves the pipe and when it has spread (m). Smaller than about 0.3 m aliases in the fog grid.")]
-        public Vector2 PuffSize = new Vector2(0.38f, 3.6f);
-        public Vector2 PuffLife = new Vector2(3.5f, 7f);
+        public Vector2 PuffSize = new Vector2(0.32f, 2.4f);
+        public Vector2 PuffLife = new Vector2(2.4f, 4.2f);
+        [Tooltip("How much longer than wide each volume is, along the flow.")]
+        public float Stretch = 1.7f;
         [Tooltip("Air movement (world, m/s). The plume drifts and leans with it.")]
         public Vector3 Wind = new Vector3(0.5f, 0f, 0.25f);
         [Tooltip("How fast hot gas climbs once it has slowed (m/s).")]
@@ -66,7 +75,7 @@ namespace Breaker.Vehicle
         private static Texture3D _mask;
 
         private ParticleSystem _ps;
-        private float _emit, _soot, _cold = 1f, _lastThrottle, _phase;
+        private float _emit, _soot, _cold = 1f, _lastThrottle;
         private bool _wasRunning;
         private float _ranFor;
 
@@ -158,7 +167,9 @@ namespace Breaker.Vehicle
             p.Depth = depth;
             p.Albedo = albedo;
             p.Vel = vel;
-            p.Spin = Random.rotationUniform;
+            // Laid along the flow with a random roll about it: a stream, not a tumbling ball.
+            Vector3 along = vel.sqrMagnitude > 1e-4f ? vel.normalized : Vector3.forward;
+            p.Spin = Quaternion.LookRotation(along, Random.onUnitSphere) ;
             p.T.SetPositionAndRotation(pos, p.Spin);
             if (!p.T.gameObject.activeSelf) p.T.gameObject.SetActive(true);
         }
@@ -182,14 +193,15 @@ namespace Breaker.Vehicle
                 Vector3 drift = Wind + Vector3.up * (Rise * Mathf.Clamp01(p.Age / 0.8f));
                 p.Vel = Vector3.Lerp(p.Vel, drift, 1f - Mathf.Exp(-dt * 2.4f));
                 p.T.position += p.Vel * dt;
-                p.T.rotation = Quaternion.AngleAxis(p.Age * 14f, Vector3.up) * p.Spin;      // slow roll: the lumps turn over
+                p.T.rotation = p.Spin;
 
                 float grow = 1f - Mathf.Exp(-u * 3.2f);                                       // fast at first, then it just hangs
                 float size = Mathf.Lerp(p.Size0, p.Size1, grow / (1f - Mathf.Exp(-3.2f)));
                 // The same soot spread through a bigger ball, and mixing away: thin in, thick, then gone.
                 float depth = p.Depth * Mathf.Clamp01(p.Age / 0.12f) * Mathf.Pow(p.Size0 / size, 0.9f) * Mathf.Pow(1f - u, 1.4f) * Density;
                 LocalVolumetricFogArtistParameters fp = p.Fog.parameters;
-                fp.size = Vector3.one * size;
+                // Stretched along the flow while the jet still has speed, rounding off as it stalls and spreads.
+                fp.size = new Vector3(size, size, size * Mathf.Lerp(Stretch, 1.15f, grow));
                 fp.albedo = p.Albedo;
                 fp.meanFreePath = Mathf.Clamp(size / Mathf.Max(1e-4f, depth), 0.05f, 2000f);
                 p.Fog.parameters = fp;
@@ -200,7 +212,7 @@ namespace Breaker.Vehicle
         {
             VehicleSim sim0 = Vehicle.Sim;
             _wasRunning = sim0 != null && sim0.Engine.Running;
-            if (_wasRunning) _cold = 0.4f;
+            _cold = _wasRunning ? 0.2f : 0.6f;
             if (Volumes) BuildPuffs();
             if (!Billboards) return;
             var go = new GameObject("ExhaustSmoke");
@@ -274,12 +286,13 @@ namespace Breaker.Vehicle
             float rpmNorm = Mathf.Clamp01(rpm / 2400f);
             float throttle = running ? Mathf.Clamp01(eng.EffectiveThrottle) : 0f;
 
-            // Soot: fuel the air cannot burn. A stab of the pedal before the turbo spools, or full fuel at low revs.
-            float stab = Mathf.Max(0f, (throttle - _lastThrottle) / dt);
+            // Soot: fuel the air cannot burn. Only a real stab of the pedal counts (a foot easing down makes none), it
+            // is worst before the turbo has spooled, and it clears within a second or two. Lugging keeps it coming.
+            float stab = Mathf.Max(0f, (throttle - _lastThrottle) / dt - 1.5f);
             _lastThrottle = throttle;
-            float lug = throttle * Mathf.Clamp01((1250f - rpm) / 600f);
-            _soot = Mathf.Clamp01(_soot + stab * 0.22f * dt * 8f + lug * dt * 2.2f);
-            _soot = Mathf.MoveTowards(_soot, 0.12f * throttle, dt * 0.55f);
+            float lug = throttle * Mathf.Clamp01((1000f - rpm) / 350f);
+            _soot = Mathf.Clamp01(_soot + stab * 0.7f * (1f - 0.6f * rpmNorm) * dt + lug * dt * 1.2f);
+            _soot = Mathf.MoveTowards(_soot, 0f, dt * (0.35f + 0.9f * _soot));
 
             if (running) { _ranFor += dt; _cold = Mathf.MoveTowards(_cold, 0f, dt / Mathf.Max(1f, WarmUpTime)); }
             else _cold = Mathf.MoveTowards(_cold, 1f, dt / 600f);            // it takes a long while to go cold again
@@ -289,41 +302,41 @@ namespace Breaker.Vehicle
             Vector3 dir = root.TransformDirection(Direction.normalized);
             Vector3 carried = Vehicle.Body != null ? Vehicle.Body.GetPointVelocity(pos) : Vector3.zero;
 
-            if (running && !_wasRunning) { Burst(pos, dir, carried, 26, 0.75f, 0.55f, 4.5f); _ranFor = 0f; }   // first fires: unburnt fuel
-            if (!running && _wasRunning) Burst(pos, dir, carried, 16, 0.5f, 0.35f, 2.2f);
+            if (running && !_wasRunning) { Burst(pos, dir, carried, 14, 0.35f, 0.45f, 3.5f); _ranFor = 0f; }   // first fires: unburnt fuel
+            if (!running && _wasRunning) Burst(pos, dir, carried, 8, 0.22f, 0.3f, 1.6f);
             _wasRunning = running;
 
             float rate = 0f, gas = 0f, alpha = 0f, soot = _soot, cold = _cold;
             if (running)
             {
-                rate = Mathf.Lerp(16f, 85f, rpmNorm) * (0.7f + 0.6f * throttle);
-                gas = 1.6f + 11f * rpmNorm * (0.35f + 0.65f * throttle);
-                alpha = 0.035f + 0.07f * throttle + 0.42f * soot + 0.20f * cold;
-                // At tick-over each firing stroke is a separate puff; by 1200 rpm they have merged.
-                _phase += rpm / 60f * 4f * dt;
-                float pulse = 0.5f + 0.5f * Mathf.Sin(_phase * 2f * Mathf.PI * 0.25f);
-                rate *= Mathf.Lerp(0.35f + 1.3f * pulse, 1f, Mathf.Clamp01((rpm - 650f) / 550f));
+                rate = Mathf.Lerp(34f, 120f, rpmNorm);
+                gas = 1.4f + 9f * rpmNorm * (0.35f + 0.65f * throttle);
+                alpha = CleanHaze * (0.35f + 0.65f * throttle * rpmNorm) + 0.45f * soot + 0.11f * cold;
             }
             else if (cranking)
             {
-                rate = 14f;
-                gas = 1.2f;
-                alpha = 0.16f;
+                rate = 30f;
+                gas = 1.0f;
+                alpha = 0.09f;
                 cold = 1f;
                 soot = 0.1f;
             }
             if (rate <= 0f || alpha <= 0.002f) return;
 
-            if (_puffs != null)
+            if (_puffs != null && alpha >= VolumeThreshold)
             {
-                // One fog volume per breath of the pipe: few at tick-over, a steady stream when it is working.
-                _puffDebt += rate * 0.075f * dt;
+                // A new volume each time the gas has moved less than half a volume's width, so they overlap into one
+                // stream; capped so the pool never runs dry mid-plume.
+                float spacing = 0.45f * PuffSize.x;
+                float perSecond = Mathf.Min((gas + carried.magnitude) / spacing, 0.9f * _puffs.Length / (0.5f * (PuffLife.x + PuffLife.y)));
+                _puffDebt = Mathf.Min(_puffDebt + perSecond * dt, 3f);
+                Color albedo = Color.Lerp(Color.Lerp(CleanSmoke, ColdSmoke, cold), Soot, Mathf.Clamp01(soot * 1.3f));
+                float visible = Mathf.InverseLerp(VolumeThreshold, VolumeThreshold * 2.5f, alpha);     // ease in: no pop when it starts
                 while (_puffDebt >= 1f)
                 {
                     _puffDebt -= 1f;
-                    Color albedo = Color.Lerp(Color.Lerp(CleanSmoke, ColdSmoke, cold), Soot, Mathf.Clamp01(soot * 1.3f));
-                    Vector3 v = carried + (dir + Random.insideUnitSphere * 0.18f) * (gas * Random.Range(0.7f, 1.15f));
-                    SpawnPuff(pos + dir * 0.15f, v, 7f * alpha, albedo, 0.7f + 0.5f * rpmNorm + 0.6f * soot, 1f + 0.5f * soot + 0.4f * cold);
+                    Vector3 v = carried + (dir + Random.insideUnitSphere * 0.10f) * (gas * Random.Range(0.85f, 1.1f));
+                    SpawnPuff(pos + dir * (0.12f + gas * dt * Random.value), v, 2.6f * alpha * visible, albedo, 0.7f + 0.3f * rpmNorm + 0.5f * soot, 1f + 0.3f * soot + 0.3f * cold);
                 }
             }
             if (_ps == null) return;
@@ -335,13 +348,13 @@ namespace Breaker.Vehicle
             c.a = Mathf.Clamp01(alpha * Density);
             for (int i = 0; i < Mathf.Min(count, 24); i++)
             {
-                float big = 0.45f + 0.9f * rpmNorm + 0.9f * soot + 0.5f * cold;
+                float big = 0.16f + 0.30f * rpmNorm + 0.55f * soot + 0.30f * cold;
                 var p = new ParticleSystem.EmitParams
                 {
                     position = pos + Random.insideUnitSphere * 0.02f + dir * (gas * dt * Random.value),
                     velocity = carried + (dir + Random.insideUnitSphere * 0.16f) * (gas * Random.Range(0.75f, 1.2f)),
                     startSize = big * Random.Range(0.8f, 1.35f),
-                    startLifetime = Random.Range(1.6f, 3.0f) * (1f + 0.8f * soot + 0.6f * cold),
+                    startLifetime = Random.Range(1.0f, 2.0f) * (1f + 0.8f * soot + 0.6f * cold),
                     startColor = c,
                     rotation = Random.Range(0f, 360f),
                 };
@@ -352,9 +365,9 @@ namespace Breaker.Vehicle
         private void Burst(Vector3 pos, Vector3 dir, Vector3 carried, int count, float alpha, float soot, float gas)
         {
             if (_puffs != null)
-                for (int i = 0; i < Mathf.Max(2, count / 6); i++)
-                    SpawnPuff(pos + dir * 0.15f + Random.insideUnitSphere * 0.1f, carried + (dir + Random.insideUnitSphere * 0.5f) * (gas * Random.Range(0.3f, 1.1f)),
-                              7f * alpha, Color.Lerp(ColdSmoke, Soot, soot), 1.25f, 1.3f);
+                for (int i = 0; i < Mathf.Max(3, count / 3); i++)
+                    SpawnPuff(pos + dir * (0.12f + 0.12f * i), carried + (dir + Random.insideUnitSphere * 0.25f) * (gas * Random.Range(0.5f, 1.1f)),
+                              2.6f * alpha, Color.Lerp(ColdSmoke, Soot, soot), 1.1f, 1.2f);
             if (_ps == null) return;
             Color c = Color.Lerp(ColdSmoke, Soot, soot);
             c.a = Mathf.Clamp01(alpha * Density);
