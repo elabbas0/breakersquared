@@ -64,12 +64,13 @@ namespace Breaker.Vehicle
 
         private void Update()
         {
+            if (Player != null && Player.Vehicle != null && Player.Vehicle != Vehicle) { Vehicle = Player.Vehicle; _lastGear = int.MinValue; }   // another truck now
             if (Vehicle == null || Vehicle.Sim == null) return;
             TransmissionSim tr = Vehicle.Sim.Transmission;
             if (tr.Gear != _lastGear || Vehicle.Transfer != _lastRange || Vehicle.DiffLock != _lastLock || (tr.Shifting && !_lastShifting))
             {
                 // Only announce changes the player made from the seat (or watched from the orbit camera).
-                if (_lastGear != int.MinValue && (Player == null || Player.Seated)) _timer = 0f;
+                if (_lastGear != int.MinValue && (Player == null || Player.Driving)) _timer = 0f;
                 _lastGear = tr.Gear;
                 _lastRange = Vehicle.Transfer;
                 _lastLock = Vehicle.DiffLock;
@@ -99,7 +100,7 @@ namespace Breaker.Vehicle
                 _hintStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter };
             }
 
-            if (_alpha > 0.01f && Vehicle != null && Vehicle.Sim != null)
+            if (_alpha > 0.01f && Vehicle != null && Vehicle.Sim != null && (Player == null || Player.Driving))
             {
                 float ph = h * PanelHeight;
                 float pw = ph * 2.3f;
@@ -130,11 +131,11 @@ namespace Breaker.Vehicle
                 GUI.color = prev;
             }
 
-            if (Player != null && Vehicle != null && (Player.CanEnter || (Player.Seated && Mathf.Abs(Vehicle.ForwardSpeed) < 0.3f && Vehicle.Sim != null && Vehicle.Sim.Transmission.Gear == 0)))
+            if (Player != null && !string.IsNullOrEmpty(Player.Prompt))
             {
                 _hintStyle.fontSize = Mathf.RoundToInt(h * 0.018f);
                 _hintStyle.normal.textColor = new Color(1f, 1f, 1f, 0.55f);
-                GUI.Label(new Rect(0f, h * 0.9f, Screen.width, h * 0.04f), Player.Seated ? "F  get out" : "F  get in", _hintStyle);
+                GUI.Label(new Rect(0f, h * 0.9f, Screen.width, h * 0.04f), Player.Prompt, _hintStyle);
             }
         }
     }

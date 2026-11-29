@@ -50,6 +50,8 @@ namespace Breaker.Vehicle
         private sealed class WheelBones
         {
             public Bone Wheel, Knuckle;
+            public Bone HalfAxle;       // swinging half-axle (backbone-tube chassis); null on a solid axle
+            public Pose Swing;
             public Bone[] Ring;
             public Vector3[] RingScaleAxis;
             public TireCarcass Solver;
@@ -139,7 +141,8 @@ namespace Breaker.Vehicle
                 var wb = new WheelBones { Wheel = Bind("wheel_" + w) };
                 if (wb.Wheel == null) { missing++; _wheels[i] = wb; continue; }
                 bool left = (i & 1) == 0;
-                wb.Knuckle = Bind("knuckle_" + (left ? "L" : "R"));
+                wb.Knuckle = Bind("knuckle_" + (left ? "L" : "R")) ?? Bind("knuckle_" + w);
+                wb.HalfAxle = Bind("halfaxle_" + w);
                 if (Vehicle.Config.Axles[i / 2].SteerFactor == 0f) wb.Knuckle = null;
 
                 var ring = new List<Bone>(Carcass.Sectors);
@@ -216,6 +219,18 @@ namespace Breaker.Vehicle
                 _dz[i] = hubY - wb.Wheel.RestPos.y;
             }
 
+            // Swinging half-axles: each wheel turns about its own pivot beside the backbone tube, so it rises on an
+            // arc and leans as it goes. (+angle about the forward axis lifts the right-hand side.)
+            for (int i = 0; i < _wheels.Length; i++)
+            {
+                WheelBones wb = _wheels[i];
+                if (wb.Wheel == null || wb.HalfAxle == null) continue;
+                float arm = Mathf.Max(0.3f, Mathf.Abs(wb.Wheel.RestPos.x - wb.HalfAxle.RestPos.x));
+                float angle = Mathf.Asin(Mathf.Clamp(_dz[i] / arm, -0.9f, 0.9f)) * Mathf.Rad2Deg * (wb.Wheel.RestPos.x > 0f ? 1f : -1f);
+                wb.Swing = Pose.About(wb.HalfAxle.RestPos, Quaternion.AngleAxis(angle, Vector3.forward));
+                Apply(wb.HalfAxle, wb.Swing);
+            }
+
             // Solid axles: heave by the mean of the two wheels, roll by their difference.
             for (int a = 0; a < _axles.Length; a++)
             {
@@ -254,7 +269,7 @@ namespace Breaker.Vehicle
                 WheelBones wb = _wheels[i];
                 if (wb.Wheel == null) continue;
                 WheelSim ws = sim.Wheels[i];
-                Pose parent = _axlePose[i / 2];
+                Pose parent = wb.HalfAxle != null ? wb.Swing : _axlePose[i / 2];
                 if (wb.Knuckle != null)
                 {
                     float steer = Mathf.LerpAngle(wr[i].PrevSteerAngle, wr[i].SteerAngle, alpha);

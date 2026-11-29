@@ -1,0 +1,9 @@
+{
+ "note": "bump travel (mm above the laden position) of the steered wheels that stays clear of the body, per first-axle steering angle (deg, either direction)",
+ "clear_travel_mm": {
+  "0": 160,
+  "10": 160,
+  "20": 120,
+  "25": 120
+ }
+}

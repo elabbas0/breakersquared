@@ -24,7 +24,8 @@ the FBX import went wrong.
 | Walk / run | W A S D / Left Shift | Left stick / click |
 | Look | Mouse | Right stick |
 | Jump | Space | A |
-| Get in / out | **F** at the driver's door (left side) | Y |
+| Get in / out | **F** at a door: left to drive, right to ride (either truck) | Y |
+| Two-player menu | F1 (see `docs/MULTIPLAYER.md`) | |
 | Third-person test camera | **Tab** (mouse orbits, wheel zooms) | |
 
 Getting out changes nothing on the truck. If the engine is running it stays running, lights stay on, and the

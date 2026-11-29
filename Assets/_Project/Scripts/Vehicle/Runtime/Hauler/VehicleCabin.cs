@@ -76,7 +76,11 @@ namespace Breaker.Vehicle
         private bool _ready;
 
         // Vehicle-frame directions from the model build, converted to Unity (x = −left, y = up, z = forward).
-        private static readonly Vector3 ColumnAxis = new Vector3(0f, Mathf.Cos(24f * Mathf.Deg2Rad), -Mathf.Sin(24f * Mathf.Deg2Rad));
+        [Tooltip("How far the steering column leans back from vertical (deg).")]
+        public float ColumnTiltDeg = 24f;
+        [Tooltip("Axis the gauge needles turn about, vehicle space: into the dial, away from the driver.")]
+        public Vector3 NeedleAxis = Vector3.forward;
+        private Vector3 ColumnAxis => new Vector3(0f, Mathf.Cos(ColumnTiltDeg * Mathf.Deg2Rad), -Mathf.Sin(ColumnTiltDeg * Mathf.Deg2Rad));
         private static readonly Vector3 ScreenNormal = new Vector3(0f, 0.342f, 0.940f);
 
         private void Awake()
@@ -274,7 +278,7 @@ namespace Breaker.Vehicle
             n.Value = Mathf.Clamp01(value);
             n.Shown = Mathf.Lerp(n.Shown, n.Value, 1f - Mathf.Exp(-dt * speed));
             // Clockwise as the driver sees it = negative about the vehicle's forward axis.
-            Rig.ApplyCab(n.Bone, VehicleRig.Pose.About(n.Bone.RestPos, Quaternion.AngleAxis(-n.Sweep * n.Shown, Vector3.forward)));
+            Rig.ApplyCab(n.Bone, VehicleRig.Pose.About(n.Bone.RestPos, Quaternion.AngleAxis(-n.Sweep * n.Shown, NeedleAxis.normalized)));
         }
 
         /// <summary>A needle with mass: it takes a moment to get going, and overshoots a little unless well damped.</summary>
@@ -291,7 +295,7 @@ namespace Breaker.Vehicle
             }
             if (n.Shown < 0f) { n.Shown = 0f; n.Vel = Mathf.Max(0f, n.Vel); }      // the stop pin
             if (n.Shown > 1.03f) { n.Shown = 1.03f; n.Vel = Mathf.Min(0f, n.Vel); }
-            Rig.ApplyCab(n.Bone, VehicleRig.Pose.About(n.Bone.RestPos, Quaternion.AngleAxis(-n.Sweep * n.Shown, Vector3.forward)));
+            Rig.ApplyCab(n.Bone, VehicleRig.Pose.About(n.Bone.RestPos, Quaternion.AngleAxis(-n.Sweep * n.Shown, NeedleAxis.normalized)));
         }
 
         private void SetTell(string name, bool lit, float dt)

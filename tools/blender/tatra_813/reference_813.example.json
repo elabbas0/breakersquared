@@ -1,0 +1,252 @@
+{
+ "subject": "Tatra 813 8x8 'Kolos' with cargo body and tilt frame, overall-dimension sheet (drawingdatabase.com/tatra-813, tatra_813.gif, 1659x1037)",
+ "image": "~/refs/tatra_813/tatra_813.png  (drawingdatabase.com/tatra-813 -> tatra_813.gif; use an absolute path, never commit the image)",
+ "frame": "+X forward, +Y left, +Z up, origin on the ground under the front axle centre",
+ "views": {
+  "side": {
+   "h_axis": "x",
+   "h0_px": 322.5,
+   "h_sign": -1,
+   "px_per_m": 116.4,
+   "v0_px": 464.0,
+   "v_sign": 1,
+   "px_per_m_v": 116.4,
+   "calibration": "axle extension lines 322.5/514/770.5/939.5 px = 1650+2200+1450 mm (116.4 px/m); overall 96..1118 = 8800 mm agrees; ground row 464 from the 2690 height line (155..467) and the tyre contact",
+   "bbox_h": [
+    2.0,
+    -6.95
+   ],
+   "bbox_v": [
+    0.0,
+    3.1
+   ],
+   "ground": true,
+   "outside": [
+    [
+     [
+      1.0,
+      0.02
+     ],
+     [
+      1.75,
+      0.02
+     ],
+     [
+      1.75,
+      0.45
+     ],
+     [
+      1.0,
+      0.45
+     ]
+    ],
+    [
+     [
+      -6.05,
+      0.02
+     ],
+     [
+      -6.9,
+      0.02
+     ],
+     [
+      -6.9,
+      0.5
+     ],
+     [
+      -6.05,
+      0.5
+     ]
+    ],
+    [
+     [
+      -0.72,
+      0.03
+     ],
+     [
+      -0.93,
+      0.03
+     ],
+     [
+      -0.93,
+      0.35
+     ],
+     [
+      -0.72,
+      0.35
+     ]
+    ],
+    [
+     [
+      -2.4,
+      0.03
+     ],
+     [
+      -3.1,
+      0.03
+     ],
+     [
+      -3.1,
+      0.38
+     ],
+     [
+      -2.4,
+      0.38
+     ]
+    ],
+    [
+     [
+      -4.5,
+      0.03
+     ],
+     [
+      -4.65,
+      0.03
+     ],
+     [
+      -4.65,
+      0.35
+     ],
+     [
+      -4.5,
+      0.35
+     ]
+    ],
+    [
+     [
+      0.68,
+      0.03
+     ],
+     [
+      0.95,
+      0.03
+     ],
+     [
+      0.95,
+      0.5
+     ],
+     [
+      0.68,
+      0.5
+     ]
+    ],
+    [
+     [
+      -5.95,
+      0.03
+     ],
+     [
+      -6.1,
+      0.03
+     ],
+     [
+      -6.1,
+      0.4
+     ],
+     [
+      -5.95,
+      0.4
+     ]
+    ]
+   ]
+  },
+  "front": {
+   "h_axis": "y",
+   "h0_px": 1405.0,
+   "h_sign": 1,
+   "px_per_m": 116.4,
+   "v0_px": 455.5,
+   "v_sign": 1,
+   "px_per_m_v": 116.4,
+   "calibration": "ground line row 455.5; centre 1405. Scale 116.4 px/m as the side view: heights then agree with the side view and the body width with the top view's printed 2290 inside. The printed 2500/2050 over 282/229 px would give 112.8/111.7 px/m; those two are treated as nominal figures the drawing does not hold to scale",
+   "bbox_h": [
+    -1.45,
+    1.45
+   ],
+   "bbox_v": [
+    0.0,
+    3.12
+   ],
+   "ground": true,
+   "outside": [
+    [
+     [
+      -0.7,
+      0.02
+     ],
+     [
+      0.7,
+      0.02
+     ],
+     [
+      0.7,
+      0.33
+     ],
+     [
+      -0.7,
+      0.33
+     ]
+    ]
+   ]
+  },
+  "rear": {
+   "h_axis": "y",
+   "h0_px": 1407.5,
+   "h_sign": -1,
+   "px_per_m": 116.4,
+   "v0_px": 933.5,
+   "v_sign": 1,
+   "px_per_m_v": 116.4,
+   "calibration": "ground line row 933.5; centre 1409. Scale 116.4 px/m (see front); printed track 2000 over 227 px would give 113.5",
+   "bbox_h": [
+    -1.45,
+    1.45
+   ],
+   "bbox_v": [
+    0.0,
+    3.12
+   ],
+   "ground": true,
+   "outside": [
+    [
+     [
+      -0.7,
+      0.02
+     ],
+     [
+      0.7,
+      0.02
+     ],
+     [
+      0.7,
+      0.33
+     ],
+     [
+      -0.7,
+      0.33
+     ]
+    ]
+   ]
+  },
+  "top": {
+   "h_axis": "x",
+   "h0_px": 322.5,
+   "h_sign": -1,
+   "px_per_m": 116.5,
+   "v0_px": 801.0,
+   "v_sign": -1,
+   "px_per_m_v": 116.5,
+   "calibration": "body length lines 518/1101 = 5000 mm (116.6); drawn in register with the side view; centre row 801 (to be confirmed from the body sides)",
+   "bbox_h": [
+    2.0,
+    -6.95
+   ],
+   "bbox_v": [
+    -1.42,
+    1.42
+   ],
+   "ground": false,
+   "outside": []
+  }
+ }
+}

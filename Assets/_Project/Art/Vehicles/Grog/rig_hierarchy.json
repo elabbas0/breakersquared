@@ -1,0 +1,4790 @@
+{
+ "frame": "+X forward, +Y left, +Z up, metres; origin on the ground under the front axle centre; every bone's rest axes equal the vehicle axes",
+ "unity": "exported FBX is rotated so vehicle +X -> Unity +Z, +Y -> -X, +Z -> +Y",
+ "suspension": "swing half-axles (halfaxle_<wheel>), no solid axles",
+ "wheels": {
+  "1L": {
+   "bone": "wheel_1L",
+   "centre": [
+    0.0,
+    1.025,
+    0.59
+   ],
+   "side": 1,
+   "axle": "halfaxle_1L",
+   "knuckle": "knuckle_1L",
+   "ring_prefix": "ts_1L",
+   "ring_bones": 32,
+   "steer_ratio": 1.0
+  },
+  "1R": {
+   "bone": "wheel_1R",
+   "centre": [
+    0.0,
+    -1.025,
+    0.59
+   ],
+   "side": -1,
+   "axle": "halfaxle_1R",
+   "knuckle": "knuckle_1R",
+   "ring_prefix": "ts_1R",
+   "ring_bones": 32,
+   "steer_ratio": 1.0
+  },
+  "2L": {
+   "bone": "wheel_2L",
+   "centre": [
+    -1.65,
+    1.025,
+    0.59
+   ],
+   "side": 1,
+   "axle": "halfaxle_2L",
+   "knuckle": "knuckle_2L",
+   "ring_prefix": "ts_2L",
+   "ring_bones": 32,
+   "steer_ratio": 0.57
+  },
+  "2R": {
+   "bone": "wheel_2R",
+   "centre": [
+    -1.65,
+    -1.025,
+    0.59
+   ],
+   "side": -1,
+   "axle": "halfaxle_2R",
+   "knuckle": "knuckle_2R",
+   "ring_prefix": "ts_2R",
+   "ring_bones": 32,
+   "steer_ratio": 0.57
+  },
+  "3L": {
+   "bone": "wheel_3L",
+   "centre": [
+    -3.85,
+    1.0,
+    0.59
+   ],
+   "side": 1,
+   "axle": "halfaxle_3L",
+   "knuckle": null,
+   "ring_prefix": "ts_3L",
+   "ring_bones": 32,
+   "steer_ratio": 0
+  },
+  "3R": {
+   "bone": "wheel_3R",
+   "centre": [
+    -3.85,
+    -1.0,
+    0.59
+   ],
+   "side": -1,
+   "axle": "halfaxle_3R",
+   "knuckle": null,
+   "ring_prefix": "ts_3R",
+   "ring_bones": 32,
+   "steer_ratio": 0
+  },
+  "4L": {
+   "bone": "wheel_4L",
+   "centre": [
+    -5.3,
+    1.0,
+    0.59
+   ],
+   "side": 1,
+   "axle": "halfaxle_4L",
+   "knuckle": null,
+   "ring_prefix": "ts_4L",
+   "ring_bones": 32,
+   "steer_ratio": 0
+  },
+  "4R": {
+   "bone": "wheel_4R",
+   "centre": [
+    -5.3,
+    -1.0,
+    0.59
+   ],
+   "side": -1,
+   "axle": "halfaxle_4R",
+   "knuckle": null,
+   "ring_prefix": "ts_4R",
+   "ring_bones": 32,
+   "steer_ratio": 0
+  }
+ },
+ "tyre": {
+  "size": "15.00-21 (shared 425/85 R21 mesh)",
+  "free_radius_m": 0.63,
+  "static_radius_m": 0.59,
+  "section_width_m": 0.425,
+  "ring_bones": 32
+ },
+ "bones": {
+  "frame": {
+   "head": [
+    -2.6,
+    0,
+    0.64
+   ],
+   "kind": "mechanism",
+   "note": "root; the Rigidbody/chassis (backbone tube and upper frame)",
+   "meshes": [
+    "backbone"
+   ]
+  },
+  "p_frame_rails": {
+   "head": [
+    -2.4499995708465576,
+    0.0,
+    0.9449999928474426
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "frame_rails"
+   ]
+  },
+  "halfaxle_1L": {
+   "head": [
+    0.0,
+    0.14,
+    0.64
+   ],
+   "parent": "frame",
+   "kind": "mechanism",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "limits": {
+    "swing_deg": [
+     -9.0,
+     11.0
+    ],
+    "arm_m": 0.885
+   },
+   "note": "swinging half-axle: rotate about X through `head`; the wheel rises by arm*sin(angle) and leans with it. Left side: + angle = wheel up; right side: - angle = wheel up",
+   "meshes": [
+    "halfaxle_1L_body"
+   ]
+  },
+  "knuckle_1L": {
+   "head": [
+    0.0,
+    0.825,
+    0.59
+   ],
+   "parent": "halfaxle_1L",
+   "kind": "mechanism",
+   "axis": [
+    0.0,
+    -0.12186934340514748,
+    0.992546151641322
+   ],
+   "limits": {
+    "steer_deg": [
+     -25,
+     25
+    ]
+   },
+   "note": "steer about `axis` (kingpin); + = left turn. The second axle turns about 0.57 of the first (Ackermann for 8x8)",
+   "meshes": [
+    "knuckle_1L_body"
+   ]
+  },
+  "wheel_1L": {
+   "head": [
+    0.0,
+    1.025,
+    0.59
+   ],
+   "parent": "knuckle_1L",
+   "kind": "mechanism",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "note": "spin about +Y (rolling forward = positive)",
+   "meshes": [
+    "rim_1L",
+    "tire_1L"
+   ]
+  },
+  "ts_1L_00": {
+   "head": [
+    0.0,
+    1.025,
+    -0.017000000000000015
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_01": {
+   "head": [
+    0.11841982546378985,
+    1.025,
+    -0.005336665204760838
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_02": {
+   "head": [
+    0.2322888434456095,
+    1.025,
+    0.029205123765648988
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_03": {
+   "head": [
+    0.3372311314428985,
+    1.025,
+    0.08529794533235502
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_04": {
+   "head": [
+    0.4292138161802343,
+    1.025,
+    0.16078618381976562
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_05": {
+   "head": [
+    0.504702054667645,
+    1.025,
+    0.2527688685571014
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_06": {
+   "head": [
+    0.560794876234351,
+    1.025,
+    0.35771115655439045
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_07": {
+   "head": [
+    0.5953366652047608,
+    1.025,
+    0.4715801745362101
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_08": {
+   "head": [
+    0.607,
+    1.025,
+    0.59
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_09": {
+   "head": [
+    0.5953366652047608,
+    1.025,
+    0.7084198254637898
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_10": {
+   "head": [
+    0.560794876234351,
+    1.025,
+    0.8222888434456095
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_11": {
+   "head": [
+    0.5047020546676451,
+    1.025,
+    0.9272311314428984
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_12": {
+   "head": [
+    0.42921381618023435,
+    1.025,
+    1.0192138161802342
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_13": {
+   "head": [
+    0.3372311314428985,
+    1.025,
+    1.094702054667645
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_14": {
+   "head": [
+    0.23228884344560957,
+    1.025,
+    1.150794876234351
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_15": {
+   "head": [
+    0.11841982546379007,
+    1.025,
+    1.1853366652047608
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_16": {
+   "head": [
+    7.433606070824434e-17,
+    1.025,
+    1.197
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_17": {
+   "head": [
+    -0.11841982546378992,
+    1.025,
+    1.1853366652047608
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_18": {
+   "head": [
+    -0.23228884344560943,
+    1.025,
+    1.1507948762343512
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_19": {
+   "head": [
+    -0.3372311314428984,
+    1.025,
+    1.094702054667645
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_20": {
+   "head": [
+    -0.4292138161802343,
+    1.025,
+    1.0192138161802344
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_21": {
+   "head": [
+    -0.504702054667645,
+    1.025,
+    0.9272311314428985
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_22": {
+   "head": [
+    -0.5607948762343509,
+    1.025,
+    0.8222888434456098
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_23": {
+   "head": [
+    -0.5953366652047608,
+    1.025,
+    0.7084198254637901
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_24": {
+   "head": [
+    -0.607,
+    1.025,
+    0.5900000000000001
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_25": {
+   "head": [
+    -0.5953366652047608,
+    1.025,
+    0.4715801745362101
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_26": {
+   "head": [
+    -0.560794876234351,
+    1.025,
+    0.35771115655439034
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_27": {
+   "head": [
+    -0.5047020546676451,
+    1.025,
+    0.2527688685571017
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_28": {
+   "head": [
+    -0.4292138161802344,
+    1.025,
+    0.16078618381976573
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_29": {
+   "head": [
+    -0.3372311314428985,
+    1.025,
+    0.08529794533235502
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_30": {
+   "head": [
+    -0.23228884344560985,
+    1.025,
+    0.0292051237656491
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "ts_1L_31": {
+   "head": [
+    -0.11841982546379012,
+    1.025,
+    -0.005336665204760838
+   ],
+   "parent": "wheel_1L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1L"
+   ]
+  },
+  "p_brake_chamber_1L": {
+   "head": [
+    -0.09000000357627869,
+    0.7849999666213989,
+    0.7449999451637268
+   ],
+   "parent": "knuckle_1L",
+   "kind": "part",
+   "meshes": [
+    "brake_chamber_1L"
+   ]
+  },
+  "halfaxle_1R": {
+   "head": [
+    0.0,
+    -0.14,
+    0.64
+   ],
+   "parent": "frame",
+   "kind": "mechanism",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "limits": {
+    "swing_deg": [
+     -9.0,
+     11.0
+    ],
+    "arm_m": 0.885
+   },
+   "note": "swinging half-axle: rotate about X through `head`; the wheel rises by arm*sin(angle) and leans with it. Left side: + angle = wheel up; right side: - angle = wheel up",
+   "meshes": [
+    "halfaxle_1R_body"
+   ]
+  },
+  "knuckle_1R": {
+   "head": [
+    0.0,
+    -0.825,
+    0.59
+   ],
+   "parent": "halfaxle_1R",
+   "kind": "mechanism",
+   "axis": [
+    0.0,
+    0.12186934340514748,
+    0.992546151641322
+   ],
+   "limits": {
+    "steer_deg": [
+     -25,
+     25
+    ]
+   },
+   "note": "steer about `axis` (kingpin); + = left turn. The second axle turns about 0.57 of the first (Ackermann for 8x8)",
+   "meshes": [
+    "knuckle_1R_body"
+   ]
+  },
+  "wheel_1R": {
+   "head": [
+    0.0,
+    -1.025,
+    0.59
+   ],
+   "parent": "knuckle_1R",
+   "kind": "mechanism",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "note": "spin about +Y (rolling forward = positive)",
+   "meshes": [
+    "rim_1R",
+    "tire_1R"
+   ]
+  },
+  "ts_1R_00": {
+   "head": [
+    0.0,
+    -1.025,
+    -0.017000000000000015
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_01": {
+   "head": [
+    0.11841982546378985,
+    -1.025,
+    -0.005336665204760838
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_02": {
+   "head": [
+    0.2322888434456095,
+    -1.025,
+    0.029205123765648988
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_03": {
+   "head": [
+    0.3372311314428985,
+    -1.025,
+    0.08529794533235502
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_04": {
+   "head": [
+    0.4292138161802343,
+    -1.025,
+    0.16078618381976562
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_05": {
+   "head": [
+    0.504702054667645,
+    -1.025,
+    0.2527688685571014
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_06": {
+   "head": [
+    0.560794876234351,
+    -1.025,
+    0.35771115655439045
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_07": {
+   "head": [
+    0.5953366652047608,
+    -1.025,
+    0.4715801745362101
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_08": {
+   "head": [
+    0.607,
+    -1.025,
+    0.59
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_09": {
+   "head": [
+    0.5953366652047608,
+    -1.025,
+    0.7084198254637898
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_10": {
+   "head": [
+    0.560794876234351,
+    -1.025,
+    0.8222888434456095
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_11": {
+   "head": [
+    0.5047020546676451,
+    -1.025,
+    0.9272311314428984
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_12": {
+   "head": [
+    0.42921381618023435,
+    -1.025,
+    1.0192138161802342
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_13": {
+   "head": [
+    0.3372311314428985,
+    -1.025,
+    1.094702054667645
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_14": {
+   "head": [
+    0.23228884344560957,
+    -1.025,
+    1.150794876234351
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_15": {
+   "head": [
+    0.11841982546379007,
+    -1.025,
+    1.1853366652047608
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_16": {
+   "head": [
+    7.433606070824434e-17,
+    -1.025,
+    1.197
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_17": {
+   "head": [
+    -0.11841982546378992,
+    -1.025,
+    1.1853366652047608
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_18": {
+   "head": [
+    -0.23228884344560943,
+    -1.025,
+    1.1507948762343512
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_19": {
+   "head": [
+    -0.3372311314428984,
+    -1.025,
+    1.094702054667645
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_20": {
+   "head": [
+    -0.4292138161802343,
+    -1.025,
+    1.0192138161802344
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_21": {
+   "head": [
+    -0.504702054667645,
+    -1.025,
+    0.9272311314428985
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_22": {
+   "head": [
+    -0.5607948762343509,
+    -1.025,
+    0.8222888434456098
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_23": {
+   "head": [
+    -0.5953366652047608,
+    -1.025,
+    0.7084198254637901
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_24": {
+   "head": [
+    -0.607,
+    -1.025,
+    0.5900000000000001
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_25": {
+   "head": [
+    -0.5953366652047608,
+    -1.025,
+    0.4715801745362101
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_26": {
+   "head": [
+    -0.560794876234351,
+    -1.025,
+    0.35771115655439034
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_27": {
+   "head": [
+    -0.5047020546676451,
+    -1.025,
+    0.2527688685571017
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_28": {
+   "head": [
+    -0.4292138161802344,
+    -1.025,
+    0.16078618381976573
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_29": {
+   "head": [
+    -0.3372311314428985,
+    -1.025,
+    0.08529794533235502
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_30": {
+   "head": [
+    -0.23228884344560985,
+    -1.025,
+    0.0292051237656491
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "ts_1R_31": {
+   "head": [
+    -0.11841982546379012,
+    -1.025,
+    -0.005336665204760838
+   ],
+   "parent": "wheel_1R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_1R"
+   ]
+  },
+  "p_brake_chamber_1R": {
+   "head": [
+    -0.09000000357627869,
+    -0.7850000858306885,
+    0.7449999451637268
+   ],
+   "parent": "knuckle_1R",
+   "kind": "part",
+   "meshes": [
+    "brake_chamber_1R"
+   ]
+  },
+  "halfaxle_2L": {
+   "head": [
+    -1.65,
+    0.14,
+    0.64
+   ],
+   "parent": "frame",
+   "kind": "mechanism",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "limits": {
+    "swing_deg": [
+     -9.0,
+     11.0
+    ],
+    "arm_m": 0.885
+   },
+   "note": "swinging half-axle: rotate about X through `head`; the wheel rises by arm*sin(angle) and leans with it. Left side: + angle = wheel up; right side: - angle = wheel up",
+   "meshes": [
+    "halfaxle_2L_body"
+   ]
+  },
+  "knuckle_2L": {
+   "head": [
+    -1.65,
+    0.825,
+    0.59
+   ],
+   "parent": "halfaxle_2L",
+   "kind": "mechanism",
+   "axis": [
+    0.0,
+    -0.12186934340514748,
+    0.992546151641322
+   ],
+   "limits": {
+    "steer_deg": [
+     -14.5,
+     14.5
+    ]
+   },
+   "note": "steer about `axis` (kingpin); + = left turn. The second axle turns about 0.57 of the first (Ackermann for 8x8)",
+   "meshes": [
+    "knuckle_2L_body"
+   ]
+  },
+  "wheel_2L": {
+   "head": [
+    -1.65,
+    1.025,
+    0.59
+   ],
+   "parent": "knuckle_2L",
+   "kind": "mechanism",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "note": "spin about +Y (rolling forward = positive)",
+   "meshes": [
+    "rim_2L",
+    "tire_2L"
+   ]
+  },
+  "ts_2L_00": {
+   "head": [
+    -1.65,
+    1.025,
+    -0.017000000000000015
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_01": {
+   "head": [
+    -1.53158017453621,
+    1.025,
+    -0.005336665204760838
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_02": {
+   "head": [
+    -1.4177111565543905,
+    1.025,
+    0.029205123765648988
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_03": {
+   "head": [
+    -1.3127688685571015,
+    1.025,
+    0.08529794533235502
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_04": {
+   "head": [
+    -1.2207861838197656,
+    1.025,
+    0.16078618381976562
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_05": {
+   "head": [
+    -1.1452979453323548,
+    1.025,
+    0.2527688685571014
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_06": {
+   "head": [
+    -1.089205123765649,
+    1.025,
+    0.35771115655439045
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_07": {
+   "head": [
+    -1.0546633347952392,
+    1.025,
+    0.4715801745362101
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_08": {
+   "head": [
+    -1.043,
+    1.025,
+    0.59
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_09": {
+   "head": [
+    -1.0546633347952392,
+    1.025,
+    0.7084198254637898
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_10": {
+   "head": [
+    -1.089205123765649,
+    1.025,
+    0.8222888434456095
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_11": {
+   "head": [
+    -1.1452979453323548,
+    1.025,
+    0.9272311314428984
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_12": {
+   "head": [
+    -1.2207861838197656,
+    1.025,
+    1.0192138161802342
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_13": {
+   "head": [
+    -1.3127688685571015,
+    1.025,
+    1.094702054667645
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_14": {
+   "head": [
+    -1.4177111565543903,
+    1.025,
+    1.150794876234351
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_15": {
+   "head": [
+    -1.5315801745362099,
+    1.025,
+    1.1853366652047608
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_16": {
+   "head": [
+    -1.65,
+    1.025,
+    1.197
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_17": {
+   "head": [
+    -1.7684198254637897,
+    1.025,
+    1.1853366652047608
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_18": {
+   "head": [
+    -1.8822888434456093,
+    1.025,
+    1.1507948762343512
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_19": {
+   "head": [
+    -1.9872311314428983,
+    1.025,
+    1.094702054667645
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_20": {
+   "head": [
+    -2.0792138161802343,
+    1.025,
+    1.0192138161802344
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_21": {
+   "head": [
+    -2.154702054667645,
+    1.025,
+    0.9272311314428985
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_22": {
+   "head": [
+    -2.210794876234351,
+    1.025,
+    0.8222888434456098
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_23": {
+   "head": [
+    -2.2453366652047606,
+    1.025,
+    0.7084198254637901
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_24": {
+   "head": [
+    -2.2569999999999997,
+    1.025,
+    0.5900000000000001
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_25": {
+   "head": [
+    -2.2453366652047606,
+    1.025,
+    0.4715801745362101
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_26": {
+   "head": [
+    -2.210794876234351,
+    1.025,
+    0.35771115655439034
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_27": {
+   "head": [
+    -2.154702054667645,
+    1.025,
+    0.2527688685571017
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_28": {
+   "head": [
+    -2.0792138161802343,
+    1.025,
+    0.16078618381976573
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_29": {
+   "head": [
+    -1.9872311314428983,
+    1.025,
+    0.08529794533235502
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_30": {
+   "head": [
+    -1.8822888434456098,
+    1.025,
+    0.0292051237656491
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "ts_2L_31": {
+   "head": [
+    -1.76841982546379,
+    1.025,
+    -0.005336665204760838
+   ],
+   "parent": "wheel_2L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2L"
+   ]
+  },
+  "p_brake_chamber_2L": {
+   "head": [
+    -1.7400001287460327,
+    0.7849999666213989,
+    0.7449999451637268
+   ],
+   "parent": "knuckle_2L",
+   "kind": "part",
+   "meshes": [
+    "brake_chamber_2L"
+   ]
+  },
+  "halfaxle_2R": {
+   "head": [
+    -1.65,
+    -0.14,
+    0.64
+   ],
+   "parent": "frame",
+   "kind": "mechanism",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "limits": {
+    "swing_deg": [
+     -9.0,
+     11.0
+    ],
+    "arm_m": 0.885
+   },
+   "note": "swinging half-axle: rotate about X through `head`; the wheel rises by arm*sin(angle) and leans with it. Left side: + angle = wheel up; right side: - angle = wheel up",
+   "meshes": [
+    "halfaxle_2R_body"
+   ]
+  },
+  "knuckle_2R": {
+   "head": [
+    -1.65,
+    -0.825,
+    0.59
+   ],
+   "parent": "halfaxle_2R",
+   "kind": "mechanism",
+   "axis": [
+    0.0,
+    0.12186934340514748,
+    0.992546151641322
+   ],
+   "limits": {
+    "steer_deg": [
+     -14.5,
+     14.5
+    ]
+   },
+   "note": "steer about `axis` (kingpin); + = left turn. The second axle turns about 0.57 of the first (Ackermann for 8x8)",
+   "meshes": [
+    "knuckle_2R_body"
+   ]
+  },
+  "wheel_2R": {
+   "head": [
+    -1.65,
+    -1.025,
+    0.59
+   ],
+   "parent": "knuckle_2R",
+   "kind": "mechanism",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "note": "spin about +Y (rolling forward = positive)",
+   "meshes": [
+    "rim_2R",
+    "tire_2R"
+   ]
+  },
+  "ts_2R_00": {
+   "head": [
+    -1.65,
+    -1.025,
+    -0.017000000000000015
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_01": {
+   "head": [
+    -1.53158017453621,
+    -1.025,
+    -0.005336665204760838
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_02": {
+   "head": [
+    -1.4177111565543905,
+    -1.025,
+    0.029205123765648988
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_03": {
+   "head": [
+    -1.3127688685571015,
+    -1.025,
+    0.08529794533235502
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_04": {
+   "head": [
+    -1.2207861838197656,
+    -1.025,
+    0.16078618381976562
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_05": {
+   "head": [
+    -1.1452979453323548,
+    -1.025,
+    0.2527688685571014
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_06": {
+   "head": [
+    -1.089205123765649,
+    -1.025,
+    0.35771115655439045
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_07": {
+   "head": [
+    -1.0546633347952392,
+    -1.025,
+    0.4715801745362101
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_08": {
+   "head": [
+    -1.043,
+    -1.025,
+    0.59
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_09": {
+   "head": [
+    -1.0546633347952392,
+    -1.025,
+    0.7084198254637898
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_10": {
+   "head": [
+    -1.089205123765649,
+    -1.025,
+    0.8222888434456095
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_11": {
+   "head": [
+    -1.1452979453323548,
+    -1.025,
+    0.9272311314428984
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_12": {
+   "head": [
+    -1.2207861838197656,
+    -1.025,
+    1.0192138161802342
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_13": {
+   "head": [
+    -1.3127688685571015,
+    -1.025,
+    1.094702054667645
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_14": {
+   "head": [
+    -1.4177111565543903,
+    -1.025,
+    1.150794876234351
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_15": {
+   "head": [
+    -1.5315801745362099,
+    -1.025,
+    1.1853366652047608
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_16": {
+   "head": [
+    -1.65,
+    -1.025,
+    1.197
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_17": {
+   "head": [
+    -1.7684198254637897,
+    -1.025,
+    1.1853366652047608
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_18": {
+   "head": [
+    -1.8822888434456093,
+    -1.025,
+    1.1507948762343512
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_19": {
+   "head": [
+    -1.9872311314428983,
+    -1.025,
+    1.094702054667645
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_20": {
+   "head": [
+    -2.0792138161802343,
+    -1.025,
+    1.0192138161802344
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_21": {
+   "head": [
+    -2.154702054667645,
+    -1.025,
+    0.9272311314428985
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_22": {
+   "head": [
+    -2.210794876234351,
+    -1.025,
+    0.8222888434456098
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_23": {
+   "head": [
+    -2.2453366652047606,
+    -1.025,
+    0.7084198254637901
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_24": {
+   "head": [
+    -2.2569999999999997,
+    -1.025,
+    0.5900000000000001
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_25": {
+   "head": [
+    -2.2453366652047606,
+    -1.025,
+    0.4715801745362101
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_26": {
+   "head": [
+    -2.210794876234351,
+    -1.025,
+    0.35771115655439034
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_27": {
+   "head": [
+    -2.154702054667645,
+    -1.025,
+    0.2527688685571017
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_28": {
+   "head": [
+    -2.0792138161802343,
+    -1.025,
+    0.16078618381976573
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_29": {
+   "head": [
+    -1.9872311314428983,
+    -1.025,
+    0.08529794533235502
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_30": {
+   "head": [
+    -1.8822888434456098,
+    -1.025,
+    0.0292051237656491
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "ts_2R_31": {
+   "head": [
+    -1.76841982546379,
+    -1.025,
+    -0.005336665204760838
+   ],
+   "parent": "wheel_2R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_2R"
+   ]
+  },
+  "p_brake_chamber_2R": {
+   "head": [
+    -1.7400001287460327,
+    -0.7850000858306885,
+    0.7449999451637268
+   ],
+   "parent": "knuckle_2R",
+   "kind": "part",
+   "meshes": [
+    "brake_chamber_2R"
+   ]
+  },
+  "halfaxle_3L": {
+   "head": [
+    -3.85,
+    0.14,
+    0.64
+   ],
+   "parent": "frame",
+   "kind": "mechanism",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "limits": {
+    "swing_deg": [
+     -9.0,
+     11.0
+    ],
+    "arm_m": 0.86
+   },
+   "note": "swinging half-axle: rotate about X through `head`; the wheel rises by arm*sin(angle) and leans with it. Left side: + angle = wheel up; right side: - angle = wheel up",
+   "meshes": [
+    "halfaxle_3L_body"
+   ]
+  },
+  "wheel_3L": {
+   "head": [
+    -3.85,
+    1.0,
+    0.59
+   ],
+   "parent": "halfaxle_3L",
+   "kind": "mechanism",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "note": "spin about +Y (rolling forward = positive)",
+   "meshes": [
+    "rim_3L",
+    "tire_3L"
+   ]
+  },
+  "ts_3L_00": {
+   "head": [
+    -3.85,
+    1.0,
+    -0.017000000000000015
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_01": {
+   "head": [
+    -3.73158017453621,
+    1.0,
+    -0.005336665204760838
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_02": {
+   "head": [
+    -3.6177111565543907,
+    1.0,
+    0.029205123765648988
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_03": {
+   "head": [
+    -3.5127688685571017,
+    1.0,
+    0.08529794533235502
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_04": {
+   "head": [
+    -3.4207861838197657,
+    1.0,
+    0.16078618381976562
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_05": {
+   "head": [
+    -3.345297945332355,
+    1.0,
+    0.2527688685571014
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_06": {
+   "head": [
+    -3.289205123765649,
+    1.0,
+    0.35771115655439045
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_07": {
+   "head": [
+    -3.2546633347952394,
+    1.0,
+    0.4715801745362101
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_08": {
+   "head": [
+    -3.2430000000000003,
+    1.0,
+    0.59
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_09": {
+   "head": [
+    -3.2546633347952394,
+    1.0,
+    0.7084198254637898
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_10": {
+   "head": [
+    -3.289205123765649,
+    1.0,
+    0.8222888434456095
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_11": {
+   "head": [
+    -3.345297945332355,
+    1.0,
+    0.9272311314428984
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_12": {
+   "head": [
+    -3.4207861838197657,
+    1.0,
+    1.0192138161802342
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_13": {
+   "head": [
+    -3.5127688685571017,
+    1.0,
+    1.094702054667645
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_14": {
+   "head": [
+    -3.6177111565543907,
+    1.0,
+    1.150794876234351
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_15": {
+   "head": [
+    -3.73158017453621,
+    1.0,
+    1.1853366652047608
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_16": {
+   "head": [
+    -3.85,
+    1.0,
+    1.197
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_17": {
+   "head": [
+    -3.96841982546379,
+    1.0,
+    1.1853366652047608
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_18": {
+   "head": [
+    -4.0822888434456095,
+    1.0,
+    1.1507948762343512
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_19": {
+   "head": [
+    -4.187231131442898,
+    1.0,
+    1.094702054667645
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_20": {
+   "head": [
+    -4.279213816180234,
+    1.0,
+    1.0192138161802344
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_21": {
+   "head": [
+    -4.354702054667645,
+    1.0,
+    0.9272311314428985
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_22": {
+   "head": [
+    -4.410794876234351,
+    1.0,
+    0.8222888434456098
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_23": {
+   "head": [
+    -4.445336665204761,
+    1.0,
+    0.7084198254637901
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_24": {
+   "head": [
+    -4.457,
+    1.0,
+    0.5900000000000001
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_25": {
+   "head": [
+    -4.445336665204761,
+    1.0,
+    0.4715801745362101
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_26": {
+   "head": [
+    -4.410794876234351,
+    1.0,
+    0.35771115655439034
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_27": {
+   "head": [
+    -4.354702054667645,
+    1.0,
+    0.2527688685571017
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_28": {
+   "head": [
+    -4.279213816180235,
+    1.0,
+    0.16078618381976573
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_29": {
+   "head": [
+    -4.187231131442899,
+    1.0,
+    0.08529794533235502
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_30": {
+   "head": [
+    -4.08228884344561,
+    1.0,
+    0.0292051237656491
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "ts_3L_31": {
+   "head": [
+    -3.96841982546379,
+    1.0,
+    -0.005336665204760838
+   ],
+   "parent": "wheel_3L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3L"
+   ]
+  },
+  "p_brake_chamber_3L": {
+   "head": [
+    -3.939999580383301,
+    0.6600000262260437,
+    0.7449999451637268
+   ],
+   "parent": "halfaxle_3L",
+   "kind": "part",
+   "meshes": [
+    "brake_chamber_3L"
+   ]
+  },
+  "halfaxle_3R": {
+   "head": [
+    -3.85,
+    -0.14,
+    0.64
+   ],
+   "parent": "frame",
+   "kind": "mechanism",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "limits": {
+    "swing_deg": [
+     -9.0,
+     11.0
+    ],
+    "arm_m": 0.86
+   },
+   "note": "swinging half-axle: rotate about X through `head`; the wheel rises by arm*sin(angle) and leans with it. Left side: + angle = wheel up; right side: - angle = wheel up",
+   "meshes": [
+    "halfaxle_3R_body"
+   ]
+  },
+  "wheel_3R": {
+   "head": [
+    -3.85,
+    -1.0,
+    0.59
+   ],
+   "parent": "halfaxle_3R",
+   "kind": "mechanism",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "note": "spin about +Y (rolling forward = positive)",
+   "meshes": [
+    "rim_3R",
+    "tire_3R"
+   ]
+  },
+  "ts_3R_00": {
+   "head": [
+    -3.85,
+    -1.0,
+    -0.017000000000000015
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_01": {
+   "head": [
+    -3.73158017453621,
+    -1.0,
+    -0.005336665204760838
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_02": {
+   "head": [
+    -3.6177111565543907,
+    -1.0,
+    0.029205123765648988
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_03": {
+   "head": [
+    -3.5127688685571017,
+    -1.0,
+    0.08529794533235502
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_04": {
+   "head": [
+    -3.4207861838197657,
+    -1.0,
+    0.16078618381976562
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_05": {
+   "head": [
+    -3.345297945332355,
+    -1.0,
+    0.2527688685571014
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_06": {
+   "head": [
+    -3.289205123765649,
+    -1.0,
+    0.35771115655439045
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_07": {
+   "head": [
+    -3.2546633347952394,
+    -1.0,
+    0.4715801745362101
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_08": {
+   "head": [
+    -3.2430000000000003,
+    -1.0,
+    0.59
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_09": {
+   "head": [
+    -3.2546633347952394,
+    -1.0,
+    0.7084198254637898
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_10": {
+   "head": [
+    -3.289205123765649,
+    -1.0,
+    0.8222888434456095
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_11": {
+   "head": [
+    -3.345297945332355,
+    -1.0,
+    0.9272311314428984
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_12": {
+   "head": [
+    -3.4207861838197657,
+    -1.0,
+    1.0192138161802342
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_13": {
+   "head": [
+    -3.5127688685571017,
+    -1.0,
+    1.094702054667645
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_14": {
+   "head": [
+    -3.6177111565543907,
+    -1.0,
+    1.150794876234351
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_15": {
+   "head": [
+    -3.73158017453621,
+    -1.0,
+    1.1853366652047608
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_16": {
+   "head": [
+    -3.85,
+    -1.0,
+    1.197
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_17": {
+   "head": [
+    -3.96841982546379,
+    -1.0,
+    1.1853366652047608
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_18": {
+   "head": [
+    -4.0822888434456095,
+    -1.0,
+    1.1507948762343512
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_19": {
+   "head": [
+    -4.187231131442898,
+    -1.0,
+    1.094702054667645
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_20": {
+   "head": [
+    -4.279213816180234,
+    -1.0,
+    1.0192138161802344
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_21": {
+   "head": [
+    -4.354702054667645,
+    -1.0,
+    0.9272311314428985
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_22": {
+   "head": [
+    -4.410794876234351,
+    -1.0,
+    0.8222888434456098
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_23": {
+   "head": [
+    -4.445336665204761,
+    -1.0,
+    0.7084198254637901
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_24": {
+   "head": [
+    -4.457,
+    -1.0,
+    0.5900000000000001
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_25": {
+   "head": [
+    -4.445336665204761,
+    -1.0,
+    0.4715801745362101
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_26": {
+   "head": [
+    -4.410794876234351,
+    -1.0,
+    0.35771115655439034
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_27": {
+   "head": [
+    -4.354702054667645,
+    -1.0,
+    0.2527688685571017
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_28": {
+   "head": [
+    -4.279213816180235,
+    -1.0,
+    0.16078618381976573
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_29": {
+   "head": [
+    -4.187231131442899,
+    -1.0,
+    0.08529794533235502
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_30": {
+   "head": [
+    -4.08228884344561,
+    -1.0,
+    0.0292051237656491
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "ts_3R_31": {
+   "head": [
+    -3.96841982546379,
+    -1.0,
+    -0.005336665204760838
+   ],
+   "parent": "wheel_3R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_3R"
+   ]
+  },
+  "p_brake_chamber_3R": {
+   "head": [
+    -3.939999580383301,
+    -0.6600000858306885,
+    0.7449999451637268
+   ],
+   "parent": "halfaxle_3R",
+   "kind": "part",
+   "meshes": [
+    "brake_chamber_3R"
+   ]
+  },
+  "halfaxle_4L": {
+   "head": [
+    -5.3,
+    0.14,
+    0.64
+   ],
+   "parent": "frame",
+   "kind": "mechanism",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "limits": {
+    "swing_deg": [
+     -9.0,
+     11.0
+    ],
+    "arm_m": 0.86
+   },
+   "note": "swinging half-axle: rotate about X through `head`; the wheel rises by arm*sin(angle) and leans with it. Left side: + angle = wheel up; right side: - angle = wheel up",
+   "meshes": [
+    "halfaxle_4L_body"
+   ]
+  },
+  "wheel_4L": {
+   "head": [
+    -5.3,
+    1.0,
+    0.59
+   ],
+   "parent": "halfaxle_4L",
+   "kind": "mechanism",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "note": "spin about +Y (rolling forward = positive)",
+   "meshes": [
+    "rim_4L",
+    "tire_4L"
+   ]
+  },
+  "ts_4L_00": {
+   "head": [
+    -5.3,
+    1.0,
+    -0.017000000000000015
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_01": {
+   "head": [
+    -5.18158017453621,
+    1.0,
+    -0.005336665204760838
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_02": {
+   "head": [
+    -5.06771115655439,
+    1.0,
+    0.029205123765648988
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_03": {
+   "head": [
+    -4.962768868557101,
+    1.0,
+    0.08529794533235502
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_04": {
+   "head": [
+    -4.8707861838197655,
+    1.0,
+    0.16078618381976562
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_05": {
+   "head": [
+    -4.795297945332355,
+    1.0,
+    0.2527688685571014
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_06": {
+   "head": [
+    -4.7392051237656485,
+    1.0,
+    0.35771115655439045
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_07": {
+   "head": [
+    -4.704663334795239,
+    1.0,
+    0.4715801745362101
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_08": {
+   "head": [
+    -4.693,
+    1.0,
+    0.59
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_09": {
+   "head": [
+    -4.704663334795239,
+    1.0,
+    0.7084198254637898
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_10": {
+   "head": [
+    -4.7392051237656485,
+    1.0,
+    0.8222888434456095
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_11": {
+   "head": [
+    -4.795297945332354,
+    1.0,
+    0.9272311314428984
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_12": {
+   "head": [
+    -4.8707861838197655,
+    1.0,
+    1.0192138161802342
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_13": {
+   "head": [
+    -4.962768868557101,
+    1.0,
+    1.094702054667645
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_14": {
+   "head": [
+    -5.06771115655439,
+    1.0,
+    1.150794876234351
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_15": {
+   "head": [
+    -5.18158017453621,
+    1.0,
+    1.1853366652047608
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_16": {
+   "head": [
+    -5.3,
+    1.0,
+    1.197
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_17": {
+   "head": [
+    -5.41841982546379,
+    1.0,
+    1.1853366652047608
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_18": {
+   "head": [
+    -5.53228884344561,
+    1.0,
+    1.1507948762343512
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_19": {
+   "head": [
+    -5.637231131442898,
+    1.0,
+    1.094702054667645
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_20": {
+   "head": [
+    -5.729213816180234,
+    1.0,
+    1.0192138161802344
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_21": {
+   "head": [
+    -5.804702054667644,
+    1.0,
+    0.9272311314428985
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_22": {
+   "head": [
+    -5.860794876234351,
+    1.0,
+    0.8222888434456098
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_23": {
+   "head": [
+    -5.895336665204761,
+    1.0,
+    0.7084198254637901
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_24": {
+   "head": [
+    -5.907,
+    1.0,
+    0.5900000000000001
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_25": {
+   "head": [
+    -5.895336665204761,
+    1.0,
+    0.4715801745362101
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_26": {
+   "head": [
+    -5.860794876234351,
+    1.0,
+    0.35771115655439034
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_27": {
+   "head": [
+    -5.804702054667645,
+    1.0,
+    0.2527688685571017
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_28": {
+   "head": [
+    -5.729213816180234,
+    1.0,
+    0.16078618381976573
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_29": {
+   "head": [
+    -5.637231131442898,
+    1.0,
+    0.08529794533235502
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_30": {
+   "head": [
+    -5.53228884344561,
+    1.0,
+    0.0292051237656491
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "ts_4L_31": {
+   "head": [
+    -5.41841982546379,
+    1.0,
+    -0.005336665204760838
+   ],
+   "parent": "wheel_4L",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4L"
+   ]
+  },
+  "p_brake_chamber_4L": {
+   "head": [
+    -5.389999866485596,
+    0.6600000262260437,
+    0.7449999451637268
+   ],
+   "parent": "halfaxle_4L",
+   "kind": "part",
+   "meshes": [
+    "brake_chamber_4L"
+   ]
+  },
+  "halfaxle_4R": {
+   "head": [
+    -5.3,
+    -0.14,
+    0.64
+   ],
+   "parent": "frame",
+   "kind": "mechanism",
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "limits": {
+    "swing_deg": [
+     -9.0,
+     11.0
+    ],
+    "arm_m": 0.86
+   },
+   "note": "swinging half-axle: rotate about X through `head`; the wheel rises by arm*sin(angle) and leans with it. Left side: + angle = wheel up; right side: - angle = wheel up",
+   "meshes": [
+    "halfaxle_4R_body"
+   ]
+  },
+  "wheel_4R": {
+   "head": [
+    -5.3,
+    -1.0,
+    0.59
+   ],
+   "parent": "halfaxle_4R",
+   "kind": "mechanism",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "note": "spin about +Y (rolling forward = positive)",
+   "meshes": [
+    "rim_4R",
+    "tire_4R"
+   ]
+  },
+  "ts_4R_00": {
+   "head": [
+    -5.3,
+    -1.0,
+    -0.017000000000000015
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_01": {
+   "head": [
+    -5.18158017453621,
+    -1.0,
+    -0.005336665204760838
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_02": {
+   "head": [
+    -5.06771115655439,
+    -1.0,
+    0.029205123765648988
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_03": {
+   "head": [
+    -4.962768868557101,
+    -1.0,
+    0.08529794533235502
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_04": {
+   "head": [
+    -4.8707861838197655,
+    -1.0,
+    0.16078618381976562
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_05": {
+   "head": [
+    -4.795297945332355,
+    -1.0,
+    0.2527688685571014
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_06": {
+   "head": [
+    -4.7392051237656485,
+    -1.0,
+    0.35771115655439045
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_07": {
+   "head": [
+    -4.704663334795239,
+    -1.0,
+    0.4715801745362101
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_08": {
+   "head": [
+    -4.693,
+    -1.0,
+    0.59
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_09": {
+   "head": [
+    -4.704663334795239,
+    -1.0,
+    0.7084198254637898
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_10": {
+   "head": [
+    -4.7392051237656485,
+    -1.0,
+    0.8222888434456095
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_11": {
+   "head": [
+    -4.795297945332354,
+    -1.0,
+    0.9272311314428984
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_12": {
+   "head": [
+    -4.8707861838197655,
+    -1.0,
+    1.0192138161802342
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_13": {
+   "head": [
+    -4.962768868557101,
+    -1.0,
+    1.094702054667645
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_14": {
+   "head": [
+    -5.06771115655439,
+    -1.0,
+    1.150794876234351
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_15": {
+   "head": [
+    -5.18158017453621,
+    -1.0,
+    1.1853366652047608
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_16": {
+   "head": [
+    -5.3,
+    -1.0,
+    1.197
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_17": {
+   "head": [
+    -5.41841982546379,
+    -1.0,
+    1.1853366652047608
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_18": {
+   "head": [
+    -5.53228884344561,
+    -1.0,
+    1.1507948762343512
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_19": {
+   "head": [
+    -5.637231131442898,
+    -1.0,
+    1.094702054667645
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_20": {
+   "head": [
+    -5.729213816180234,
+    -1.0,
+    1.0192138161802344
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_21": {
+   "head": [
+    -5.804702054667644,
+    -1.0,
+    0.9272311314428985
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_22": {
+   "head": [
+    -5.860794876234351,
+    -1.0,
+    0.8222888434456098
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_23": {
+   "head": [
+    -5.895336665204761,
+    -1.0,
+    0.7084198254637901
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_24": {
+   "head": [
+    -5.907,
+    -1.0,
+    0.5900000000000001
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_25": {
+   "head": [
+    -5.895336665204761,
+    -1.0,
+    0.4715801745362101
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_26": {
+   "head": [
+    -5.860794876234351,
+    -1.0,
+    0.35771115655439034
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_27": {
+   "head": [
+    -5.804702054667645,
+    -1.0,
+    0.2527688685571017
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_28": {
+   "head": [
+    -5.729213816180234,
+    -1.0,
+    0.16078618381976573
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_29": {
+   "head": [
+    -5.637231131442898,
+    -1.0,
+    0.08529794533235502
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_30": {
+   "head": [
+    -5.53228884344561,
+    -1.0,
+    0.0292051237656491
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "ts_4R_31": {
+   "head": [
+    -5.41841982546379,
+    -1.0,
+    -0.005336665204760838
+   ],
+   "parent": "wheel_4R",
+   "kind": "tire_sector",
+   "meshes": [
+    "tire_4R"
+   ]
+  },
+  "p_brake_chamber_4R": {
+   "head": [
+    -5.389999866485596,
+    -0.6600000858306885,
+    0.7449999451637268
+   ],
+   "parent": "halfaxle_4R",
+   "kind": "part",
+   "meshes": [
+    "brake_chamber_4R"
+   ]
+  },
+  "p_torsion_bar_1L": {
+   "head": [
+    -0.4524999260902405,
+    0.35749998688697815,
+    0.9050000309944153
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "torsion_bar_1L"
+   ]
+  },
+  "p_torsion_bar_2L": {
+   "head": [
+    -2.1025002002716064,
+    0.35749998688697815,
+    0.9050000309944153
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "torsion_bar_2L"
+   ]
+  },
+  "p_spring_bogie_L": {
+   "head": [
+    -4.575000286102295,
+    0.5300000309944153,
+    0.8650000095367432
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "spring_bogie_L"
+   ]
+  },
+  "p_torsion_bar_1R": {
+   "head": [
+    -0.4524999260902405,
+    -0.35749998688697815,
+    0.9050000309944153
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "torsion_bar_1R"
+   ]
+  },
+  "p_torsion_bar_2R": {
+   "head": [
+    -2.1025002002716064,
+    -0.35749998688697815,
+    0.9050000309944153
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "torsion_bar_2R"
+   ]
+  },
+  "p_spring_bogie_R": {
+   "head": [
+    -4.575000286102295,
+    -0.5300000309944153,
+    0.8650000095367432
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "spring_bogie_R"
+   ]
+  },
+  "p_steering_box": {
+   "head": [
+    1.0499999523162842,
+    0.5309688448905945,
+    1.2060329914093018
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "steering_box"
+   ]
+  },
+  "p_fuel_tank": {
+   "head": [
+    -2.7699999809265137,
+    0.7950000166893005,
+    0.9900000095367432
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "fuel_tank"
+   ]
+  },
+  "p_battery_box": {
+   "head": [
+    -2.7699999809265137,
+    -0.7800000309944153,
+    1.0
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "battery_box"
+   ]
+  },
+  "p_air_tanks": {
+   "head": [
+    -4.575000286102295,
+    0.0,
+    1.1158356666564941
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "air_tanks"
+   ]
+  },
+  "p_exhaust": {
+   "head": [
+    -0.7551583051681519,
+    -0.3075619339942932,
+    0.8834691047668457
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "exhaust"
+   ]
+  },
+  "p_front_bumper": {
+   "head": [
+    1.4800001382827759,
+    0.0,
+    1.1050000190734863
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "front_bumper",
+    "reflector_low_L",
+    "bulb_low_L",
+    "lens_low_L",
+    "reflector_high_L",
+    "bulb_high_L",
+    "lens_high_L",
+    "lens_turn_FL",
+    "bulb_turn_FL",
+    "reflector_low_R",
+    "bulb_low_R",
+    "lens_low_R",
+    "reflector_high_R",
+    "bulb_high_R",
+    "lens_high_R",
+    "lens_turn_FR",
+    "bulb_turn_FR"
+   ]
+  },
+  "p_tow_gear": {
+   "head": [
+    1.7630000114440918,
+    0.0,
+    1.0
+   ],
+   "parent": "p_front_bumper",
+   "kind": "part",
+   "meshes": [
+    "tow_gear"
+   ]
+  },
+  "p_skid_plate": {
+   "head": [
+    1.1800000667572021,
+    0.0,
+    0.9000000357627869
+   ],
+   "parent": "p_front_bumper",
+   "kind": "part",
+   "meshes": [
+    "skid_plate"
+   ]
+  },
+  "p_rear_crossmember": {
+   "head": [
+    -6.1399993896484375,
+    0.0,
+    0.9199999570846558
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "rear_crossmember",
+    "lens_stop_L",
+    "bulb_stop_L",
+    "lens_turn_RL",
+    "bulb_turn_RL",
+    "lens_stop_R",
+    "bulb_stop_R",
+    "lens_turn_RR",
+    "bulb_turn_RR"
+   ]
+  },
+  "p_hitch": {
+   "head": [
+    -6.607000350952148,
+    0.0,
+    0.9800000190734863
+   ],
+   "parent": "p_rear_crossmember",
+   "kind": "part",
+   "meshes": [
+    "hitch"
+   ]
+  },
+  "p_mudflap_L": {
+   "head": [
+    -6.090000152587891,
+    1.0,
+    0.8300000429153442
+   ],
+   "parent": "p_rear_crossmember",
+   "kind": "part",
+   "meshes": [
+    "mudflap_L"
+   ]
+  },
+  "p_mudflap_hanger_L": {
+   "head": [
+    -6.1700005531311035,
+    1.0,
+    1.2400001287460327
+   ],
+   "parent": "p_rear_crossmember",
+   "kind": "part",
+   "meshes": [
+    "mudflap_hanger_L"
+   ]
+  },
+  "p_mudflap_R": {
+   "head": [
+    -6.090000152587891,
+    -1.0,
+    0.8300000429153442
+   ],
+   "parent": "p_rear_crossmember",
+   "kind": "part",
+   "meshes": [
+    "mudflap_R"
+   ]
+  },
+  "p_mudflap_hanger_R": {
+   "head": [
+    -6.1700005531311035,
+    -1.0,
+    1.2400001287460327
+   ],
+   "parent": "p_rear_crossmember",
+   "kind": "part",
+   "meshes": [
+    "mudflap_hanger_R"
+   ]
+  },
+  "cab": {
+   "head": [
+    0.15,
+    0.0,
+    1.15
+   ],
+   "parent": "frame",
+   "kind": "mechanism",
+   "note": "crew cab on its mounts; everything inside is its child",
+   "meshes": [
+    "cab_shell",
+    "cab_glass",
+    "reflector_dome",
+    "bulb_dome",
+    "lens_dome"
+   ]
+  },
+  "p_front_louvres": {
+   "head": [
+    1.5869998931884766,
+    0.0,
+    1.5699998140335083
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "front_louvres"
+   ]
+  },
+  "p_brand_bar": {
+   "head": [
+    1.5980000495910645,
+    0.0,
+    1.7549999952316284
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "brand_bar"
+   ]
+  },
+  "p_brand_letters": {
+   "head": [
+    1.6100000143051147,
+    -0.001065671443939209,
+    1.760124921798706
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "brand_letters"
+   ]
+  },
+  "p_roof_hatches": {
+   "head": [
+    -0.1889999508857727,
+    0.0,
+    2.6089999675750732
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "roof_hatches"
+   ]
+  },
+  "p_roof_gutter": {
+   "head": [
+    -0.042499929666519165,
+    0.0,
+    2.5225000381469727
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "roof_gutter"
+   ]
+  },
+  "p_door_furniture": {
+   "head": [
+    0.04000003635883331,
+    0.0,
+    1.880000114440918
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "door_furniture"
+   ]
+  },
+  "p_cab_step_L": {
+   "head": [
+    -0.824999988079071,
+    1.159999966621399,
+    0.7800000309944153
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "cab_step_L"
+   ]
+  },
+  "p_mirror_L": {
+   "head": [
+    1.3533215522766113,
+    1.2377822399139404,
+    2.311936378479004
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "mirror_L"
+   ]
+  },
+  "p_corner_lamp_L": {
+   "head": [
+    1.5499999523162842,
+    1.1549999713897705,
+    1.9299999475479126
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "corner_lamp_L",
+    "reflector_park_L",
+    "bulb_park_L",
+    "lens_park_L"
+   ]
+  },
+  "wiper_L": {
+   "head": [
+    1.5047999620437622,
+    0.5199999809265137,
+    1.9850000143051147
+   ],
+   "parent": "cab",
+   "kind": "mechanism",
+   "axis": [
+    0.6250000000000002,
+    0,
+    0.2250000000000001
+   ],
+   "limits": {
+    "sweep_deg": [
+     0,
+     80
+    ]
+   },
+   "note": "wiper: sweep about the screen normal",
+   "meshes": [
+    "wiper_L_arm"
+   ]
+  },
+  "p_cab_step_R": {
+   "head": [
+    -0.824999988079071,
+    -1.1599998474121094,
+    0.7800000309944153
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "cab_step_R"
+   ]
+  },
+  "p_mirror_R": {
+   "head": [
+    1.3533215522766113,
+    -1.2377822399139404,
+    2.311936378479004
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "mirror_R"
+   ]
+  },
+  "p_corner_lamp_R": {
+   "head": [
+    1.5499999523162842,
+    -1.1549999713897705,
+    1.9299999475479126
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "corner_lamp_R",
+    "reflector_park_R",
+    "bulb_park_R",
+    "lens_park_R"
+   ]
+  },
+  "wiper_R": {
+   "head": [
+    1.5047999620437622,
+    -0.5199999809265137,
+    1.9850000143051147
+   ],
+   "parent": "cab",
+   "kind": "mechanism",
+   "axis": [
+    0.6250000000000002,
+    0,
+    0.2250000000000001
+   ],
+   "limits": {
+    "sweep_deg": [
+     0,
+     80
+    ]
+   },
+   "note": "wiper: sweep about the screen normal",
+   "meshes": [
+    "wiper_R_arm"
+   ]
+  },
+  "p_beacon": {
+   "head": [
+    1.1699999570846558,
+    0.30000001192092896,
+    2.6599998474121094
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "beacon"
+   ]
+  },
+  "p_fender_1L": {
+   "head": [
+    0.0074093639850616455,
+    0.9800000190734863,
+    1.0784648656845093
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "fender_1L"
+   ]
+  },
+  "p_fender_1R": {
+   "head": [
+    0.0074093639850616455,
+    -0.9800000190734863,
+    1.0784648656845093
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "fender_1R"
+   ]
+  },
+  "p_fender_2L": {
+   "head": [
+    -1.7071608304977417,
+    0.9800000190734863,
+    1.1201306581497192
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "fender_2L"
+   ]
+  },
+  "p_fender_2R": {
+   "head": [
+    -1.7071608304977417,
+    -0.9800000190734863,
+    1.1201306581497192
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "fender_2R"
+   ]
+  },
+  "p_side_skirt_L": {
+   "head": [
+    0.3149999678134918,
+    1.1575000286102295,
+    1.1449999809265137
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "side_skirt_L"
+   ]
+  },
+  "p_side_skirt_R": {
+   "head": [
+    0.3149999678134918,
+    -1.1575000286102295,
+    1.1449999809265137
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "side_skirt_R"
+   ]
+  },
+  "p_cab_mounts": {
+   "head": [
+    0.1000000387430191,
+    0.0,
+    1.1549999713897705
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "cab_mounts"
+   ]
+  },
+  "p_cab_floor": {
+   "head": [
+    0.12999999523162842,
+    0.0,
+    1.5374999046325684
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "cab_floor"
+   ]
+  },
+  "p_engine_cover": {
+   "head": [
+    0.5600000619888306,
+    0.0,
+    1.4674999713897705
+   ],
+   "parent": "p_cab_floor",
+   "kind": "part",
+   "meshes": [
+    "engine_cover"
+   ]
+  },
+  "p_seats": {
+   "head": [
+    -0.33000004291534424,
+    0.0,
+    1.807499885559082
+   ],
+   "parent": "p_cab_floor",
+   "kind": "part",
+   "meshes": [
+    "seats"
+   ]
+  },
+  "p_dashboard": {
+   "head": [
+    1.2858588695526123,
+    -0.002499997615814209,
+    1.6800000667572021
+   ],
+   "parent": "p_cab_floor",
+   "kind": "part",
+   "meshes": [
+    "dashboard",
+    "instrument_faces",
+    "instrument_bezels",
+    "tell_turn_left",
+    "tell_ring_turn_left",
+    "tell_lights",
+    "tell_ring_lights",
+    "tell_high_beam",
+    "tell_ring_high_beam",
+    "tell_oil",
+    "tell_ring_oil",
+    "tell_charge",
+    "tell_ring_charge",
+    "tell_park_brake",
+    "tell_ring_park_brake",
+    "tell_air_front",
+    "tell_ring_air_front",
+    "tell_diff_lock",
+    "tell_ring_diff_lock",
+    "switch_lights",
+    "switch_fog",
+    "switch_wiper",
+    "switch_hazard",
+    "switch_ignition",
+    "switch_starter",
+    "fuse_covers"
+   ]
+  },
+  "needle_speed": {
+   "head": [
+    1.1347202062606812,
+    0.5849999785423279,
+    1.8378181457519531
+   ],
+   "parent": "cab",
+   "kind": "mechanism",
+   "axis": [
+    -0.9138115644454956,
+    0.0,
+    0.40613844990730286
+   ],
+   "limits": {
+    "sweep_deg": [
+     -270.0,
+     0
+    ]
+   },
+   "note": "gauge needle: 0 = minimum (0), -270 deg = maximum (90)",
+   "meshes": [
+    "needle_speed_pointer"
+   ]
+  },
+  "needle_tacho": {
+   "head": [
+    1.1367508172988892,
+    0.925000011920929,
+    1.8423871994018555
+   ],
+   "parent": "cab",
+   "kind": "mechanism",
+   "axis": [
+    -0.9138115644454956,
+    0.0,
+    0.40613844990730286
+   ],
+   "limits": {
+    "sweep_deg": [
+     -270.0,
+     0
+    ]
+   },
+   "note": "gauge needle: 0 = minimum (0), -270 deg = maximum (30)",
+   "meshes": [
+    "needle_tacho_pointer"
+   ]
+  },
+  "needle_air": {
+   "head": [
+    1.1123825311660767,
+    0.7149999737739563,
+    1.7875585556030273
+   ],
+   "parent": "cab",
+   "kind": "mechanism",
+   "axis": [
+    -0.9138115644454956,
+    0.0,
+    0.40613844990730286
+   ],
+   "limits": {
+    "sweep_deg": [
+     -180.0,
+     0
+    ]
+   },
+   "note": "gauge needle: 0 = minimum (0), -180 deg = maximum (10)",
+   "meshes": [
+    "needle_air_pointer"
+   ]
+  },
+  "needle_oil": {
+   "head": [
+    1.1123825311660767,
+    0.800000011920929,
+    1.7875585556030273
+   ],
+   "parent": "cab",
+   "kind": "mechanism",
+   "axis": [
+    -0.9138115644454956,
+    0.0,
+    0.40613844990730286
+   ],
+   "limits": {
+    "sweep_deg": [
+     -180.0,
+     0
+    ]
+   },
+   "note": "gauge needle: 0 = minimum (0), -180 deg = maximum (10)",
+   "meshes": [
+    "needle_oil_pointer"
+   ]
+  },
+  "p_steering_column": {
+   "head": [
+    1.0897986888885498,
+    0.7600000500679016,
+    1.6064555644989014
+   ],
+   "parent": "p_cab_floor",
+   "kind": "part",
+   "meshes": [
+    "steering_column"
+   ]
+  },
+  "steering_wheel": {
+   "head": [
+    0.8299999833106995,
+    0.7599999904632568,
+    2.0299999713897705
+   ],
+   "parent": "cab",
+   "kind": "mechanism",
+   "axis": [
+    -0.5591928958892822,
+    0.0,
+    0.8290375471115112
+   ],
+   "limits": {
+    "turns": 5.5
+   },
+   "note": "steering wheel: rotate about `axis`",
+   "meshes": [
+    "steering_wheel_rim"
+   ]
+  },
+  "gear_lever": {
+   "head": [
+    0.9800000190734863,
+    0.36000001430511475,
+    1.7400000095367432
+   ],
+   "parent": "cab",
+   "kind": "mechanism",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "limits": {
+    "fore_deg": [
+     -9,
+     9
+    ],
+    "side_deg": [
+     -7,
+     7
+    ]
+   },
+   "note": "gear lever: pivots in its boot on the engine cover",
+   "meshes": [
+    "gear_lever_stick"
+   ]
+  },
+  "handbrake": {
+   "head": [
+    1.1318771839141846,
+    1.0049999952316284,
+    1.8117238283157349
+   ],
+   "parent": "cab",
+   "kind": "mechanism",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "limits": {
+    "pull_deg": [
+     0,
+     40
+    ]
+   },
+   "note": "parking-brake valve lever on the console",
+   "meshes": [
+    "handbrake_lever"
+   ]
+  },
+  "pedal_clutch": {
+   "head": [
+    1.46,
+    0.92,
+    1.52
+   ],
+   "parent": "cab",
+   "kind": "mechanism",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "limits": {
+    "press_deg": [
+     0,
+     22
+    ]
+   },
+   "note": "pedal: hinged at the top",
+   "meshes": [
+    "pedal_clutch_arm"
+   ]
+  },
+  "pedal_brake": {
+   "head": [
+    1.46,
+    0.66,
+    1.52
+   ],
+   "parent": "cab",
+   "kind": "mechanism",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "limits": {
+    "press_deg": [
+     0,
+     22
+    ]
+   },
+   "note": "pedal: hinged at the top",
+   "meshes": [
+    "pedal_brake_arm"
+   ]
+  },
+  "pedal_throttle": {
+   "head": [
+    1.46,
+    0.54,
+    1.52
+   ],
+   "parent": "cab",
+   "kind": "mechanism",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "limits": {
+    "press_deg": [
+     0,
+     22
+    ]
+   },
+   "note": "pedal: hinged at the top",
+   "meshes": [
+    "pedal_throttle_arm"
+   ]
+  },
+  "p_cab_overhead": {
+   "head": [
+    -0.05000004172325134,
+    0.0,
+    2.4670000076293945
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "cab_overhead"
+   ]
+  },
+  "p_spare_carrier": {
+   "head": [
+    -1.4600000381469727,
+    0.0,
+    1.5450000762939453
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "spare_carrier"
+   ]
+  },
+  "p_spare": {
+   "head": [
+    -1.459999918937683,
+    0.0,
+    1.820000171661377
+   ],
+   "parent": "p_spare_carrier",
+   "kind": "part",
+   "meshes": [
+    "spare"
+   ]
+  },
+  "bed": {
+   "head": [
+    -4.15,
+    0,
+    1.5
+   ],
+   "parent": "frame",
+   "kind": "mechanism",
+   "note": "cargo body (fixed)",
+   "meshes": [
+    "bed_floor"
+   ]
+  },
+  "p_bed_boards": {
+   "head": [
+    -4.149999618530273,
+    0.0,
+    2.009999990463257
+   ],
+   "parent": "bed",
+   "kind": "part",
+   "meshes": [
+    "bed_boards"
+   ]
+  },
+  "tailgate": {
+   "head": [
+    -6.65,
+    0,
+    1.5
+   ],
+   "parent": "bed",
+   "kind": "mechanism",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "limits": {
+    "open_deg": [
+     0,
+     180
+    ]
+   },
+   "note": "tailgate: hinged along its bottom edge",
+   "meshes": [
+    "tailgate_boards"
+   ]
+  },
+  "p_brand_letters_rear": {
+   "head": [
+    -6.723999500274658,
+    0.0009381771087646484,
+    2.0585098266601562
+   ],
+   "parent": "tailgate",
+   "kind": "part",
+   "meshes": [
+    "brand_letters_rear"
+   ]
+  },
+  "p_tilt_bows": {
+   "head": [
+    -4.169999599456787,
+    0.0,
+    2.6684999465942383
+   ],
+   "parent": "bed",
+   "kind": "part",
+   "meshes": [
+    "tilt_bows"
+   ]
+  },
+  "p_tilt_canvas": {
+   "head": [
+    -4.170000076293945,
+    0.0,
+    2.672499895095825
+   ],
+   "parent": "bed",
+   "kind": "part",
+   "meshes": [
+    "tilt_canvas"
+   ]
+  }
+ }
+}

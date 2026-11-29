@@ -1,0 +1,214 @@
+{
+ "frame": "+X forward, +Y left, +Z up, metres",
+ "note": "lens_<id> is the glass, bulb_<id> the filament",
+ "lamps": [
+  {
+   "id": "low_L",
+   "function": "low",
+   "lens": "lens_low_L",
+   "bulb": "bulb_low_L",
+   "position": [
+    1.592,
+    1.09,
+    1.105
+   ],
+   "facing": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "high_L",
+   "function": "high",
+   "lens": "lens_high_L",
+   "bulb": "bulb_high_L",
+   "position": [
+    1.592,
+    0.86,
+    1.105
+   ],
+   "facing": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "turn_FL",
+   "function": "turn",
+   "lens": "lens_turn_FL",
+   "bulb": "bulb_turn_FL",
+   "position": [
+    1.6125,
+    0.66,
+    1.105
+   ],
+   "facing": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "low_R",
+   "function": "low",
+   "lens": "lens_low_R",
+   "bulb": "bulb_low_R",
+   "position": [
+    1.592,
+    -1.09,
+    1.105
+   ],
+   "facing": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "high_R",
+   "function": "high",
+   "lens": "lens_high_R",
+   "bulb": "bulb_high_R",
+   "position": [
+    1.592,
+    -0.86,
+    1.105
+   ],
+   "facing": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "turn_FR",
+   "function": "turn",
+   "lens": "lens_turn_FR",
+   "bulb": "bulb_turn_FR",
+   "position": [
+    1.6125,
+    -0.66,
+    1.105
+   ],
+   "facing": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "stop_L",
+   "function": "stop",
+   "lens": "lens_stop_L",
+   "bulb": "bulb_stop_L",
+   "position": [
+    -6.3725,
+    0.99,
+    1.1
+   ],
+   "facing": [
+    -1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "turn_RL",
+   "function": "turn",
+   "lens": "lens_turn_RL",
+   "bulb": "bulb_turn_RL",
+   "position": [
+    -6.3725,
+    0.83,
+    1.1
+   ],
+   "facing": [
+    -1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "stop_R",
+   "function": "stop",
+   "lens": "lens_stop_R",
+   "bulb": "bulb_stop_R",
+   "position": [
+    -6.3725,
+    -0.99,
+    1.1
+   ],
+   "facing": [
+    -1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "turn_RR",
+   "function": "turn",
+   "lens": "lens_turn_RR",
+   "bulb": "bulb_turn_RR",
+   "position": [
+    -6.3725,
+    -0.83,
+    1.1
+   ],
+   "facing": [
+    -1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "park_L",
+   "function": "park",
+   "lens": "lens_park_L",
+   "bulb": "bulb_park_L",
+   "position": [
+    1.614,
+    1.16,
+    1.93
+   ],
+   "facing": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "park_R",
+   "function": "park",
+   "lens": "lens_park_R",
+   "bulb": "bulb_park_R",
+   "position": [
+    1.614,
+    -1.16,
+    1.93
+   ],
+   "facing": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "dome",
+   "function": "dome",
+   "lens": "lens_dome",
+   "bulb": "bulb_dome",
+   "position": [
+    0.85,
+    0.62,
+    2.533
+   ],
+   "facing": [
+    0.0,
+    0.0,
+    -1.0
+   ]
+  }
+ ]
+}
