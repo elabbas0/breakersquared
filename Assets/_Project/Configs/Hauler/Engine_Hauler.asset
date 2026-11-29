@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1a8bd8becf2c8f77fe37fb7af25732b7, type: 3}
+  m_Name: Engine_Hauler
+  m_EditorClassIdentifier: Breaker.Vehicle::Breaker.Vehicle.EngineConfig
+  Params:
+    TorqueCurve:
+      XMax: 3000
+      Values:
+      - 300
+      - 520
+      - 700
+      - 820
+      - 890
+      - 912
+      - 912
+      - 880
+      - 820
+      - 760
+      - 640
+      - 300
+      - 0
+    FrictionCurve:
+      XMax: 3000
+      Values:
+      - 150
+      - 70
+      - 62
+      - 66
+      - 72
+      - 80
+      - 90
+      - 102
+      - 116
+      - 132
+      - 150
+      - 170
+      - 190
+    Inertia: 2.6
+    IdleRpm: 620
+    StallRpm: 280
+    LimiterRpm: 2550
+    StarterTorque: 520
+    StarterNoLoadRpm: 240
+    CatchRpm: 150
+    IdleGainP: 2.2
+    IdleGainI: 1.4
+    IdleMaxThrottle: 0.4

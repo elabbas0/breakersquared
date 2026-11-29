@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 55529e3b0c0cb526070f00d00e8a20a6, type: 3}
+  m_Name: Suspension_HaulerFront
+  m_EditorClassIdentifier: Breaker.Vehicle::Breaker.Vehicle.SuspensionConfig
+  Params:
+    Travel: 0.26
+    UnsprungMass: 290
+    SpringRate: 180000
+    Preload: 3500
+    BumpDamping: 9000
+    ReboundDamping: 16000
+    DamperKneeSpeed: 0.25
+    DamperFastRatio: 0.45
+    BumpStopLength: 0.05
+    BumpStopStiffness: 1800000
+    AntiRollStiffness: 30000

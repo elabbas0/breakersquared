@@ -73,7 +73,7 @@ namespace Breaker.Vehicle
                     State = () => Net.PeerIn(s) >= 0 ? "state.occupied" : door != null ? (door.IsOpen ? "state.open" : "state.closed") : null,
                     Usable = () => Net.PeerIn(s) < 0,
                     PrimaryKey = seat == 0 ? "act.drive" : "act.ride", PrimaryHint = "F",
-                    Primary = () => { if (Player != null) { if (door != null) Parts.Set(door, false); Player.Enter(Net, s); } },
+                    Primary = () => { if (Player != null) Player.Enter(Net, s); },      // the door is worked by PlayerRig once the seat is really taken
                 };
                 if (door != null)
                 {

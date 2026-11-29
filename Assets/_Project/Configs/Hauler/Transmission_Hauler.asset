@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 87f115476d11e24234592234ad096915, type: 3}
+  m_Name: Transmission_Hauler
+  m_EditorClassIdentifier: Breaker.Vehicle::Breaker.Vehicle.TransmissionConfig
+  Params:
+    Type: 0
+    ForwardRatios:
+    - 7.82
+    - 4.03
+    - 2.5
+    - 1.53
+    - 1
+    ReverseRatio: 7.38
+    FinalDrive: 5.98801
+    ClutchMaxTorque: 1700
+    ClutchEngagedPedal: 0.15
+    ClutchDisengagedPedal: 0.8
+    ShiftClutchThreshold: 0.6
+    ShiftTime: 0.55
+    MinTimeBetweenShifts: 1
+    UpshiftRpmLight: 1500
+    UpshiftRpmFull: 2300
+    DownshiftRpmLight: 900
+    DownshiftRpmFull: 1400
+    ConverterStallRpm: 1400
+    ConverterStallTorqueRatio: 2
+    ConverterCouplingPoint: 0.85
+    LockupMinGear: 3
+    LockupCapacity: 2000

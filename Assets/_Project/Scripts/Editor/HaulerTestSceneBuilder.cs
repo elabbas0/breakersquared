@@ -13,7 +13,7 @@ namespace Breaker.EditorTools
     /// mud), lays out a small proving ground with a mud pit, and drops a camera-only player beside the door.
     /// Menu: Breaker ▸ Hauler ▸ Build Test Scene. Config assets are kept if they already exist.
     /// </summary>
-    public static class HaulerTestSceneBuilder
+    public static partial class HaulerTestSceneBuilder
     {
         private const string Root = "Assets/_Project";
         public static string ModelPath => T.ModelPath;
@@ -42,6 +42,7 @@ namespace Breaker.EditorTools
             public Vector3 ExhaustOutlet, ExhaustDirection, EnginePosition;
             public float ColumnTiltDeg, SpeedoMaxKmh, TachoMaxRpm = 3000f;
             public float HubHeight = 0.590f;                 // laden hub height the model is built at
+            public float WheelScale = 1f;                    // tyres fitted, against the tyres the model is drawn with
             public Vector2 UpshiftRpm = new Vector2(1500f, 2200f), DownshiftRpm = new Vector2(850f, 1050f);
             public Vector3 NeedleAxis;
             public VehicleParts.Spec[] Parts = new VehicleParts.Spec[0];     // what opens (bone, name, hinge axis in vehicle space, angle, seat)
@@ -103,7 +104,7 @@ namespace Breaker.EditorTools
                 ("Col_Bumper", new Vector3(0f, 0.70f, 0.84f), new Vector3(1.80f, 0.28f, 0.12f)),
             },
             ExhaustOutlet = new Vector3(0.80f, 0.50f, -3.70f), ExhaustDirection = new Vector3(0.8f, -0.3f, -0.5f), EnginePosition = new Vector3(0f, 0.9f, 0.1f),
-            ColumnTiltDeg = 62f, SpeedoMaxKmh = 180f, TachoMaxRpm = 6000f, NeedleAxis = new Vector3(0f, -0.177f, 0.984f), HubHeight = 0.380f,
+            ColumnTiltDeg = 62f, SpeedoMaxKmh = 180f, TachoMaxRpm = 6000f, NeedleAxis = new Vector3(0f, -0.177f, 0.984f), HubHeight = 0.380f, WheelScale = BanzTyreRadius / BanzModelTyreRadius,
             UpshiftRpm = new Vector2(1900f, 3500f), DownshiftRpm = new Vector2(1100f, 1500f),
             Parts = new[]
             {
@@ -132,7 +133,10 @@ namespace Breaker.EditorTools
         }
 
         /// <summary>Builds everything without asking anything (used by the menu item and by CI). Returns false on failure.</summary>
-        public static bool BuildScene()
+        public static bool BuildScene() => BuildScene(ScenePath, false);
+
+        /// <summary>Builds the trucks and a scene round them: the proving ground, or (<paramref name="jungle"/>) the jungle demo map.</summary>
+        public static bool BuildScene(string scenePath, bool jungle)
         {
             T = Forilla;
             if (!File.Exists(ModelPath))
@@ -164,23 +168,25 @@ namespace Breaker.EditorTools
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
                 Light sun = Object.FindFirstObjectByType<Light>();
                 foreach (var oldVolume in Object.FindObjectsByType<UnityEngine.Rendering.Volume>(FindObjectsSortMode.None)) Object.DestroyImmediate(oldVolume.gameObject);
-                HaulerLighting.Build(sun != null && sun.type == LightType.Directional ? sun : null, GenDir);
-                BuildGround(surf);
+                HaulerLighting.Build(sun != null && sun.type == LightType.Directional ? sun : null, jungle ? MapDir + "/" + MapName : GenDir);      // each scene its own sky profile: the builder replaces the file
+                if (jungle) BuildJungle(surf); else BuildGround(surf);
 
                 var trucks = new List<Breaker.Net.NetVehicle>();
                 for (int k = 0; k < prefabs.Count; k++)                         // parked side by side, six metres apart
                 {
                     var go = (GameObject)PrefabUtility.InstantiatePrefab(prefabs[k].prefab);
-                    go.transform.SetPositionAndRotation(new Vector3(-6f * k, 0.05f, 0f), Quaternion.identity);
+                    go.transform.SetPositionAndRotation(jungle ? JungleSpawn(k) : new Vector3(-6f * k, 0.05f, 0f), Quaternion.identity);
                     trucks.Add(go.GetComponent<Breaker.Net.NetVehicle>());
                 }
                 SetupPlayer(trucks);
+                if (jungle) { GameObject pl = GameObject.Find("Player"); if (pl != null) pl.transform.position = JungleSpawn(-1); }
+                if (jungle && WorldMode) WorldPlacePlayer();
 
                 EditorUtility.DisplayProgressBar("breaker²", "Saving", 0.95f);
-                EditorSceneManager.SaveScene(scene, ScenePath);
-                AddSceneToBuild(ScenePath);
+                EditorSceneManager.SaveScene(scene, scenePath);
+                if (jungle) AppendSceneToBuild(scenePath); else AddSceneToBuild(scenePath);
                 AssetDatabase.SaveAssets();
-                Debug.Log($"[breaker²] Built {ScenePath} with {prefabs.Count} truck(s). Press Play, walk to a door and press F. Two players: docs/MULTIPLAYER.md.");
+                Debug.Log($"[breaker²] Built {scenePath} with {prefabs.Count} truck(s). Press Play, walk to a door and press F. Two players: docs/MULTIPLAYER.md.");
                 return true;
             }
             finally
@@ -206,6 +212,51 @@ namespace Breaker.EditorTools
             string parent = Path.GetDirectoryName(path).Replace('\\', '/');
             if (!string.IsNullOrEmpty(parent) && !AssetDatabase.IsValidFolder(parent)) EnsureFolder(parent);
             AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
+        }
+
+        /// <summary>Like <see cref="LoadOrCreate{T}"/>, but the values in code always win: for a vehicle whose set-up is still being worked out here.</summary>
+        private static T LoadAndSet<T>(string path, System.Action<T> init) where T : ScriptableObject
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (existing == null) return LoadOrCreate(path, init);
+            init(existing);
+            EditorUtility.SetDirty(existing);
+            return existing;
+        }
+
+        /// <summary>
+        /// A high-lift jack strapped along the roof, left side: the steel bar with its holes, the foot, the lifting
+        /// mechanism and its handle, on two brackets. Made of primitives; it is for looking at.
+        /// </summary>
+        private static void AddRoofJack(Transform root, Transform carrier)
+        {
+            Material steel = Mat("M_JackSteel", new Color(0.20f, 0.20f, 0.21f), 0.45f);
+            Material red = Mat("M_JackRed", new Color(0.55f, 0.05f, 0.04f), 0.4f);
+            Material black = Mat("M_JackBlack", new Color(0.03f, 0.03f, 0.032f), 0.3f);
+            var jack = new GameObject("RoofJack").transform;
+            jack.SetParent(root, false);
+            jack.localPosition = new Vector3(-0.52f, 2.115f, -2.35f);      // on the raised roof, behind the cab, bar lying fore and aft
+            void Part(string name, PrimitiveType type, Vector3 at, Vector3 euler, Vector3 scale, Material mat)
+            {
+                GameObject go = GameObject.CreatePrimitive(type);
+                go.name = name;
+                Object.DestroyImmediate(go.GetComponent<Collider>());
+                go.transform.SetParent(jack, false);
+                go.transform.localPosition = at;
+                go.transform.localEulerAngles = euler;
+                go.transform.localScale = scale;
+                go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            }
+            Part("Bracket_Front", PrimitiveType.Cube, new Vector3(0f, 0.00f, 0.45f), Vector3.zero, new Vector3(0.16f, 0.05f, 0.05f), black);
+            Part("Bracket_Rear", PrimitiveType.Cube, new Vector3(0f, 0.00f, -0.45f), Vector3.zero, new Vector3(0.16f, 0.05f, 0.05f), black);
+            Part("Bar", PrimitiveType.Cube, new Vector3(0f, 0.05f, 0f), Vector3.zero, new Vector3(0.028f, 0.055f, 1.22f), steel);
+            Part("Foot", PrimitiveType.Cube, new Vector3(0f, 0.05f, -0.625f), Vector3.zero, new Vector3(0.11f, 0.17f, 0.03f), red);
+            Part("TopClamp", PrimitiveType.Cube, new Vector3(0f, 0.05f, 0.60f), Vector3.zero, new Vector3(0.06f, 0.09f, 0.05f), red);
+            Part("Mechanism", PrimitiveType.Cube, new Vector3(0f, 0.055f, -0.33f), Vector3.zero, new Vector3(0.07f, 0.11f, 0.17f), red);
+            Part("Nose", PrimitiveType.Cube, new Vector3(0.055f, 0.03f, -0.36f), Vector3.zero, new Vector3(0.09f, 0.035f, 0.07f), red);
+            Part("Handle", PrimitiveType.Cylinder, new Vector3(0.045f, 0.075f, 0.06f), new Vector3(90f, 0f, 0f), new Vector3(0.03f, 0.42f, 0.03f), steel);
+            Part("HandleGrip", PrimitiveType.Cylinder, new Vector3(0.045f, 0.075f, 0.42f), new Vector3(90f, 0f, 0f), new Vector3(0.036f, 0.07f, 0.036f), black);
+            jack.SetParent(carrier, true);                                  // rides with the body it is strapped to
         }
 
         private static T LoadOrCreate<T>(string path, System.Action<T> init) where T : ScriptableObject
@@ -265,6 +316,126 @@ namespace Breaker.EditorTools
                 s.DebugColor = color;
             });
 
+        // ------------------------------------------------------------------ mud you can read as mud
+
+        private static float TileNoise(float u, float v, int period, int seed)
+        {
+            // Value noise that repeats every `period` cells, so the texture tiles.
+            float x = u * period, y = v * period;
+            int x0 = Mathf.FloorToInt(x), y0 = Mathf.FloorToInt(y);
+            float fx = x - x0, fy = y - y0;
+            fx = fx * fx * (3f - 2f * fx);
+            fy = fy * fy * (3f - 2f * fy);
+            float H(int ix, int iy)
+            {
+                int n = (((ix % period) + period) % period) * 374761393 + (((iy % period) + period) % period) * 668265263 + seed * 144665;
+                n = (n ^ (n >> 13)) * 1274126177;
+                return ((n ^ (n >> 16)) & 0xFFFF) / 65535f;
+            }
+            return Mathf.Lerp(Mathf.Lerp(H(x0, y0), H(x0 + 1, y0), fx), Mathf.Lerp(H(x0, y0 + 1), H(x0 + 1, y0 + 1), fx), fy);
+        }
+
+        /// <summary>
+        /// The three maps every mud material shares, made once: colour (mottled, darker where it is wet), normal
+        /// (clods and hollows) and mask (alpha = smoothness: standing water in the hollows shines, the clods do not).
+        /// </summary>
+        private static void MudTextures(out Texture2D colour, out Texture2D normal, out Texture2D mask)
+        {
+            string dir = GenDir + "/Textures";
+            EnsureFolder(dir);
+            string cPath = dir + "/Mud_Colour_v2.png", nPath = dir + "/Mud_Normal_v2.png", mPath = dir + "/Mud_Mask_v2.png";
+            if (!File.Exists(cPath) || !File.Exists(nPath) || !File.Exists(mPath))
+            {
+                const int n = 512;
+                var h = new float[n * n];
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float u = x / (float)n, v = y / (float)n;
+                        float big = TileNoise(u, v, 4, 1), mid = TileNoise(u, v, 11, 2), small = TileNoise(u, v, 29, 3), grit = TileNoise(u, v, 83, 4);
+                        // Clods: ridged where the mid noise crosses its middle, sitting on slow swells.
+                        float ridge = 1f - Mathf.Abs(mid * 2f - 1f);
+                        h[y * n + x] = Mathf.Clamp01(0.42f * big + 0.30f * ridge * ridge + 0.20f * small + 0.08f * grit);
+                    }
+                var cPx = new Color32[n * n];
+                var nPx = new Color32[n * n];
+                var mPx = new Color32[n * n];
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float c = h[y * n + x];
+                        float dx = h[y * n + (x + 1) % n] - h[y * n + (x + n - 1) % n], dy = h[((y + 1) % n) * n + x] - h[((y + n - 1) % n) * n + x];
+                        Vector3 nrm = new Vector3(-dx * 5f, -dy * 5f, 1f).normalized;
+                        float wet = 1f - Mathf.SmoothStep(0.20f, 0.36f, c);                    // only the deepest hollows hold water
+                        float tone = Mathf.Lerp(0.62f, 1.12f, c) * Mathf.Lerp(1f, 0.78f, wet);  // wet mud is darker
+                        byte g = (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(tone * 0.78f));
+                        cPx[y * n + x] = new Color32(g, g, g, 255);
+                        nPx[y * n + x] = new Color32((byte)Mathf.RoundToInt((nrm.x * 0.5f + 0.5f) * 255f), (byte)Mathf.RoundToInt((nrm.y * 0.5f + 0.5f) * 255f), (byte)Mathf.RoundToInt((nrm.z * 0.5f + 0.5f) * 255f), 255);
+                        float smooth = Mathf.Lerp(0.12f, 1f, wet);
+                        float ao = Mathf.Lerp(0.55f, 1f, Mathf.SmoothStep(0.2f, 0.7f, c));
+                        mPx[y * n + x] = new Color32(0, (byte)Mathf.RoundToInt(ao * 255f), 0, (byte)Mathf.RoundToInt(smooth * 255f));
+                    }
+                void Save(string path, Color32[] px)
+                {
+                    var t = new Texture2D(n, n, TextureFormat.RGBA32, false);
+                    t.SetPixels32(px);
+                    File.WriteAllBytes(path, t.EncodeToPNG());
+                    Object.DestroyImmediate(t);
+                }
+                Save(cPath, cPx); Save(nPath, nPx); Save(mPath, mPx);
+                AssetDatabase.ImportAsset(cPath); AssetDatabase.ImportAsset(nPath); AssetDatabase.ImportAsset(mPath);
+                if (AssetImporter.GetAtPath(nPath) is TextureImporter ni) { ni.textureType = TextureImporterType.NormalMap; ni.SaveAndReimport(); }
+                if (AssetImporter.GetAtPath(mPath) is TextureImporter mi) { mi.sRGBTexture = false; mi.SaveAndReimport(); }
+            }
+            colour = AssetDatabase.LoadAssetAtPath<Texture2D>(cPath);
+            normal = AssetDatabase.LoadAssetAtPath<Texture2D>(nPath);
+            mask = AssetDatabase.LoadAssetAtPath<Texture2D>(mPath);
+        }
+
+        /// <summary>
+        /// A mud material: the shared maps under a colour. <paramref name="wet"/> scales how much of it shines (1 = a
+        /// bog with water standing in it, 0.4 = a damp track, 0 = dried on); <paramref name="relief"/> is how deep the
+        /// clods read; <paramref name="tile"/> how many times the maps repeat across one UV unit.
+        /// </summary>
+        private static Material MudMaterial(string name, Color tint, float wet, float relief, float tile)
+        {
+            if (NatureAssetsPresent)
+            {
+                // A photograph of mud beats anything drawn by arithmetic. Its own colour is kept; the tint only leans it.
+                float top = Mathf.Max(0.001f, Mathf.Max(tint.r, Mathf.Max(tint.g, tint.b)));
+                Material photo = PhotoMud(name, new Color(tint.r / top * 0.78f, tint.g / top * 0.78f, tint.b / top * 0.78f), wet, tile * 0.75f);
+                if (photo != null) return photo;
+            }
+            string path = $"{GenDir}/Materials/{name}.mat";
+            Shader shader = Shader.Find("HDRP/Lit");
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                if (shader == null) return Mat(name, tint, 0.5f * wet);
+                m = new Material(shader) { name = name };
+                AssetDatabase.CreateAsset(m, path);
+            }
+            MudTextures(out Texture2D colour, out Texture2D normal, out Texture2D mask);
+            // The colour map is a grey mottle of about 0.6: lift the tint so the mud comes out the colour asked for.
+            m.SetColor("_BaseColor", new Color(tint.r * 1.6f, tint.g * 1.6f, tint.b * 1.6f, 1f));
+            m.SetTexture("_BaseColorMap", colour);
+            m.SetTexture("_NormalMap", normal);
+            m.SetFloat("_NormalScale", relief);
+            m.SetTexture("_MaskMap", mask);
+            m.SetFloat("_Metallic", 0f);
+            m.SetFloat("_Smoothness", 1f);
+            // Mud is matte. Even a bog only glints where water stands; it never mirrors the sky.
+            m.SetFloat("_SmoothnessRemapMin", Mathf.Lerp(0.04f, 0.12f, wet));
+            m.SetFloat("_SmoothnessRemapMax", Mathf.Lerp(0.10f, 0.62f, wet));
+            m.SetFloat("_AORemapMin", 0.5f);
+            m.SetFloat("_AORemapMax", 1f);
+            foreach (string map in new[] { "_BaseColorMap", "_NormalMap", "_MaskMap" }) m.SetTextureScale(map, new Vector2(tile, tile));
+            m.enableInstancing = true;
+            HaulerGlassMaterials.ValidateHdrp(m);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
         private static Material Mat(string name, Color color, float smoothness)
         {
             string path = $"{GenDir}/Materials/{name}.mat";
@@ -293,7 +464,7 @@ namespace Breaker.EditorTools
                 Ground = Mat("M_HardPack", new Color(0.36f, 0.31f, 0.25f), 0.12f),
                 Concrete = Mat("M_YardConcrete", new Color(0.52f, 0.52f, 0.5f), 0.2f),
                 MudFloor = Mat("M_MudFloor", new Color(0.10f, 0.075f, 0.05f), 0.3f),
-                MudTop = Mat("M_MudSurface", new Color(0.13f, 0.095f, 0.062f), 0.78f),
+                MudTop = MudMaterial("M_MudSurface", new Color(0.135f, 0.108f, 0.080f), 0.45f, 1.0f, 0.6f),
                 Clay2 = Mat("M_WetClay", new Color(0.30f, 0.21f, 0.14f), 0.55f),
                 Rock2 = Mat("M_Boulder", new Color(0.40f, 0.39f, 0.37f), 0.15f),
                 Log = Mat("M_Log", new Color(0.33f, 0.22f, 0.12f), 0.15f),
@@ -402,14 +573,17 @@ namespace Breaker.EditorTools
         }
 
         /// <summary>BANZ (Land Cruiser 78): 2.7 t on two rigid axles, a 4.2 l diesel six and a five-speed box.</summary>
+        // BANZ as fitted out for the mud: tyres two sizes up, and the body lifted to clear them.
+        private const float BanzModelTyreRadius = 0.403f, BanzTyreRadius = 0.462f, BanzLift = 0.05f;
+
         private static VehicleConfig CreateBanzConfig()
         {
             VehicleConfig hauler = CreateConfigs();
-            TireConfig tire = LoadOrCreate<TireConfig>(ConfigDir + "/Tire_Banz.asset", t =>
+            TireConfig tire = LoadAndSet<TireConfig>(ConfigDir + "/Tire_Banz.asset", t =>
             {
-                TireParams p = TireParams.HaulerOffroad;             // 7.50 R16 on the same carcass model
-                p.Radius = 0.403f; p.Width = 0.215f; p.RimRadius = 0.215f; p.ShoulderDrop = 0.006f; p.Mass = 32f;
-                p.RadialStiffness = 235000f; p.RadialDamping = 650f; p.RimStiffness = 2200000f; p.NominalLoad = 6500f;
+                TireParams p = TireParams.HaulerOffroad;             // 36x11.5 R16 mud tyres (the model is drawn on 7.50 R16: the rig scales the wheels to match)
+                p.Radius = BanzTyreRadius; p.Width = 0.285f; p.RimRadius = 0.245f; p.ShoulderDrop = 0.010f; p.Mass = 44f;
+                p.RadialStiffness = 215000f; p.RadialDamping = 750f; p.RimStiffness = 2200000f; p.NominalLoad = 7500f;
                 p.LowSpeedDamping = 26000f; p.PneumaticTrail = 0.03f; p.NominalPressure = 2.4f;
                 t.Params = p;
                 t.RadialSamples = 19;
@@ -418,13 +592,15 @@ namespace Breaker.EditorTools
                 t.SampleSphereRadius = 0.05f;
             });
             SuspensionParams sp = HaulerPresets.SuspensionFront;
-            sp.Travel = 0.19f; sp.UnsprungMass = 75f; sp.SpringRate = 42000f; sp.Preload = 1200f; sp.BumpDamping = 2600f; sp.ReboundDamping = 4600f;
-            sp.BumpStopLength = 0.04f; sp.BumpStopStiffness = 600000f; sp.AntiRollStiffness = 12000f;
+            // Long-travel set-up: softer springs that let each wheel follow the ground, dampers to match, and anti-roll
+            // bars slack enough for the axles to cross-articulate.
+            sp.Travel = 0.27f; sp.UnsprungMass = 88f; sp.SpringRate = 36000f; sp.Preload = 1200f; sp.BumpDamping = 3000f; sp.ReboundDamping = 5600f;
+            sp.BumpStopLength = 0.05f; sp.BumpStopStiffness = 600000f; sp.AntiRollStiffness = 5000f;
             SuspensionParams front = sp;
-            sp.UnsprungMass = 90f; sp.SpringRate = 52000f; sp.BumpDamping = 3000f; sp.ReboundDamping = 5200f; sp.AntiRollStiffness = 4000f;
+            sp.UnsprungMass = 104f; sp.SpringRate = 44000f; sp.BumpDamping = 3400f; sp.ReboundDamping = 6200f; sp.AntiRollStiffness = 2000f;
             SuspensionParams rear = sp;
-            SuspensionConfig frontCfg = LoadOrCreate<SuspensionConfig>(ConfigDir + "/Suspension_BanzFront.asset", c => c.Params = front);
-            SuspensionConfig rearCfg = LoadOrCreate<SuspensionConfig>(ConfigDir + "/Suspension_BanzRear.asset", c => c.Params = rear);
+            SuspensionConfig frontCfg = LoadAndSet<SuspensionConfig>(ConfigDir + "/Suspension_BanzFront.asset", c => c.Params = front);
+            SuspensionConfig rearCfg = LoadAndSet<SuspensionConfig>(ConfigDir + "/Suspension_BanzRear.asset", c => c.Params = rear);
             EngineConfig engine = LoadOrCreate<EngineConfig>(ConfigDir + "/Engine_Banz.asset", e =>
             {
                 EngineParams p = HaulerPresets.Engine;
@@ -434,20 +610,21 @@ namespace Breaker.EditorTools
                 p.Inertia = 0.42f; p.IdleRpm = 680f; p.StallRpm = 300f; p.LimiterRpm = 3950f; p.StarterTorque = 170f;
                 e.Params = p;
             });
-            TransmissionConfig trans = LoadOrCreate<TransmissionConfig>(ConfigDir + "/Transmission_Banz.asset", t =>
+            TransmissionConfig trans = LoadAndSet<TransmissionConfig>(ConfigDir + "/Transmission_Banz.asset", t =>
             {
                 TransmissionParams p = HaulerPresets.Transmission;
                 p.ForwardRatios = new[] { 4.84f, 2.62f, 1.52f, 1.00f, 0.85f };
-                p.ReverseRatio = 4.84f; p.FinalDrive = 4.30f; p.ClutchMaxTorque = 560f; p.ShiftTime = 0.35f; p.MinTimeBetweenShifts = 0.7f;
+                p.ReverseRatio = 4.84f; p.FinalDrive = 4.88f;        // regeared for the bigger tyres
+                 p.ClutchMaxTorque = 560f; p.ShiftTime = 0.35f; p.MinTimeBetweenShifts = 0.7f;
                 p.UpshiftRpmLight = 1900f; p.UpshiftRpmFull = 3500f; p.DownshiftRpmLight = 1100f; p.DownshiftRpmFull = 1700f;
                 t.Params = p;
             });
             DrivetrainParams drive = hauler.Drivetrain;
             drive.LowRangeRatio = 2.488f; drive.DrivelineDrag = 12f;
-            return LoadOrCreate<VehicleConfig>(ConfigDir + "/Vehicle_Banz.asset", v =>
+            return LoadAndSet<VehicleConfig>(ConfigDir + "/Vehicle_Banz.asset", v =>
             {
-                v.TotalMass = 2700f;
-                v.CenterOfMass = new Vector3(0f, 0.82f, -1.55f);
+                v.TotalMass = 2780f;
+                v.CenterOfMass = new Vector3(0f, 0.80f, -1.55f);
                 v.InertiaBoxSize = new Vector3(1.8f, 1.7f, 4.9f);
                 v.Engine = engine;
                 v.Transmission = trans;
@@ -462,11 +639,11 @@ namespace Breaker.EditorTools
                 v.SideDragCoefficient = 1.0f;
                 v.SideArea = 7.5f;
                 v.ForceApplicationHeight = 0.2f;
-                float top = T.HubHeight + front.Travel - 0.105f;        // hub at full bump (about 105 mm of static compression)
+                float top = T.HubHeight - BanzLift + front.Travel - 0.145f;      // hub at full bump (about 145 mm of static compression), the body lifted off the axles
                 v.Axles = new[]
                 {
                     new AxleSetup { Name = "Front", PositionZ = 0f, HalfTrack = 0.7875f, StrutTopHeight = top, Tire = tire, Suspension = frontCfg, SteerFactor = 1f,
-                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Open, BrakeTorque = 3200f, HandbrakeTorque = 0f },
+                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 3200f, HandbrakeTorque = 0f },
                     new AxleSetup { Name = "Rear", PositionZ = -2.980f, HalfTrack = 0.795f, StrutTopHeight = top, Tire = tire, Suspension = rearCfg, SteerFactor = 0f,
                                     DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 2600f, HandbrakeTorque = 3600f },
                 };
@@ -548,6 +725,8 @@ namespace Breaker.EditorTools
             rig.Model = model.transform;
             rig.Vehicle = controller;
             rig.WheelNames = T.WheelNames;
+            rig.WheelVisualScale = T.WheelScale;
+            if (T == Banz) AddRoofJack(root.transform, FindDeep(model.transform, "cab") ?? FindDeep(model.transform, "body") ?? root.transform);
             var electrics = root.AddComponent<VehicleElectrics>();
             electrics.Model = model.transform;
             electrics.Vehicle = controller;
@@ -569,6 +748,8 @@ namespace Breaker.EditorTools
             deposits.Mud = mud;
             deposits.Model = model.transform;
             deposits.WheelNames = T.WheelNames;
+            deposits.WetMaterial = MudMaterial("M_MudStuck_Wet", new Color(0.135f, 0.112f, 0.088f), 0.22f, 1.3f, 1f);
+            deposits.DryMaterial = MudMaterial("M_MudStuck_Dry", new Color(0.215f, 0.190f, 0.155f), 0.0f, 1.4f, 1f);
             var ctis = root.AddComponent<VehicleCtis>();
             ctis.Cabin = cabin;
             var input = root.AddComponent<HaulerDriverInput>();
@@ -591,9 +772,13 @@ namespace Breaker.EditorTools
             audio.Driver = input;
             audio.HasFuelPrimer = T == Forilla || T == Banz;         // GROG has a hand primer on the injection pump
             AssignClips(audio);
+            // The engine itself comes from the bank bank through FMOD where that is installed (see FmodEngineVoice).
+            audio.FmodEngine = T == Banz ? "fiat_8144" : T == Grog ? "scania_v8" : "kamaz";
+            audio.FmodRpmRange = new Vector2(0f, cfg.Engine.Params.LimiterRpm);
             var exhaust = root.AddComponent<VehicleExhaust>();
             exhaust.Vehicle = controller;
             exhaust.SmokeMaterial = SmokeMaterial();
+            exhaust.ShimmerMaterial = ShimmerMaterial();
             exhaust.Outlet = T.ExhaustOutlet;
             exhaust.Direction = T.ExhaustDirection;
             audio.EnginePosition = T.EnginePosition;
@@ -614,6 +799,7 @@ namespace Breaker.EditorTools
             var parts = root.AddComponent<VehicleParts>();
             parts.Model = model.transform;
             parts.Specs = T.Parts;
+            audio.Parts = parts;
             var points = root.AddComponent<VehicleInteractions>();
             points.Net = net;
             points.Parts = parts;
@@ -640,6 +826,10 @@ namespace Breaker.EditorTools
                 if (!file.StartsWith("engine_") || !float.TryParse(file.Substring(7), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rpm)) continue;
                 loops.Add(new KeyValuePair<float, AudioClip>(rpm, AssetDatabase.LoadAssetAtPath<AudioClip>(path)));
             }
+            // A set of loops in Local/ replaces the shipped set outright: never a mix of two engines.
+            var local = loops.FindAll(l => AssetDatabase.GetAssetPath(l.Value).Contains("/Local/"));
+            if (local.Count >= 2) loops = local;
+            else loops.RemoveAll(l => AssetDatabase.GetAssetPath(l.Value).Contains("/Local/"));
             loops.Sort((a, b) => a.Key.CompareTo(b.Key));
             audio.EngineRpm = new float[loops.Count];
             audio.EngineLoops = new AudioClip[loops.Count];
@@ -694,7 +884,10 @@ namespace Breaker.EditorTools
             return clip;
         }
 
-        /// <summary>Soft, lit, alpha-blended billboard material for the exhaust plume.</summary>
+        /// <summary>
+        /// Sprite material for the exhaust plume (Breaker/ParticleSmoke: HDRP's own shaders ignore a particle's colour
+        /// and fade, so the plume cannot be drawn with them).
+        /// </summary>
         private static Material SmokeMaterial()
         {
             string path = $"{GenDir}/Materials/M_ExhaustSmoke.mat";
@@ -707,39 +900,38 @@ namespace Breaker.EditorTools
             }
             var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(SmokeTexturePath);
             if (tex == null) Debug.LogWarning("[breaker²] " + SmokeTexturePath + " is missing: the exhaust smoke will be square.");
+            Shader shader = Shader.Find("Breaker/ParticleSmoke");
+            if (shader == null) { Debug.LogWarning("[breaker²] Shader Breaker/ParticleSmoke not found: no exhaust smoke."); return null; }
 
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (m != null)
+            if (m == null)
             {
-                // keep the material, but always point it at the current sprite sheet
-                if (m.HasProperty("_BaseColorMap")) m.SetTexture("_BaseColorMap", tex);
-                if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
-                if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
-                EditorUtility.SetDirty(m);
-                return m;
+                m = new Material(shader) { name = "M_ExhaustSmoke" };
+                AssetDatabase.CreateAsset(m, path);
             }
-
-            Shader shader = Shader.Find("HDRP/Lit");
-            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Particles/Lit");
-            if (shader == null) shader = Shader.Find("Particles/Standard Surface");
-            m = new Material(shader) { name = "M_ExhaustSmoke" };
-            if (m.HasProperty("_BaseColorMap")) m.SetTexture("_BaseColorMap", tex);
-            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
-            if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0f);
-            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
-            m.SetFloat("_SurfaceType", 1f);          // transparent
-            m.SetFloat("_BlendMode", 0f);            // alpha
-            m.SetFloat("_ZWrite", 0f);
-            m.SetFloat("_TransparentZWrite", 0f);
-            m.SetFloat("_DoubleSidedEnable", 1f);
-            m.SetFloat("_CullMode", 0f);
-            m.SetFloat("_EnableFogOnTransparent", 1f);
-            m.SetOverrideTag("RenderType", "Transparent");
+            if (m.shader != shader) m.shader = shader;
+            m.SetTexture("_MainTex", tex);
             m.renderQueue = 3000;
-            HaulerGlassMaterials.ValidateHdrp(m);
-            AssetDatabase.CreateAsset(m, path);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>Heat-shimmer material for the hot gas at the pipe (Breaker/HeatShimmer). The exhaust fills in its noise at start.</summary>
+        private static Material ShimmerMaterial()
+        {
+            string path = $"{GenDir}/Materials/M_HeatShimmer.mat";
+            Shader shader = Shader.Find("Breaker/HeatShimmer");
+            if (shader == null) return null;
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(shader) { name = "M_HeatShimmer" };
+                AssetDatabase.CreateAsset(m, path);
+            }
+            if (m.shader != shader) m.shader = shader;
+            m.renderQueue = 2990;
+            m.SetFloat("_Strength", 0.005f);
+            EditorUtility.SetDirty(m);
             return m;
         }
 
@@ -821,7 +1013,15 @@ namespace Breaker.EditorTools
                 ramp.GetComponent<Collider>().sharedMaterial = s.Mud;
                 ramp.isStatic = true;
             }
-            Slab(pit, "MudSurface", px0, px1, pz0 + 0.6f, pz1 - 0.6f, -0.05f, 0.02f, s.MudTop, s.Mud, false);
+            // The mud itself: a soft body the tyres cut ruts into (MudField finds the floor and ramps under it at start).
+            var mudGo = new GameObject("MudField");
+            mudGo.transform.SetParent(pit, false);
+            mudGo.transform.localPosition = new Vector3(0.5f * (px0 + px1), -0.05f, 0.5f * (pz0 + pz1));
+            var field = mudGo.AddComponent<MudField>();
+            field.Size = new Vector2(px1 - px0, pz1 - pz0 - 1.2f);
+            field.FloorMask = ~(1 << VehicleLayer) & ~(1 << 2);
+            field.WaterMaterial = Mat("M_MudWater", new Color(0.050f, 0.043f, 0.035f), 0.93f);
+            mudGo.GetComponent<MeshRenderer>().sharedMaterial = s.MudTop;
 
             // Wet clay strip: slippery and it cakes the tyres, but no sinking.
             Slab(world, "WetClay", 26f, 34f, -6f, 34f, 0.015f, 0.3f, s.Clay2, s.Clay);

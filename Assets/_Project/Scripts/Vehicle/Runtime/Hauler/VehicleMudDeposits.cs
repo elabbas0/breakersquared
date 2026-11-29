@@ -6,7 +6,9 @@ using UnityEngine;
 namespace Breaker.Vehicle
 {
     /// <summary>
-    /// Mud with volume that stays where it lands. Every lump is a small solid dome fixed to the part it hit, in that
+    /// Mud with volume that stays where it lands. In a <see cref="MudField"/> whatever is under the mud's surface is
+    /// coated (tread, sidewall, and any part of the chassis dragged through it); elsewhere the tread picks it up
+    /// from the contact patch. A wheel turning in mud also sprays the chassis round it continuously. Every lump is a small solid dome fixed to the part it hit, in that
     /// part's own space: on a tyre it is carried by the tyre's ring bone, so it goes round with the wheel, bulges with
     /// the carcass and is pressed flat in the contact patch; on the chassis it belongs to the axle, knuckle, mud flap,
     /// cab or frame piece it struck and moves with that piece.
@@ -38,7 +40,9 @@ namespace Breaker.Vehicle
         [Tooltip("Thickest a lump gets on a tyre (m).")]
         public float MaxOnTyre = 0.045f;
         [Tooltip("Tread acceleration (m/s^2) at which a 12 mm wet lump starts to tear off.")]
-        public float Adhesion = 55f;
+        public float Adhesion = 140f;
+        [Tooltip("What firm ground leaves packed in the tread once it has squeezed the rest out (m).")]
+        public float PackedOnTread = 0.007f;
 
         [Header("Chassis")]
         [Tooltip("Landing points per square metre of surface near a wheel.")]
@@ -49,12 +53,16 @@ namespace Breaker.Vehicle
         public float MaxOnChassis = 0.06f;
         [Tooltip("How fast a thick wet lump creeps downhill on a panel (m/s).")]
         public float CreepSpeed = 0.012f;
+        [Tooltip("Splashes per second a wheel churning deep mud at speed lands on the chassis around it.")]
+        public float SprayRate = 9f;
 
         [Header("Look")]
         [Tooltip("Seconds for a lump to dry.")]
         public float DryTime = 240f;
         public Color WetColor = new Color(0.085f, 0.060f, 0.040f);
-        public Color DryColor = new Color(0.30f, 0.245f, 0.185f);
+        public Color DryColor = new Color(0.19f, 0.155f, 0.115f);
+        [Tooltip("Mud materials with the proper maps (made by the scene builder). None = plain colours.")]
+        public Material WetMaterial, DryMaterial;
         public int MaxClodsPerFrame = 24;
 
         private struct Site
@@ -74,7 +82,8 @@ namespace Breaker.Vehicle
         private readonly Matrix4x4[][] _batch = new Matrix4x4[4][];
         private readonly int[] _batchCount = new int[4];
         private System.Random _rng;
-        private int _clods;
+        private int _clods, _frame;
+        private float[] _roost = Array.Empty<float>();
 
         /// <summary>True once landing points exist; <see cref="VehicleMud"/> then leaves the clods and the chassis mud to this component.</summary>
         public bool Active { get; private set; }
@@ -94,6 +103,7 @@ namespace Breaker.Vehicle
             var sites = new List<Site>(4096);
             _tyreStart = new int[n];
             _tyreCount = new int[n];
+            _roost = new float[n];
             var hubs = new Vector3[n];
             var radii = new float[n];
             Vector3 fwd = transform.forward, up = transform.up, right = transform.right;
@@ -114,7 +124,7 @@ namespace Breaker.Vehicle
                     {
                         float a = (k + 0.5f * (row & 1) + Jitter(0.2f)) * Mathf.PI * 2f / TreadAround;
                         Vector3 radial = fwd * Mathf.Sin(a) - up * Mathf.Cos(a);
-                        Vector3 p = hubs[i] + radial * (tp.Radius * 0.985f) + right * (row * half * 0.66f + Jitter(half * 0.12f));
+                        Vector3 p = hubs[i] + radial * tp.Radius + right * (row * half * 0.66f + Jitter(half * 0.12f));
                         sites.Add(MakeSite(Nearest(ring, p, wheel), p, radial, Mathf.Max(0.035f, tp.Width * 0.19f) * (1f + Jitter(0.25f)), true));
                     }
                 for (int side = -1; side <= 1; side += 2)
@@ -127,6 +137,7 @@ namespace Breaker.Vehicle
                         sites.Add(MakeSite(Nearest(ring, p, wheel), p, right * side, Mathf.Max(0.035f, tp.Width * 0.17f) * (1f + Jitter(0.25f)), false));
                     }
                 _tyreCount[i] = sites.Count - _tyreStart[i];
+                BuildShell(i, wheel, hubs[i], tp, fwd, up, right);
             }
 
             _chassisStart = sites.Count;
@@ -147,8 +158,8 @@ namespace Breaker.Vehicle
             if (sh == null) sh = Shader.Find("Universal Render Pipeline/Lit");
             if (sh == null) sh = Shader.Find("Standard");
             if (sh == null) { enabled = false; return; }
-            _wet = MakeMaterial(sh, "MudWet", WetColor, 0.62f);
-            _dry = MakeMaterial(sh, "MudDry", DryColor, 0.10f);
+            _wet = WetMaterial != null ? new Material(WetMaterial) { enableInstancing = true } : MakeMaterial(sh, "MudWet", WetColor, 0.62f);
+            _dry = DryMaterial != null ? new Material(DryMaterial) { enableInstancing = true } : MakeMaterial(sh, "MudDry", DryColor, 0.10f);
             for (int b = 0; b < 4; b++) _batch[b] = new Matrix4x4[Mathf.Max(64, _sites.Length)];
             Active = true;
             Mud.Deposits = this;
@@ -189,11 +200,12 @@ namespace Breaker.Vehicle
             return m;
         }
 
-        /// <summary>A lumpy dome, unit radius and height, its rim a little under the surface it sits on.</summary>
+        /// <summary>A splat: a low, uneven pat of mud, its rim a little under the surface it sits on. Unit radius and height.</summary>
         private static Mesh BuildLump(int seed)
         {
             const int rings = 4, segs = 10;
             var rng = new System.Random(seed);
+            float p1 = (float)rng.NextDouble() * 6.28f, p2 = (float)rng.NextDouble() * 6.28f;
             var v = new List<Vector3> { new Vector3(0f, 1f, 0f) };
             for (int j = 1; j <= rings; j++)
             {
@@ -201,8 +213,10 @@ namespace Breaker.Vehicle
                 for (int k = 0; k < segs; k++)
                 {
                     float th = (k + 0.5f * (j & 1)) / segs * Mathf.PI * 2f;
-                    float r = Mathf.Sin(phi) * (0.82f + 0.36f * (float)rng.NextDouble());
-                    float y = j == rings ? -0.18f : Mathf.Cos(phi) * (0.8f + 0.4f * (float)rng.NextDouble());
+                    // Not a perfect disc: the outline wanders a little towards the rim.
+                    float finger = 1f + (0.16f * Mathf.Sin(3f * th + p1) + 0.10f * Mathf.Sin(5f * th + p2)) * (j / (float)rings);
+                    float r = Mathf.Sin(phi) * finger * (0.9f + 0.2f * (float)rng.NextDouble());
+                    float y = j == rings ? -0.18f : Mathf.Pow(Mathf.Cos(phi), 1.6f) * (0.75f + 0.5f * (float)rng.NextDouble());
                     v.Add(new Vector3(Mathf.Cos(th) * r, y, Mathf.Sin(th) * r));
                 }
             }
@@ -217,8 +231,12 @@ namespace Breaker.Vehicle
                 }
             var m = new Mesh { name = "MudLump" };
             m.SetVertices(v);
+            var uv = new List<Vector2>(v.Count);
+            foreach (Vector3 p in v) uv.Add(new Vector2(p.x * 0.5f + 0.5f, p.z * 0.5f + 0.5f));
+            m.SetUVs(0, uv);
             m.SetTriangles(t, 0);
             m.RecalculateNormals();
+            m.RecalculateTangents();
             m.RecalculateBounds();
             return m;
         }
@@ -314,6 +332,7 @@ namespace Breaker.Vehicle
             for (int b = 0; b < 4; b++) _batchCount[b] = 0;
             _clods = 0;
             int live = 0;
+            bool fields = MudField.All.Count > 0;
 
             for (int i = 0; i < _tyreStart.Length; i++)
             {
@@ -332,13 +351,23 @@ namespace Breaker.Vehicle
                     Vector3 r = p - hub;
                     float low = -Vector3.Dot(r, up) / Mathf.Max(0.05f, radius);          // 1 = straight under the hub
                     bool pressed = false;
-                    if (ws.Grounded)
+                    if (fields && MudField.SurfaceAt(p, out float mudY))
+                    {
+                        // Soft mud with a real surface: whatever part of the tyre is under it comes up coated.
+                        pressed = ws.Grounded && st.Tread && low > 0.86f;
+                        if (p.y < mudY + 0.02f)
+                        {
+                            st.Amount = Mathf.Min(st.Tread ? MaxOnTyre : MaxOnTyre * 0.7f, st.Amount + PickupRate * (st.Tread ? 1f : 0.6f) * churn * dt);
+                            st.Wet = 1f;
+                        }
+                    }
+                    else if (ws.Grounded)
                     {
                         if (st.Tread && low > 0.86f)
                         {
                             pressed = true;
                             if (surfaceMud > 0.05f) { st.Amount = Mathf.Min(MaxOnTyre, st.Amount + PickupRate * surfaceMud * churn * dt); st.Wet = 1f; }
-                            else st.Amount = Mathf.Lerp(st.Amount, Mathf.Min(st.Amount, 0.0025f), 1f - Mathf.Exp(-dt * 25f));    // squeezed out on firm ground
+                            else st.Amount = Mathf.Lerp(st.Amount, Mathf.Min(st.Amount, PackedOnTread), 1f - Mathf.Exp(-dt * 6f));    // squeezed out on firm ground; the grooves stay packed
                         }
                         else if (!st.Tread && surfaceMud > 0.25f && low > 1f - 0.55f * surfaceMud)                                  // the sidewall, as deep as the wheel has sunk
                         {
@@ -357,14 +386,40 @@ namespace Breaker.Vehicle
                         Vector3 vel = hubVel + Vector3.Cross(right, r) * omega;
                         Throw(i, p, vel, hubVel, take * (st.Size / 0.07f), st.Wet);
                     }
-                    Draw(ref st, p, st.Parent.TransformDirection(st.Normal), pressed, s);
+                    if (_shell == null || _shell[i] == null) Draw(ref st, p, st.Parent.TransformDirection(st.Normal), pressed, s);      // the shell draws the tyre's mud
                     live++;
+                }
+
+                // The roost: a wheel turning in mud sprays the chassis round it all the time, not only when a lump tears off.
+                int[] targets = _targets[i];
+                float rim = Mathf.Abs(omega) * radius;
+                if (surfaceMud > 0.05f && rim > 0.4f && targets.Length > 0)
+                {
+                    _roost[i] += SprayRate * surfaceMud * Mathf.Clamp01(rim / 4f) * (1f + Mathf.Min(2f, Mathf.Abs(ws.SlipRatio))) * dt;
+                    while (_roost[i] >= 1f)
+                    {
+                        _roost[i] -= 1f;
+                        ref Site hit = ref _sites[targets[_rng.Next(targets.Length)]];
+                        hit.Amount = Mathf.Min(MaxOnChassis, hit.Amount + 0.002f + 0.006f * (float)_rng.NextDouble());
+                        hit.Wet = 1f;
+                    }
                 }
             }
 
+            _frame++;
             for (int s = _chassisStart; s < _sites.Length; s++)
             {
                 ref Site st = ref _sites[s];
+                // Dragged through it: any part of the chassis under the mud's surface comes out plastered (a quarter of the points each frame).
+                if (fields && ((s + _frame) & 3) == 0)
+                {
+                    Vector3 at = st.Parent.TransformPoint(st.Local);
+                    if (MudField.SurfaceAt(at, out float mudY) && at.y < mudY)
+                    {
+                        st.Amount = Mathf.Min(MaxOnChassis, st.Amount + PickupRate * 2f * dt);
+                        st.Wet = 1f;
+                    }
+                }
                 if (st.Amount <= 0.0015f) { st.Amount = 0f; continue; }
                 st.Wet = Mathf.Max(0f, st.Wet - dry);
                 Vector3 nrm = st.Parent.TransformDirection(st.Normal);
@@ -384,6 +439,8 @@ namespace Breaker.Vehicle
                 live++;
             }
             LiveLumps = live;
+
+            for (int i = 0; i < _tyreStart.Length; i++) UpdateShell(i, sim.Wheels[i].Grounded, wr[i].HubWorld, up, sim.Wheels[i].CurrentRadius);
 
             var bounds = new Bounds(transform.position, new Vector3(30f, 30f, 30f));
             for (int b = 0; b < 4; b++)
@@ -423,13 +480,143 @@ namespace Breaker.Vehicle
 
         private void Draw(ref Site st, Vector3 p, Vector3 nrm, bool pressed, int index)
         {
-            float height = st.Amount * 1.5f + 0.003f;
-            float radius = st.Size * (0.65f + Mathf.Min(1.1f, st.Amount * 22f));
+            // Mud on a truck is a coat, not a row of lumps: thin, wide, overlapping its neighbours.
+            float height = st.Amount * 0.55f + 0.002f;
+            float radius = st.Size * (1.1f + Mathf.Min(1.7f, st.Amount * 40f));
             if (pressed) { height *= 0.3f; radius *= 1.3f; }
             Vector3 side = Vector3.Cross(nrm, Mathf.Abs(nrm.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
             Quaternion rot = Quaternion.LookRotation(Quaternion.AngleAxis(st.Spin, nrm) * side, nrm);
             int b = (st.Wet > 0.45f ? 0 : 2) + (index & 1);
             _batch[b][_batchCount[b]++] = Matrix4x4.TRS(p, rot, new Vector3(radius, height, radius * (0.8f + 0.4f * ((index * 7 % 10) / 10f))));
+        }
+
+        // ------------------------------------------------------------------ the tyre's coat
+        // Mud on a tyre is not spots: it packs the tread and builds into one thick, lumpy coat round the whole wheel.
+        // Each tyre has a shell of its own shape lying just under its surface; where there is mud the shell is pushed
+        // out through the rubber by as much as there is, so a clean tyre shows none and a packed one is buried.
+
+        private const int ShellAround = 44, ShellAcross = 7;
+        private Mesh[] _shell;
+        private MeshRenderer[] _shellRend;
+        private Transform[] _shellBone;
+        private Vector3[][] _shellBase, _shellOut;
+        private float[][] _shellLump;
+        private float[] _shellScale;
+        private Vector3[] _shellVerts;
+        private bool[] _shellWet;
+
+        private void BuildShell(int i, Transform wheel, Vector3 hub, TireParams tp, Vector3 fwd, Vector3 up, Vector3 right)
+        {
+            if (_shell == null)
+            {
+                int n = _tyreStart.Length;
+                _shell = new Mesh[n]; _shellRend = new MeshRenderer[n]; _shellBone = new Transform[n];
+                _shellBase = new Vector3[n][]; _shellOut = new Vector3[n][]; _shellLump = new float[n][];
+                _shellScale = new float[n]; _shellWet = new bool[n];
+                _shellVerts = new Vector3[ShellAround * ShellAcross];
+            }
+            float half = tp.Width * 0.5f, R = tp.Radius;
+            float rIn = Mathf.Max(tp.RimRadius > 0.05f ? tp.RimRadius * 1.12f : 0f, R * 0.6f);
+            float mid = Mathf.Lerp(rIn, R, 0.62f);
+            float[] lat = { -1f, -1.04f, -0.84f, 0f, 0.84f, 1.04f, 1f };
+            float[] rad = { rIn, mid, R * 0.975f, R, R * 0.975f, mid, rIn };
+            float[] outSide = { -1f, -0.92f, -0.5f, 0f, 0.5f, 0.92f, 1f }, outRad = { 0f, 0.38f, 0.86f, 1f, 0.86f, 0.38f, 0f };
+            int count = ShellAround * ShellAcross;
+            var basePos = new Vector3[count];
+            var outDir = new Vector3[count];
+            var lump = new float[count];
+            var uv = new Vector2[count];
+            for (int s = 0; s < ShellAround; s++)
+            {
+                float a = s / (float)ShellAround * Mathf.PI * 2f;
+                Vector3 radial = fwd * Mathf.Sin(a) - up * Mathf.Cos(a);
+                for (int b = 0; b < ShellAcross; b++)
+                {
+                    int k = s * ShellAcross + b;
+                    basePos[k] = wheel.InverseTransformPoint(hub + radial * rad[b] + right * (lat[b] * half));
+                    outDir[k] = wheel.InverseTransformDirection((right * outSide[b] + radial * outRad[b]).normalized).normalized;
+                    // Lumps: big ones round the wheel, smaller ones across it. It wraps, so the last sector meets the first.
+                    float u = Mathf.Cos(a) * 2.2f, v = Mathf.Sin(a) * 2.2f;
+                    lump[k] = 0.45f + 1.1f * Mathf.PerlinNoise(u + 7.3f * (i + 1) + b * 0.61f, v + 3.1f + b * 0.47f) * (0.75f + 0.5f * Mathf.PerlinNoise(s * 0.9f + i, b * 1.7f));
+                    uv[k] = new Vector2(s / (float)ShellAround * 5f, b / (float)(ShellAcross - 1) * 1.2f);
+                }
+            }
+            var tris = new int[ShellAround * (ShellAcross - 1) * 6];
+            int t = 0;
+            for (int s = 0; s < ShellAround; s++)
+                for (int b = 0; b < ShellAcross - 1; b++)
+                {
+                    int i00 = s * ShellAcross + b, i01 = i00 + 1, i10 = (s + 1) % ShellAround * ShellAcross + b, i11 = i10 + 1;
+                    tris[t++] = i00; tris[t++] = i01; tris[t++] = i10;
+                    tris[t++] = i10; tris[t++] = i01; tris[t++] = i11;
+                }
+            var mesh = new Mesh { name = "TyreMud_" + WheelNames[i] };
+            mesh.MarkDynamic();
+            mesh.SetVertices(basePos);
+            mesh.SetUVs(0, uv);
+            mesh.SetTriangles(tris, 0);
+            var go = new GameObject("TyreMud_" + WheelNames[i]) { layer = gameObject.layer };
+            go.transform.SetParent(wheel, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.enabled = false;
+            _shell[i] = mesh; _shellRend[i] = mr; _shellBone[i] = wheel;
+            _shellBase[i] = basePos; _shellOut[i] = outDir; _shellLump[i] = lump;
+            _shellScale[i] = Mathf.Max(0.01f, wheel.lossyScale.x);
+        }
+
+        /// <summary>Mud at angle <paramref name="a"/> round the wheel in one row of sites laid out evenly round it (interpolated).</summary>
+        private float Around(int first, int count, float a, float offset, ref float wet)
+        {
+            float f = a / (Mathf.PI * 2f) * count - offset;
+            int k0 = Mathf.FloorToInt(f);
+            float frac = f - k0;
+            k0 = ((k0 % count) + count) % count;
+            int k1 = (k0 + 1) % count;
+            wet += Mathf.Lerp(_sites[first + k0].Wet, _sites[first + k1].Wet, frac);
+            return Mathf.Lerp(_sites[first + k0].Amount, _sites[first + k1].Amount, frac);
+        }
+
+        private void UpdateShell(int i, bool grounded, Vector3 hub, Vector3 up, float radius)
+        {
+            if (_shell == null || _shell[i] == null || _wet == null) return;
+            int start = _tyreStart[i], treadRows = start, side = start + 3 * TreadAround;
+            Vector3[] basePos = _shellBase[i], outDir = _shellOut[i];
+            float[] lump = _shellLump[i];
+            Transform bone = _shellBone[i];
+            float inv = 1f / _shellScale[i], total = 0f, wetSum = 0f;
+            for (int s = 0; s < ShellAround; s++)
+            {
+                float a = s / (float)ShellAround * Mathf.PI * 2f, wet = 0f;
+                // Across the tyre: inner sidewall, its shoulder, three rows of tread, the other shoulder and sidewall.
+                float left = Around(treadRows, TreadAround, a, 0.5f, ref wet), centre = Around(treadRows + TreadAround, TreadAround, a, 0f, ref wet), rightRow = Around(treadRows + 2 * TreadAround, TreadAround, a, 0.5f, ref wet);
+                float wallL = Around(side, SidewallAround, a, 0f, ref wet), wallR = Around(side + SidewallAround, SidewallAround, a, 0f, ref wet);
+                wetSum += wet * 0.2f;
+                // Pressed flat where the tyre stands on the ground.
+                Vector3 treadWorld = bone.TransformPoint(basePos[s * ShellAcross + 3]);
+                bool pressed = grounded && -Vector3.Dot(treadWorld - hub, up) > 0.86f * radius;
+                float squash = pressed ? 0.3f : 1f;
+                for (int b = 0; b < ShellAcross; b++)
+                {
+                    float amount = b == 0 ? wallL * 0.8f : b == 1 ? 0.5f * (wallL + left) : b == 2 ? left : b == 3 ? centre : b == 4 ? rightRow : b == 5 ? 0.5f * (wallR + rightRow) : wallR * 0.8f;
+                    if (b >= 2 && b <= 4) amount *= squash;
+                    total += amount;
+                    int k = s * ShellAcross + b;
+                    // 12 mm under the rubber with no mud on it; a full coat stands some 7 cm proud.
+                    _shellVerts[k] = basePos[k] + outDir[k] * ((amount * 1.9f * lump[k] - 0.012f) * inv);
+                }
+            }
+            MeshRenderer mr = _shellRend[i];
+            bool show = total > 0.02f;
+            if (mr.enabled != show) mr.enabled = show;
+            if (!show) return;
+            bool wetNow = wetSum / ShellAround > (_shellWet[i] ? 0.35f : 0.55f);
+            if (mr.sharedMaterial == null || wetNow != _shellWet[i]) { _shellWet[i] = wetNow; mr.sharedMaterial = wetNow ? _wet : _dry; }
+            Mesh mesh = _shell[i];
+            mesh.SetVertices(_shellVerts);
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
         }
 
         private void OnDestroy()

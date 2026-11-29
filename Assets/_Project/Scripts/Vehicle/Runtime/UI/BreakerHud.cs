@@ -21,6 +21,7 @@ namespace Breaker.Vehicle
     /// The interface only reads the game and sends requests (<see cref="InteractionPoint"/> actions); it holds no
     /// game state. Text comes from <see cref="UiStrings"/>, sizes and colours from <see cref="UiTheme"/>.
     /// </summary>
+    [DefaultExecutionOrder(200)]        // its marks are set on things in the world: placed after the trucks, the cab and the camera have moved for the frame
     [RequireComponent(typeof(UIDocument))]
     public sealed class BreakerHud : MonoBehaviour
     {
@@ -39,6 +40,8 @@ namespace Breaker.Vehicle
 
         private UIDocument _doc;
         private VisualElement _root, _overlay, _tag, _tagBar, _actions, _cluster, _chips, _ctis, _ctisRows, _net, _netBody;
+        private bool _hintSeated;
+        private float _hintUntil;
         private Label _tagTitle, _tagState, _speed, _speedUnit, _gear, _mode, _clock, _hint, _ctisTitle, _netStatus;
         private TextField _address;
         private readonly List<Label> _chipLabels = new List<Label>();
@@ -325,7 +328,7 @@ namespace Breaker.Vehicle
         }
 
         // ------------------------------------------------------------------------------------------------- per frame
-        private void Update()
+        private void LateUpdate()
         {
             if (_root == null || _overlay == null) return;
             if (View == null) View = Camera.main;
@@ -367,7 +370,9 @@ namespace Breaker.Vehicle
                 int hh = Mathf.FloorToInt(Clock.Hours), mm = Mathf.FloorToInt((Clock.Hours - hh) * 60f);
                 _clock.text = $"{hh:00}:{mm:00}";
             }
-            _hint.text = menu || Player.Orbit ? "" : UiStrings.Get(Player.Seated ? "hint.seat" : "hint.foot");
+            // The keys are named for a few seconds when you get in or out, then the screen is left alone.
+            if (Player.Seated != _hintSeated || _hintUntil == 0f) { _hintSeated = Player.Seated; _hintUntil = Time.unscaledTime + 9f; }
+            _hint.text = menu || Player.Orbit || Time.unscaledTime > _hintUntil ? "" : UiStrings.Get(Player.Seated ? "hint.seat" : "hint.foot");
             if (!UiTheme.ReducedMotion) _spin += dt * 70f;
             _overlay.MarkDirtyRepaint();
         }

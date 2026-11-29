@@ -25,6 +25,8 @@ namespace Breaker.Vehicle
         public TireCarcassParams Carcass = TireCarcassParams.HaulerOffroad;
         [Tooltip("Pressure ratio per wheel for the visual solver (1 = nominal). Follows WheelSim.StiffnessScale.")]
         public bool UseSimPressure = true;
+        [Tooltip("Draw the wheels and tyres this much bigger than the model has them (1 = as modelled): a truck fitted with larger tyres than it was drawn with. The tyre's real size is in its TireConfig; this only makes the picture agree.")]
+        public float WheelVisualScale = 1f;
 
         /// <summary>Rigid motion in vehicle space: x' = Rot·x + Pos.</summary>
         public struct Pose
@@ -196,6 +198,23 @@ namespace Breaker.Vehicle
             }
             _shafts = shafts.ToArray();
             _shaftAxle = shaftAxle.ToArray();
+
+            // Larger tyres than the model was drawn with: the whole wheel grows about its hub. The rim follows the wheel
+            // bone; the tyre is skinned to its ring of bones, which are moved out from the hub and grown by the same amount.
+            if (WheelVisualScale > 0.01f && Mathf.Abs(WheelVisualScale - 1f) > 0.001f)
+                foreach (WheelBones wb in _wheels)
+                {
+                    if (wb == null || wb.Wheel == null) continue;
+                    wb.Wheel.T.localScale = wb.Wheel.RestScale * WheelVisualScale;
+                    if (wb.Ring == null) continue;
+                    foreach (Bone rb in wb.Ring)
+                    {
+                        rb.RestPos = wb.Wheel.RestPos + (rb.RestPos - wb.Wheel.RestPos) * WheelVisualScale;
+                        if (!rb.T.IsChildOf(wb.Wheel.T)) rb.RestScale *= WheelVisualScale;      // not carried by the wheel bone's own scale
+                        rb.T.localScale = rb.RestScale;
+                        rb.T.position = transform.TransformPoint(rb.RestPos);
+                    }
+                }
 
             if (missing > 0) Debug.LogWarning($"{name}: {missing} wheel bone(s) not found under {Model.name}; check the model's bone names.", this);
             _ready = true;

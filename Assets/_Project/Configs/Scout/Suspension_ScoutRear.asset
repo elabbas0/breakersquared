@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 55529e3b0c0cb526070f00d00e8a20a6, type: 3}
+  m_Name: Suspension_ScoutRear
+  m_EditorClassIdentifier: Breaker.Vehicle::Breaker.Vehicle.SuspensionConfig
+  Params:
+    Travel: 0.26
+    UnsprungMass: 35
+    SpringRate: 26000
+    Preload: 700
+    BumpDamping: 1900
+    ReboundDamping: 3000
+    DamperKneeSpeed: 0.15
+    DamperFastRatio: 0.4
+    BumpStopLength: 0.04
+    BumpStopStiffness: 300000
+    AntiRollStiffness: 6000

@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67654f2618d6841f5fb8532e5654a25e, type: 3}
+  m_Name: SurfaceDatabase_Hauler
+  m_EditorClassIdentifier: Breaker.Vehicle::Breaker.Vehicle.SurfaceDatabase
+  Default: {fileID: 11400000, guid: 0e15ec1f15e05f94ab2ba7ebb25aa94d, type: 2}
+  Entries:
+  - Material: {fileID: 13400000, guid: bdb96f0ccafc0934fa569280682e0e00, type: 2}
+    Surface: {fileID: 11400000, guid: 0e15ec1f15e05f94ab2ba7ebb25aa94d, type: 2}
+  - Material: {fileID: 13400000, guid: 47322ec1c70509f4c85727a99021cbae, type: 2}
+    Surface: {fileID: 11400000, guid: 50683a210e2acf2469bb1c07d98cc73f, type: 2}
+  - Material: {fileID: 13400000, guid: 54141cfba86f0b846a47dc028966e3ba, type: 2}
+    Surface: {fileID: 11400000, guid: 5e25d5fdf51aba14cb545a325e9da8d6, type: 2}
+  - Material: {fileID: 13400000, guid: 6d9f8ff531706f546ace4384cc564ec8, type: 2}
+    Surface: {fileID: 11400000, guid: 1d89b1a670ea44f48b70293d2f281b57, type: 2}

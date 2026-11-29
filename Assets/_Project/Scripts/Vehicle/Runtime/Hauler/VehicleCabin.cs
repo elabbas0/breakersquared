@@ -42,8 +42,10 @@ namespace Breaker.Vehicle
         public float SpeedometerMaxKmh = 120f;
         public float TachometerMaxRpm = 3000f;
         [Range(0f, 1f)] public float FuelLevel = 0.72f;
-        [Tooltip("Steering wheel turns lock to lock.")]
-        public float SteeringWheelTurns = 4.5f;
+        [Tooltip("How far the steering wheel is shown turned at full lock, each way (degrees). Less than a real truck's, so the hands on it have time to work.")]
+        public float WheelLockDeg = 270f;
+        [Tooltip("The fastest the wheel is shown turning (degrees a second): about what two hands can do.")]
+        public float WheelSpeedDeg = 320f;
         [Tooltip("Tell-tale luminance when lit (nits).")]
         public float TellTaleNits = 900f;
         public float DialBacklightNits = 14f;
@@ -61,6 +63,8 @@ namespace Breaker.Vehicle
         public float ParkBrakeForce { get; private set; } = 1f;
         /// <summary>True while the spring brakes are dragging or holding the truck (handle pulled, or not enough air to hold them off).</summary>
         public bool ParkBrakeApplied => ParkBrakeForce > 0.05f;
+        /// <summary>Angle the steering wheel is drawn at, about the column axis (deg; + = turned to the right).</summary>
+        public float SteeringWheelAngle => _steerShown * WheelLockDeg;
 
         private sealed class Needle { public VehicleRig.Bone Bone; public float Sweep, Value, Shown, Vel; }
         private sealed class Tell { public Renderer Rend; public Color Color; public float Level; }
@@ -226,9 +230,11 @@ namespace Breaker.Vehicle
 
             // ---- hand and foot controls
             VehicleControls c = Vehicle.LastControls;
-            _steerShown = Mathf.Lerp(_steerShown, Vehicle.SteerInput, 1f - Mathf.Exp(-dt * 12f));
+            // Eased towards where the road wheels are asked to be, and never faster than hands can turn it.
+            float steerTo = Mathf.Lerp(_steerShown, Vehicle.SteerInput, 1f - Mathf.Exp(-dt * 7f));
+            _steerShown = Mathf.MoveTowards(_steerShown, steerTo, WheelSpeedDeg / Mathf.Max(1f, WheelLockDeg) * dt);
             if (_wheel != null)
-                Rig.ApplyCab(_wheel, VehicleRig.Pose.About(_wheel.RestPos, Quaternion.AngleAxis(_steerShown * SteeringWheelTurns * 180f, ColumnAxis)));
+                Rig.ApplyCab(_wheel, VehicleRig.Pose.About(_wheel.RestPos, Quaternion.AngleAxis(_steerShown * WheelLockDeg, ColumnAxis)));
             Pedal(_pThrottle, c.Throttle, 20f);
             Pedal(_pBrake, c.Brake, 18f);
             Pedal(_pClutch, sim.Transmission.EffectiveClutchPedal, 22f);

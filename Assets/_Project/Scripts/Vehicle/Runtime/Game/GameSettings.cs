@@ -1,0 +1,112 @@
+using System;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Breaker.Vehicle
+{
+    /// <summary>
+    /// What the player has chosen in the settings screen: kept in PlayerPrefs, read once when the game starts and put
+    /// into effect then and every time a scene loads (a new scene brings a new camera and a new player to set up).
+    /// Change a value, then call <see cref="Apply"/> and <see cref="Save"/>.
+    /// </summary>
+    public static class GameSettings
+    {
+        /// <summary>0..1. Unity's own audio follows it through the listener; anything that plays outside Unity's mix (FMOD) should read this.</summary>
+        public static float MasterVolume = 1f;
+        /// <summary>Index into <see cref="QualitySettings.names"/>.</summary>
+        public static int Quality;
+        public static bool Fullscreen = true;
+        public static bool VSync = true;
+        /// <summary>Degrees of view turned per count of mouse movement.</summary>
+        public static float MouseSensitivity = 0.12f;
+        /// <summary>Vertical field of view of the player's camera (degrees).</summary>
+        public static float FieldOfView = 70f;
+
+        /// <summary>Raised after <see cref="Apply"/>, for anything that keeps its own copy of a setting.</summary>
+        public static event Action Changed;
+
+        private static bool _loaded;
+
+        /// <summary>Numbers on screen are written one way on every machine ("1.2 KM", never "1,2 KM").</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void OneWayOfWritingNumbers()
+        {
+            System.Globalization.CultureInfo plain = System.Globalization.CultureInfo.InvariantCulture;
+            System.Globalization.CultureInfo.DefaultThreadCurrentCulture = plain;
+            System.Globalization.CultureInfo.CurrentCulture = plain;
+        }
+
+        /// <summary>Scene name of the map last played from the menu ("" if none).</summary>
+        public static string LastMap
+        {
+            get => PlayerPrefs.GetString("menu.last_map", "");
+            set { PlayerPrefs.SetString("menu.last_map", value ?? ""); PlayerPrefs.Save(); }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void Boot()
+        {
+            _loaded = false;
+            Load();
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void FirstScene() => Apply();
+
+        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => Apply();
+
+        public static void Load()
+        {
+            if (_loaded) return;
+            _loaded = true;
+            // What has never been chosen stays as the machine has it now.
+            MasterVolume = Mathf.Clamp01(PlayerPrefs.GetFloat("settings.volume", 1f));
+            Quality = Mathf.Clamp(PlayerPrefs.GetInt("settings.quality", QualitySettings.GetQualityLevel()), 0, Mathf.Max(0, QualitySettings.names.Length - 1));
+            Fullscreen = PlayerPrefs.GetInt("settings.fullscreen", Screen.fullScreen ? 1 : 0) == 1;
+            VSync = PlayerPrefs.GetInt("settings.vsync", QualitySettings.vSyncCount > 0 ? 1 : 0) == 1;
+            MouseSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat("settings.mouse", 0.12f), 0.02f, 0.4f);
+            FieldOfView = Mathf.Clamp(PlayerPrefs.GetFloat("settings.fov", 70f), 50f, 100f);
+        }
+
+        public static void Save()
+        {
+            PlayerPrefs.SetFloat("settings.volume", MasterVolume);
+            PlayerPrefs.SetInt("settings.quality", Quality);
+            PlayerPrefs.SetInt("settings.fullscreen", Fullscreen ? 1 : 0);
+            PlayerPrefs.SetInt("settings.vsync", VSync ? 1 : 0);
+            PlayerPrefs.SetFloat("settings.mouse", MouseSensitivity);
+            PlayerPrefs.SetFloat("settings.fov", FieldOfView);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Put every setting into effect, on whatever is in the scene now.</summary>
+        public static void Apply()
+        {
+            Load();
+            AudioListener.volume = MasterVolume;
+
+            int levels = QualitySettings.names.Length;
+            if (levels > 0 && QualitySettings.GetQualityLevel() != Mathf.Clamp(Quality, 0, levels - 1))
+                QualitySettings.SetQualityLevel(Mathf.Clamp(Quality, 0, levels - 1), true);
+            QualitySettings.vSyncCount = VSync ? 1 : 0;        // after the level: changing level brings that level's own vsync with it
+
+#if !UNITY_EDITOR
+            // In the editor the game view is not a window of ours to resize.
+            if (Screen.fullScreen != Fullscreen)
+                Screen.fullScreenMode = Fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
+#endif
+
+            foreach (PlayerRig rig in UnityEngine.Object.FindObjectsByType<PlayerRig>(FindObjectsSortMode.None))
+            {
+                rig.MouseSensitivity = MouseSensitivity;
+                if (rig.View != null) rig.View.fieldOfView = FieldOfView;
+            }
+            foreach (FirstPersonCamera cam in UnityEngine.Object.FindObjectsByType<FirstPersonCamera>(FindObjectsSortMode.None))
+                cam.MouseSensitivity = MouseSensitivity;
+
+            Changed?.Invoke();
+        }
+    }
+}

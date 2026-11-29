@@ -161,8 +161,8 @@ never has to stretch far. The recordings are all off-load, so load is played: wi
 drops 5 dB and is low-passed, and opens up under power (`Overrun Db`, `Overrun Cutoff`).
 
 **Still silent, because there is no recording for them yet:** turbo, air brakes, parking brake, governor blow-off,
-CTIS hiss, low-air buzzer, gear engage/grind/whine, tyres (road, mud, scrub), wind, cab creaks (`cab_creak_1` …)
-and rattle (`cab_rattle`), suspension thump, relay, switch, wiper. Drop a `.wav` with the matching name into the audio folder (the scene builder's log lists the
+CTIS hiss, low-air buzzer, gear engage/grind/whine, tyres (road, mud, scrub), wind, chassis creaks (`creak_soft_1` …, `creak_hard_1` …)
+and rattle (`rattle_shot_1` …), panels (`panel_open_1`, `panel_close_1`), seats (`seat_enter_1`, `seat_exit_1`), suspension thump, relay, switch, wiper. Drop a `.wav` with the matching name into the audio folder (the scene builder's log lists the
 names it did not find) and rebuild the scene; repeated one-shots take `_1`, `_2`, `_3` suffixes for takes.
 
 **Licence.** The source files are preview downloads from commercial sound libraries (128 kbit MP3), apart from
