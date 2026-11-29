@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Breaker.Vehicle.Sim;
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace Breaker.Vehicle
 {
@@ -42,24 +43,32 @@ namespace Breaker.Vehicle
 
         [Header("Output (candela at rated voltage)")]
         [Tooltip("Peak of the dipped-beam hot spot. The beam pattern spreads it: most of the cone gets far less.")]
-        public float LowBeamCandela = 5500f;
+        public float LowBeamCandela = 14000f;
         [Tooltip("Peak of the main-beam hot spot.")]
-        public float HighBeamCandela = 18000f;
-        public float FogCandela = 2500f;
+        public float HighBeamCandela = 75000f;
+        public float FogCandela = 5500f;
         [Tooltip("A bare 21 W signal bulb.")]
         public float SignalCandela = 26f;
         [Tooltip("A bare 5 W marker bulb.")]
         public float MarkerCandela = 4f;
         [Tooltip("Emissive luminance of a headlamp filament at rated voltage (nits).")]
-        public float FilamentNits = 18000f;
+        public float FilamentNits = 4500f;
         [Tooltip("Emissive luminance of a lit headlamp lens at rated voltage (nits). Signal and marker lenses are dimmer.")]
-        public float LensNits = 1100f;
+        public float LensNits = 450f;
+        [Tooltip("The same in full daylight, when the eye is stopped right down.")]
+        public float DayLensNits = 22000f;
         [Tooltip("Colour temperature the eye is adapted to (K). Lower = the lamps look whiter, higher = yellower.")]
         public float WhitePointKelvin = 4300f;
         [Tooltip("Additive sprite drawn at each lit lamp: the bulb's glare (HDRP/Unlit, additive, lamp_glare.png). None = no glare.")]
         public Material GlareMaterial;
         [Tooltip("Glare brightness relative to the lit lens.")]
-        public float GlareGain = 1.6f;
+        public float GlareGain = 0.45f;
+        [Tooltip("How bright a lit headlamp lens is on the screen, in multiples of white, whatever the time of day. A lamp is brighter than anything round it, but it is a lamp, not a second sun: the camera's exposure is taken out of it.")]
+        public float LensGlow = 2.6f;
+        [Tooltip("The same for the bulb seen through the glass.")]
+        public float FilamentGlow = 6f;
+        [Tooltip("Strength of the extra glare sprite over each lamp (0 = none; the lens and the bloom do the work).")]
+        public float GlareStrength = 0f;
 
         /// <summary>Supply voltage right now (V).</summary>
         public float Volts { get; private set; }
@@ -92,6 +101,7 @@ namespace Breaker.Vehicle
         private Flasher _flasher;
         private MaterialPropertyBlock _block;
         private static readonly int EmissiveId = Shader.PropertyToID("_EmissiveColor");
+        private static readonly int EmissiveMapId = Shader.PropertyToID("_EmissiveColorMap");
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         private static readonly int UnlitColorId = Shader.PropertyToID("_UnlitColor");
         private static Mesh _quad;
@@ -130,7 +140,13 @@ namespace Breaker.Vehicle
                 var go = new GameObject("light_" + id);
                 go.transform.SetParent(kv.Value.parent != null ? kv.Value.parent : kv.Value, true);
                 Vector3 dir = transform.TransformDirection(facing);
-                go.transform.SetPositionAndRotation(bounds.center + dir * 0.03f, Quaternion.LookRotation(dir, transform.up));
+                // In front of the glass, not inside it: a light buried in its own lens lights the inside of the lamp and nothing else.
+                Vector3 ad = new Vector3(Mathf.Abs(dir.x), Mathf.Abs(dir.y), Mathf.Abs(dir.z));
+                float proud = Vector3.Dot(bounds.extents, ad) + 0.04f;
+                go.transform.SetPositionAndRotation(bounds.center + dir * proud, Quaternion.LookRotation(dir, transform.up));
+                // Nor may the lamp's own glass and bulb shadow the beam.
+                if (lamp.Lens != null) lamp.Lens.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (lamp.Bulb != null) lamp.Bulb.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 Light l = go.AddComponent<Light>();
                 l.type = spot ? LightType.Spot : LightType.Point;
                 l.lightUnit = UnityEngine.Rendering.LightUnit.Candela;
@@ -144,7 +160,8 @@ namespace Breaker.Vehicle
                     bool fog = a == Circuit.Fog;
                     l.spotAngle = high ? 46f : fog ? 110f : 84f;
                     l.innerSpotAngle = l.spotAngle * 0.9f;
-                    l.range = high ? 180f : fog ? 30f : 65f;
+                    l.range = high ? 260f : fog ? 45f : 110f;
+                    l.shadowNearPlane = 0.2f;
                     l.cookie = BeamPattern(high ? 1 : fog ? 2 : 0);
                     l.shadows = a == Circuit.Low ? LightShadows.Soft : LightShadows.None;
                     // Dipped beam points down at the road, main beam straight ahead.
@@ -154,12 +171,34 @@ namespace Breaker.Vehicle
                 {
                     l.range = a == Circuit.Dome ? 3.5f : 6f;
                     l.shadows = LightShadows.None;
+                    if (a != Circuit.Dome)
+                    {
+                        // A marker or signal lamp shines outwards only. As a bare point light a few centimetres off the
+                        // panel it would put thousands of lux on the bodywork beside it: a white-hot patch round every lamp.
+                        l.type = LightType.Spot;
+                        l.spotAngle = 150f;
+                        l.innerSpotAngle = 90f;
+                        go.transform.position += dir * 0.05f;
+                    }
                 }
+                // The lamps light what they fall on, not the air in front of them. With volumetric fog on, a lamp of tens of
+                // thousands of candela otherwise hangs a white ball of lit haze on its own lens, in broad daylight too.
+                var hd = go.GetComponent<HDAdditionalLightData>();
+                if (hd == null) hd = go.AddComponent<HDAdditionalLightData>();
+                hd.affectsVolumetric = false;
+                hd.volumetricDimmer = 0f;
                 lamp.Light = l;
                 lamp.Spot = spot;
                 lamp.Size = Mathf.Max(0.05f, Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z)));
                 lamp.Facing = go.transform.parent.InverseTransformDirection(dir);
                 PlanarUv(lamp.Lens, dir);
+                if (lamp.Lens != null)
+                {
+                    // All of the glass glows, edge to edge, not a spot in the middle of it.
+                    lamp.Lens.GetPropertyBlock(_block);
+                    _block.SetTexture(EmissiveMapId, Texture2D.whiteTexture);
+                    lamp.Lens.SetPropertyBlock(_block);
+                }
                 if (GlareMaterial != null)
                 {
                     var glare = new GameObject("glare_" + id);
@@ -241,7 +280,7 @@ namespace Breaker.Vehicle
             else if (id.StartsWith("marker_side", StringComparison.Ordinal)) { tint = amber; facing = right ? Vector3.right : Vector3.left; }
             else if (id.StartsWith("marker_", StringComparison.Ordinal)) { tint = amber; facing = Vector3.up; }
             else if (id == "search") { a = b = Circuit.Search; candela = HighBeamCandela * 0.6f; spot = true; }
-            else if (id == "dome") { a = b = Circuit.Dome; candela = 6f; tint = new Color(1f, 0.92f, 0.75f); facing = Vector3.down; }
+            else if (id == "dome") { a = b = Circuit.Dome; candela = 2.5f; tint = new Color(1f, 0.92f, 0.75f); facing = Vector3.down; }
             else return false;
             return true;
         }
@@ -286,7 +325,7 @@ namespace Breaker.Vehicle
             PanelLight = _fil[(int)Circuit.Panel].Output;
         }
 
-        private float _whiteG = 1f, _whiteB = 1f;
+        private float _whiteG = 1f, _whiteB = 1f, _day, _dayAt;
         private static readonly Texture2D[] Patterns = new Texture2D[3];
 
         /// <summary>
@@ -366,12 +405,15 @@ namespace Breaker.Vehicle
                         lamp.Light.color = glow;
                     }
                 }
-                SetEmission(lamp.Bulb, glow * (FilamentNits * lamp.Glow * output));
-                SetEmission(lamp.Lens, glow * (LensNits * lamp.Glow * output));
+                SetScreenEmission(lamp.Bulb, glow * (FilamentGlow * Mathf.Sqrt(lamp.Glow) * output));
+                // The whole glass lights up, and it has to be seen to be lit against whatever the day is doing: a lens that
+                // glows at night is lost in sunlight unless it is thousands of nits.
+                SetScreenEmission(lamp.Lens, glow * (LensGlow * Mathf.Sqrt(lamp.Glow) * output));
 
                 // The bulb's glare: strongest looking into the lamp, gone from behind it. It grows with brightness,
                 // which is what tells a 55 W headlamp from a 5 W marker at a glance.
                 if (lamp.Glare == null) continue;
+                if (GlareStrength <= 0f) { if (lamp.Glare.enabled) lamp.Glare.enabled = false; continue; }
                 if (_cam == null) _cam = Camera.main;
                 Transform gt = lamp.Glare.transform;
                 float view = 0f;
@@ -384,19 +426,44 @@ namespace Breaker.Vehicle
                     float d = dist > 1e-3f ? Vector3.Dot(toCam / dist, facing) : 0f;
                     view = d <= 0f ? 0f : Mathf.Pow(d, lamp.Spot ? 1.6f : 0.6f);
                 }
-                float strength = output * view;
+                // Glare is what a lamp does to an eye adapted to the dark. In daylight a lit headlamp is a bright lens and no more.
+                if (Time.time >= _dayAt)
+                {
+                    _dayAt = Time.time + 1.5f;
+                    float lux = 0f;
+                    foreach (Light sun in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                        if (sun.type == LightType.Directional && sun.isActiveAndEnabled) lux = Mathf.Max(lux, sun.intensity);
+                    _day = Mathf.Clamp01(lux / 4000f);
+                }
+                float strength = output * view * Mathf.Lerp(1f, 0.06f, _day);
                 bool show = strength > 0.01f;
                 if (lamp.Glare.enabled != show) lamp.Glare.enabled = show;
                 if (!show) continue;
                 gt.rotation = Quaternion.LookRotation(-toCam, _cam.transform.up);
-                gt.localScale = Vector3.one * (lamp.Size * (1.1f + (lamp.Spot ? 3.2f : 1.6f) * strength));
+                gt.localScale = Vector3.one * (lamp.Size * (1.05f + (lamp.Spot ? 1.5f : 0.9f) * strength));
                 lamp.Glare.GetPropertyBlock(_block);
-                _block.SetColor(UnlitColorId, glow * (LensNits * GlareGain * lamp.Glow * strength));
+                _block.SetColor(UnlitColorId, glow * (LensNits * GlareStrength * lamp.Glow * strength));
                 lamp.Glare.SetPropertyBlock(_block);
             }
         }
 
         /// <summary>Set the emissive colour (HDR, nits in HDRP) of every material slot of a renderer.</summary>
+        private static readonly int ExposureWeightId = Shader.PropertyToID("_EmissiveExposureWeight");
+
+        /// <summary>
+        /// Emission as it is to be seen, in multiples of white on the screen: the exposure is not applied to it. A lamp
+        /// set in nits is right at one hour and blinding at another, because the camera opens up at night by ten stops.
+        /// </summary>
+        private void SetScreenEmission(Renderer rend, Color emissive)
+        {
+            if (rend == null) return;
+            rend.GetPropertyBlock(_block);
+            _block.SetColor(EmissiveId, emissive);
+            _block.SetColor(EmissionId, emissive);
+            _block.SetFloat(ExposureWeightId, 0f);
+            rend.SetPropertyBlock(_block);
+        }
+
         public void SetEmission(Renderer rend, Color emissive)
         {
             if (rend == null) return;

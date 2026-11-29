@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.fmod.fmod-for-unity.v204": "file:fmodstudio20400.tgz",
     "com.rlabrecque.steamworks.net": "https://github.com/rlabrecque/Steamworks.NET.git?path=/com.rlabrecque.steamworks.net#2025.165.0",
     "com.unity.burst": "1.8.31",
     "com.unity.collections": "2.7.1",

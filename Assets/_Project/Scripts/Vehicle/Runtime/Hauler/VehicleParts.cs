@@ -30,6 +30,8 @@ namespace Breaker.Vehicle
             public Quaternion Rest;
             public Vector3 LocalAxis, AnchorLocal;
             public float Open, Target;
+            /// <summary>Swing open, then shut again by itself: someone getting in or out.</summary>
+            public bool AutoClose;
             public bool IsOpen => Target > 0.5f;
         }
 
@@ -75,8 +77,21 @@ namespace Breaker.Vehicle
             return null;
         }
 
-        public void Toggle(Part p) { if (p != null) p.Target = p.IsOpen ? 0f : 1f; }
-        public void Set(Part p, bool open) { if (p != null) p.Target = open ? 1f : 0f; }
+        /// <summary>The latch lets go and the part starts to swing open.</summary>
+        public event Action<Part> Opening;
+        /// <summary>The part has swung shut.</summary>
+        public event Action<Part> Closed;
+
+        public void Toggle(Part p) { if (p != null) { p.AutoClose = false; p.Target = p.IsOpen ? 0f : 1f; } }
+        public void Set(Part p, bool open) { if (p != null) { p.AutoClose = false; p.Target = open ? 1f : 0f; } }
+
+        /// <summary>Someone passes through: a shut part opens and shuts behind them, an open one is pulled shut.</summary>
+        public void PassThrough(Part p)
+        {
+            if (p == null) return;
+            if (p.Open <= 0f && p.Target <= 0f) { p.Target = 1f; p.AutoClose = true; }
+            else { p.Target = 0f; p.AutoClose = false; }
+        }
 
         private void Update()
         {
@@ -84,7 +99,11 @@ namespace Breaker.Vehicle
             foreach (Part p in _parts)
             {
                 if (Mathf.Approximately(p.Open, p.Target)) continue;
+                bool wasShut = p.Open <= 0f;
                 p.Open = Mathf.MoveTowards(p.Open, p.Target, step);
+                if (wasShut && p.Open > 0f) Opening?.Invoke(p);
+                else if (!wasShut && p.Open <= 0f) Closed?.Invoke(p);
+                if (p.AutoClose && p.Open >= 1f) { p.AutoClose = false; p.Target = 0f; }
                 float eased = p.Open * p.Open * (3f - 2f * p.Open);
                 p.Bone.localRotation = p.Rest * Quaternion.AngleAxis(p.Spec.OpenAngle * eased, p.LocalAxis);
             }

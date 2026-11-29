@@ -18,6 +18,8 @@ namespace Breaker.Vehicle
         public Transform Model;
         public string[] WheelNames = { "FL", "FR", "ML", "MR", "RL", "RR" };
         public Color MudColor = new Color(0.115f, 0.085f, 0.058f);
+        [Tooltip("Colour a fully caked tyre goes. Lighter than the clods: a film of mud over black rubber has to read as mud.")]
+        public Color FilmColor = new Color(0.23f, 0.17f, 0.115f);
         [Range(0f, 1f)] public float InitialBodyMud = 0.15f;
         [Tooltip("Clods per second at full throw.")]
         public float ParticleRate = 260f;
@@ -52,6 +54,12 @@ namespace Breaker.Vehicle
         private void Start()
         {
             if (Vehicle == null || Vehicle.Sim == null || Model == null) { enabled = false; return; }
+            // A prefab built before the deposits existed still gets them.
+            if (GetComponent<VehicleMudDeposits>() == null)
+            {
+                var d = gameObject.AddComponent<VehicleMudDeposits>();
+                d.Vehicle = Vehicle; d.Mud = this; d.Model = Model; d.WheelNames = WheelNames;
+            }
             int n = Mathf.Min(WheelNames.Length, Vehicle.Sim.Wheels.Length);
             State = new MudState(n) { Body = InitialBodyMud };
             _tyres = new Renderer[n];
@@ -159,10 +167,10 @@ namespace Breaker.Vehicle
                 if (tyre != null)
                 {
                     tyre.GetPropertyBlock(_block);
-                    Color c = Color.Lerp(new Color(0.03f, 0.03f, 0.032f), MudColor, Mathf.Sqrt(m) * (Deposits != null && Deposits.Active ? 0.6f : 1f));   // a film; the lumps are separate
+                    Color c = Color.Lerp(new Color(0.03f, 0.03f, 0.032f), FilmColor, Mathf.Sqrt(m));   // a film; the lumps are separate
                     _block.SetColor(BaseColorId, c);
                     _block.SetColor(ColorId, c);
-                    _block.SetFloat(SmoothnessId, Mathf.Lerp(0.25f, 0.45f, m));     // wet mud is shinier than rubber
+                    _block.SetFloat(SmoothnessId, Mathf.Lerp(0.25f, 0.5f, m));     // wet mud is shinier than rubber
                     tyre.SetPropertyBlock(_block);
                 }
 

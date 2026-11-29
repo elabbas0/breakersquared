@@ -103,6 +103,15 @@ namespace Breaker.Vehicle
 
         private int LocalPeer => NetSession.Instance != null ? NetSession.Instance.LocalPeer : 0;
 
+        /// <summary>Getting in or out goes through the seat's own door: it opens and shuts (and is heard doing so), and the seat takes the weight.</summary>
+        private static void UseDoor(NetVehicle v, int seat, bool enter)
+        {
+            var parts = v.GetComponent<Breaker.Vehicle.VehicleParts>();
+            if (parts != null) parts.PassThrough(parts.DoorOfSeat(seat));
+            var audio = v.GetComponent<Breaker.Vehicle.VehicleAudio>();
+            if (audio != null) audio.SeatChanged(enter);
+        }
+
         private void Take(NetVehicle v, int seat, bool enter)
         {
             if (NetSession.Instance != null) NetSession.Instance.RequestSeat(v, seat, enter);
@@ -138,8 +147,8 @@ namespace Breaker.Vehicle
                 int leftSeat = CurrentSeat;
                 Current = held;
                 CurrentSeat = heldSeat;
-                if (held != null) { _body.enabled = false; _planar = Vector3.zero; _seatYaw = 0f; _seatPitch = 0f; }
-                else if (left != null) StepOut(left, leftSeat);
+                if (held != null) { _body.enabled = false; _planar = Vector3.zero; _seatYaw = 0f; _seatPitch = 0f; UseDoor(held, heldSeat, true); }
+                else if (left != null) { StepOut(left, leftSeat); UseDoor(left, leftSeat, false); }
             }
 
             // ---- the nearest free seat within reach

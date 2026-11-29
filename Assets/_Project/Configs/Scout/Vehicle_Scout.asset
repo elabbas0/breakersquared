@@ -1,0 +1,68 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0716125e02f876b1ade717576bc43751, type: 3}
+  m_Name: Vehicle_Scout
+  m_EditorClassIdentifier: Breaker.Vehicle::Breaker.Vehicle.VehicleConfig
+  TotalMass: 1550
+  CenterOfMass: {x: 0, y: 0.35, z: 0.1}
+  InertiaBoxSize: {x: 1.8, y: 1.3, z: 4.3}
+  Axles:
+  - Name: Front
+    PositionZ: 1.35
+    HalfTrack: 0.78
+    StrutTopHeight: 0.14
+    Tire: {fileID: 11400000, guid: 878f8bd70db45514ebe147a7c5797618, type: 2}
+    Suspension: {fileID: 11400000, guid: 33bd86b2cdf5ac64a84b30bef14aba5d, type: 2}
+    SteerFactor: 1
+    DriveShare: 0.5
+    PrimaryDrive: 0
+    Differential: 0
+    LsdPreload: 0
+    LsdBias: 0
+    BrakeTorque: 2000
+    HandbrakeTorque: 0
+  - Name: Rear
+    PositionZ: -1.25
+    HalfTrack: 0.78
+    StrutTopHeight: 0.16
+    Tire: {fileID: 11400000, guid: 878f8bd70db45514ebe147a7c5797618, type: 2}
+    Suspension: {fileID: 11400000, guid: aa443d3f00bcfbf438857fa28bd2f691, type: 2}
+    SteerFactor: 0
+    DriveShare: 0.5
+    PrimaryDrive: 1
+    Differential: 1
+    LsdPreload: 0
+    LsdBias: 0
+    BrakeTorque: 1300
+    HandbrakeTorque: 1200
+  Engine: {fileID: 11400000, guid: a94e3f0d3f691ec4b8f0b08c660e095c, type: 2}
+  Transmission: {fileID: 11400000, guid: 4bf490127a151b74ba54c72a0d5d3cac, type: 2}
+  Drivetrain:
+    PartTime4WD: 1
+    CenterDiff: 0
+    LowRangeRatio: 2.48
+    EngineTorqueReaction: 1
+    DrivelineDrag: 6
+  ClutchAssist: 1
+  MaxSteerAngle: 34
+  SteerSpeed: 120
+  HighSpeedSteerFactor: 0.35
+  HighSpeedReference: 30
+  Ackermann: 0.8
+  DragCoefficient: 0.45
+  FrontalArea: 2.6
+  SideDragCoefficient: 0.9
+  SideArea: 6.5
+  AirDensity: 1.225
+  Substeps: 8
+  SolverIterations: 8
+  ForceApplicationHeight: 0.3

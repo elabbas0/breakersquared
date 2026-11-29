@@ -4,8 +4,34 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 0
+    path: Assets/_Project/Scenes/M1_TireTest.unity
+    guid: 80b450093d360714d899d328147d017e
+  - enabled: 0
+    path: Assets/_Project/Scenes/Hauler_Test.unity
+    guid: b82cbda42992fbb4fb468a058f40087f
+  - enabled: 0
+    path: Assets/_Project/Scenes/Jungle_Demo.unity
+    guid: a10a44a764c7e35478306f764efbd6d1
+  - enabled: 0
+    path: Assets/_Project/Scenes/Map_Jungle_Crossing.unity
+    guid: 621465fa219fd8b418228289ca7d0ba5
+  - enabled: 0
+    path: Assets/_Project/Scenes/Map_Taiga_Haul.unity
+    guid: f77e750eb1f36c5489e3ff273c278401
+  - enabled: 0
+    path: Assets/_Project/Scenes/Map_Black_Swamp.unity
+    guid: f051694660d13364989123e704494219
+  - enabled: 0
+    path: Assets/_Project/Scenes/Map_World_Lakes.unity
+    guid: 606b8dd822c3fb545af6ef430dab2362
+  - enabled: 0
+    path: Assets/_Project/Scenes/Map_World_Taiga.unity
+    guid: 316a4b08140b6344397b1306840efeb6
+  - enabled: 1
+    path: Assets/_Project/Scenes/Map_Demo.unity
+    guid: d4fb7804d76652b45a8be691a3630bd8
   m_configObjects:
-    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 35845fe01580c41289b024647b1d1c53,
-      type: 3}
+    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 35845fe01580c41289b024647b1d1c53, type: 3}
   m_UseUCBPForAssetBundles: 0

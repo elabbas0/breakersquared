@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a289ec24698ebc8b09a9766ee16da482, type: 3}
+  m_Name: Tire_Banz
+  m_EditorClassIdentifier: Breaker.Vehicle::Breaker.Vehicle.TireConfig
+  Params:
+    Radius: 0.462
+    Width: 0.285
+    RimRadius: 0.245
+    ShoulderDrop: 0.01
+    Mass: 44
+    Inertia: 0
+    RadialStiffness: 215000
+    RadialDamping: 750
+    RimStiffness: 2200000
+    RollingRadiusFactor: 0.33
+    Longitudinal:
+      PeakSlip: 0.16
+      Shape: 1.5
+      Curvature: 0.1
+      PeakMu: 0.95
+    Lateral:
+      PeakSlip: 0.19
+      Shape: 1.3
+      Curvature: -0.2
+      PeakMu: 0.9
+    NominalLoad: 7500
+    LoadSensitivity: 0.08
+    RelaxationLengthLong: 0.22
+    RelaxationLengthLat: 0.6
+    LowSpeedDamping: 26000
+    LowSpeedThreshold: 3
+    PneumaticTrail: 0.03
+    RollingResistance: 0.02
+    NominalPressure: 2.4
+  RadialSamples: 19
+  LateralColumns: 3
+  SampleArcDegrees: 90
+  SampleSphereRadius: 0.05

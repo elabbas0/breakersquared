@@ -64,6 +64,8 @@ namespace Breaker.Vehicle
         public Rigidbody Body { get; private set; }
         public Transform Seat => seat;
         public bool Ignition { get; private set; } = true;
+        /// <summary>Set while the tank is dry: the engine gets no fuel whatever the key says.</summary>
+        [NonSerialized] public bool FuelStarved;
         public TransferMode Transfer { get; private set; } = TransferMode.TwoHigh;
         public bool DiffLock { get; private set; }
         public float SteerInput { get; private set; }
@@ -289,8 +291,16 @@ namespace Breaker.Vehicle
                     c.LongSpeed = Vector3.Dot(vContact, cp.Forward);
                     c.LatSpeed = Vector3.Dot(vContact, cp.Lateral);
 
-                    wr.Surface = surfaces != null ? surfaces.Resolve(cp.Collider) : null;
+                    // A terrain is one collider: what it is made of comes from its painted layers, not its physics material.
+                    if (!TerrainSurfaces.TryResolve(cp.Collider, cp.Point, out wr.Surface))
+                        wr.Surface = surfaces != null ? surfaces.Resolve(cp.Collider) : null;
+                    // Soft mud that deforms. In it the wheel is on mud whatever lies under, and ploughing fresh mud costs
+                    // the surface's full resistance, a rut already cut far less.
+                    float plough = MudField.Plough(this, i, out float rut, out SurfaceConfig mud);
+                    if (plough >= 0f && mud != null) wr.Surface = mud;
                     if (wr.Surface != null) c.Surface = wr.Surface.Params;
+                    if (plough >= 0f && wr.Surface != null && wr.Surface.Mud > 0.5f)
+                        c.Surface.RollingResistance *= Mathf.Lerp(rut, 1f, Mathf.Clamp01(plough)) * (1f + 0.5f * Mathf.Max(0f, plough - 1f));
                 }
                 wr.SurfaceGrip = c.Surface.Grip;
                 _contacts[i] = c;
@@ -304,7 +314,7 @@ namespace Breaker.Vehicle
                 Clutch = _input.Clutch,
                 Handbrake = _input.Handbrake,
                 Starter = _input.Starter,
-                Ignition = Ignition,
+                Ignition = Ignition && !FuelStarved,
                 Transfer = Transfer,
                 DiffLock = DiffLock,
                 CenterDiffLock = DiffLock,

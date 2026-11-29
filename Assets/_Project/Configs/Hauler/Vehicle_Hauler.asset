@@ -1,0 +1,82 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0716125e02f876b1ade717576bc43751, type: 3}
+  m_Name: Vehicle_Hauler
+  m_EditorClassIdentifier: Breaker.Vehicle::Breaker.Vehicle.VehicleConfig
+  TotalMass: 10700
+  CenterOfMass: {x: 0, y: 1.2, z: -2.3}
+  InertiaBoxSize: {x: 2.4, y: 2, z: 7.6}
+  Axles:
+  - Name: Front
+    PositionZ: 0
+    HalfTrack: 1.005
+    StrutTopHeight: 0.76899993
+    Tire: {fileID: 11400000, guid: 40b2376f77bdf934ca886bbdb0a0ca4a, type: 2}
+    Suspension: {fileID: 11400000, guid: daee42782c9f53549854720129678f77, type: 2}
+    SteerFactor: 1
+    DriveShare: 1
+    PrimaryDrive: 1
+    Differential: 1
+    LsdPreload: 0
+    LsdBias: 0
+    BrakeTorque: 11000
+    HandbrakeTorque: 0
+  - Name: Middle
+    PositionZ: -3.34
+    HalfTrack: 1.005
+    StrutTopHeight: 0.78
+    Tire: {fileID: 11400000, guid: 40b2376f77bdf934ca886bbdb0a0ca4a, type: 2}
+    Suspension: {fileID: 11400000, guid: 1212c792dcc84ca49ba3492d9334f4c5, type: 2}
+    SteerFactor: 0
+    DriveShare: 1
+    PrimaryDrive: 1
+    Differential: 1
+    LsdPreload: 0
+    LsdBias: 0
+    BrakeTorque: 13000
+    HandbrakeTorque: 14000
+  - Name: Rear
+    PositionZ: -4.66
+    HalfTrack: 1.005
+    StrutTopHeight: 0.78
+    Tire: {fileID: 11400000, guid: 40b2376f77bdf934ca886bbdb0a0ca4a, type: 2}
+    Suspension: {fileID: 11400000, guid: 1212c792dcc84ca49ba3492d9334f4c5, type: 2}
+    SteerFactor: 0
+    DriveShare: 1
+    PrimaryDrive: 1
+    Differential: 1
+    LsdPreload: 0
+    LsdBias: 0
+    BrakeTorque: 13000
+    HandbrakeTorque: 14000
+  Engine: {fileID: 11400000, guid: d4f0943038a3b4f40ba48efe43570870, type: 2}
+  Transmission: {fileID: 11400000, guid: 554f4d5fcd0d78a47bbaf966949dc0f9, type: 2}
+  Drivetrain:
+    PartTime4WD: 0
+    CenterDiff: 1
+    LowRangeRatio: 1.8451473
+    EngineTorqueReaction: 0.6
+    DrivelineDrag: 45
+  ClutchAssist: 1
+  MaxSteerAngle: 28
+  SteerSpeed: 55
+  HighSpeedSteerFactor: 0.45
+  HighSpeedReference: 20
+  Ackermann: 0.8
+  DragCoefficient: 0.9
+  FrontalArea: 6.6
+  SideDragCoefficient: 1.1
+  SideArea: 16
+  AirDensity: 1.225
+  Substeps: 8
+  SolverIterations: 8
+  ForceApplicationHeight: 0.3

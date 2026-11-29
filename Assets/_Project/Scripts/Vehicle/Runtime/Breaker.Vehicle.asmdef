@@ -7,7 +7,8 @@
         "Unity.InputSystem",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.HighDefinition.Runtime",
-        "com.rlabrecque.steamworks.net"
+        "com.rlabrecque.steamworks.net",
+        "FMODUnity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
@@ -21,6 +22,11 @@
             "name": "com.rlabrecque.steamworks.net",
             "expression": "",
             "define": "BREAKER_STEAM"
+        },
+        {
+            "name": "com.fmod.fmod-for-unity.v204",
+            "expression": "",
+            "define": "BREAKER_FMOD"
         }
     ],
     "noEngineReferences": false

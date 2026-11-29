@@ -13,6 +13,9 @@ namespace Breaker.EditorTools
     /// </summary>
     internal static class HaulerLighting
     {
+        /// <summary>Set while a big open world is being built: mist that lies in the valleys instead of lit volumes of fog, shorter shadows, a quieter picture.</summary>
+        public static bool World;
+
         public static void Build(Light sun, string profileDir)
         {
             if (sun == null)
@@ -66,9 +69,24 @@ namespace Breaker.EditorTools
 
 
             Add<Tonemapping>(p).mode.Override(TonemappingMode.ACES);
-            Add<Bloom>(p).intensity.Override(0.12f);
+            Add<Bloom>(p).intensity.Override(World ? 0.08f : 0.12f);
             Add<ScreenSpaceAmbientOcclusion>(p).intensity.Override(0.9f);
-            Add<HDShadowSettings>(p).maxShadowDistance.Override(250f);
+            Add<HDShadowSettings>(p).maxShadowDistance.Override(World ? 150f : 250f);
+            if (World)
+            {
+                // Volumetric fog is the dearest thing in the frame and a forest ten kilometres across does not need it:
+                // plain fog, thick low down and thinning with height, so the valleys and the lakes lie in mist.
+                fog.enableVolumetricFog.Override(false);
+                fog.meanFreePath.Override(900f);
+                fog.baseHeight.Override(-10f);
+                fog.maximumHeight.Override(220f);
+                // The look of a cold, wet country: colour held back a little, the shadows a little deeper.
+                var grade = Add<ColorAdjustments>(p);
+                grade.saturation.Override(-16f);
+                grade.contrast.Override(9f);
+                grade.colorFilter.Override(new Color(0.95f, 0.98f, 1f));
+                Add<Vignette>(p).intensity.Override(0.2f);
+            }
 
             EditorUtility.SetDirty(p);
             AssetDatabase.SaveAssets();

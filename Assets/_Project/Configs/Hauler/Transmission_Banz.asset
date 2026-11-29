@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 87f115476d11e24234592234ad096915, type: 3}
+  m_Name: Transmission_Banz
+  m_EditorClassIdentifier: Breaker.Vehicle::Breaker.Vehicle.TransmissionConfig
+  Params:
+    Type: 0
+    ForwardRatios:
+    - 4.84
+    - 2.62
+    - 1.52
+    - 1
+    - 0.85
+    ReverseRatio: 4.84
+    FinalDrive: 4.88
+    ClutchMaxTorque: 560
+    ClutchEngagedPedal: 0.15
+    ClutchDisengagedPedal: 0.8
+    ShiftClutchThreshold: 0.6
+    ShiftTime: 0.35
+    MinTimeBetweenShifts: 0.7
+    UpshiftRpmLight: 1900
+    UpshiftRpmFull: 3500
+    DownshiftRpmLight: 1100
+    DownshiftRpmFull: 1700
+    ConverterStallRpm: 1400
+    ConverterStallTorqueRatio: 2
+    ConverterCouplingPoint: 0.85
+    LockupMinGear: 3
+    LockupCapacity: 2000

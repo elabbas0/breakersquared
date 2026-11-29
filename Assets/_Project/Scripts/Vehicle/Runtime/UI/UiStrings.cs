@@ -29,8 +29,8 @@ namespace Breaker.Vehicle
             ["chip.hazard"] = "HAZARD", ["chip.wipers"] = "WIPERS", ["chip.ign"] = "IGN", ["chip.air"] = "AIR",
             ["ctis.title"] = "TYRES", ["ctis.road"] = "ROAD", ["ctis.dirt"] = "DIRT", ["ctis.mud"] = "MUD", ["ctis.sand"] = "SAND / SNOW", ["ctis.bar"] = "BAR", ["ctis.flat"] = "FLAT",
             // hints
-            ["hint.foot"] = "ALT  POINTER      LMB  USE      F  NEAREST SEAT      F1  TWO PLAYERS",
-            ["hint.seat"] = "ALT  POINTER      LMB / RMB  USE CONTROL      F  GET OUT      TAB  OUTSIDE VIEW",
+            ["hint.foot"] = "F  GET IN      ALT  POINT      E  READ",
+            ["hint.seat"] = "F  GET OUT      ALT  POINT      TAB  LOOK FROM OUTSIDE",
             // two players
             ["net.title"] = "TWO PLAYERS", ["net.single"] = "SINGLE PLAYER", ["net.host_steam"] = "HOST WITH STEAM", ["net.steam_join"] = "TO JOIN OVER STEAM, ACCEPT YOUR FRIEND'S INVITE",
             ["net.no_steam"] = "STEAM IS NOT BUILT IN", ["net.host_direct"] = "HOST DIRECTLY (LAN)", ["net.join_direct"] = "JOIN", ["net.invite"] = "INVITE A FRIEND", ["net.leave"] = "LEAVE",

@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1a8bd8becf2c8f77fe37fb7af25732b7, type: 3}
+  m_Name: Engine_Banz
+  m_EditorClassIdentifier: Breaker.Vehicle::Breaker.Vehicle.EngineConfig
+  Params:
+    TorqueCurve:
+      XMax: 4000
+      Values:
+      - 120
+      - 170
+      - 215
+      - 245
+      - 262
+      - 272
+      - 279
+      - 283
+      - 285
+      - 284
+      - 280
+      - 272
+      - 262
+      - 250
+      - 238
+      - 222
+      - 0
+    FrictionCurve:
+      XMax: 4000
+      Values:
+      - 40
+      - 20
+      - 17
+      - 18
+      - 19
+      - 21
+      - 23
+      - 25
+      - 28
+      - 31
+      - 34
+      - 37
+      - 41
+      - 45
+      - 49
+      - 54
+      - 59
+    Inertia: 0.42
+    IdleRpm: 680
+    StallRpm: 300
+    LimiterRpm: 3950
+    StarterTorque: 170
+    StarterNoLoadRpm: 240
+    CatchRpm: 150
+    IdleGainP: 2.2
+    IdleGainI: 1.4
+    IdleMaxThrottle: 0.4
