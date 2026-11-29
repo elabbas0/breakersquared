@@ -17,19 +17,21 @@ namespace Breaker.Vehicle
         public Transform Seat;
 
         [Header("Heave / surge / sway (cab body on its mounts)")]
-        public float LinearFrequency = 2.0f;
-        [Range(0.05f, 1f)] public float LinearDamping = 0.28f;
-        public float MaxTravel = 0.035f;
+        [Tooltip("Hz. Rubber cab mounts are stiff: 4-5 Hz. Lower = the cab floats.")]
+        public float LinearFrequency = 4.5f;
+        [Tooltip("Fraction of critical damping. Below about 0.5 the cab keeps bouncing after a bump.")]
+        [Range(0.05f, 1.5f)] public float LinearDamping = 0.8f;
+        public float MaxTravel = 0.012f;
 
         [Header("Pitch / roll about the front mounts")]
-        public float PitchFrequency = 1.3f;
-        public float RollFrequency = 1.5f;
-        [Range(0.05f, 1f)] public float AngularDamping = 0.30f;
+        public float PitchFrequency = 3.2f;
+        public float RollFrequency = 3.6f;
+        [Range(0.05f, 1.5f)] public float AngularDamping = 0.85f;
         [Tooltip("Radians of pitch per m/s² of braking or acceleration.")]
-        public float PitchPerAccel = 0.0075f;
+        public float PitchPerAccel = 0.0022f;
         [Tooltip("Radians of lean per m/s² of cornering.")]
-        public float RollPerAccel = 0.0085f;
-        public float MaxAngleDeg = 4f;
+        public float RollPerAccel = 0.0024f;
+        public float MaxAngleDeg = 1.2f;
         [Tooltip("1 = fully on its mounts, 0 = bolted down.")]
         [Range(0f, 1.5f)] public float Amount = 1f;
 
@@ -76,7 +78,7 @@ namespace Breaker.Vehicle
             _lastVel = v;
             a = transform.InverseTransformDirection(a);
             a = Vector3.ClampMagnitude(a, 30f);
-            _accel = Vector3.Lerp(_accel, a, 0.35f);          // contact impulses are spiky; the rubber filters them
+            _accel = Vector3.Lerp(_accel, a, 0.18f);          // contact impulses are spiky; the rubber filters them
             _smoothAccel = Vector3.Lerp(_smoothAccel, _accel, 0.06f);
             float knock = (_accel - _smoothAccel).magnitude / 9f;
             Shake = Mathf.Max(Mathf.Clamp01(knock), Shake - Time.fixedDeltaTime * 2.5f);
@@ -110,7 +112,7 @@ namespace Breaker.Vehicle
             Quaternion r = Quaternion.Euler(_pitch * Mathf.Rad2Deg * Amount, 0f, _roll * Mathf.Rad2Deg * Amount);
             Vector3 d = _lin * Amount;
             Transform root = transform;
-            float moving = _linVel.magnitude / 0.25f + (Mathf.Abs(_pitchVel) + Mathf.Abs(_rollVel)) / 0.35f;
+            float moving = _linVel.magnitude / 0.10f + (Mathf.Abs(_pitchVel) + Mathf.Abs(_rollVel)) / 0.12f;
             Activity = Mathf.Lerp(Activity, Mathf.Clamp01(moving * Amount), 1f - Mathf.Exp(-dt * 8f));
 
             // The controls in the cab are posed in vehicle space by VehicleCabin: tell the rig where the cab went, or
