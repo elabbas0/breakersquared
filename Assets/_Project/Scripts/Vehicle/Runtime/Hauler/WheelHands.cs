@@ -41,13 +41,13 @@ namespace Breaker.Vehicle
         public float HomeLeftDeg = -60f;
         public float HomeRightDeg = 60f;
         [Tooltip("A hand carried further than this from its home lets go and takes a fresh hold.")]
-        public float ComfortDeg = 95f;
+        public float ComfortDeg = 120f;
         [Tooltip("A hand that cannot let go yet is carried no further than this: the rim slides through it.")]
-        public float SlipDeg = 125f;
+        public float SlipDeg = 150f;
         [Tooltip("Seconds a hand takes to move to a new hold (less when the wheel is turning fast).")]
-        public float MoveTime = 0.34f;
+        public float MoveTime = 0.42f;
         [Tooltip("How far ahead of the turn a fresh hold is taken, at most (deg).")]
-        public float MaxLeadDeg = 45f;
+        public float MaxLeadDeg = 75f;
         [Tooltip("The hands stay at least this far apart on the rim (deg).")]
         public float MinGapDeg = 40f;
         [Tooltip("Wheel speed (deg/s) above which the hands slacken and let the rim run through them.")]
@@ -58,6 +58,24 @@ namespace Breaker.Vehicle
         public float PalmSlackDeg = 25f;
         [Tooltip("The hand nearer the gear lever goes to it for a moment when the gear changes.")]
         public bool ReachForGears = true;
+
+        /// <summary>A whole body is being drawn and holds the wheel with its own arms: these arms stay unseen and only say where the hands are.</summary>
+        [System.NonSerialized] public bool Unseen;
+        private bool _hidden;
+        /// <summary>The frame in which a drawn body last said it is holding this wheel.</summary>
+        [System.NonSerialized] public int HeldFrame = -10;
+
+        /// <summary>Where a hand is now (side −1 left, +1 right): the wrist, which way the hand lies (+Z along the fingers, +Y out of the back of it) and how closed it is. False while the driver is not at the wheel.</summary>
+        public bool HandPose(int side, out Vector3 wrist, out Quaternion rot, out float curl)
+        {
+            wrist = Vector3.zero; rot = Quaternion.identity; curl = 1f;
+            if (!_built || !_shown) return false;
+            Arm arm = side < 0 ? _left : _right;
+            wrist = arm.Hand.TransformPoint(_wristAt);
+            rot = arm.Hand.rotation;
+            curl = arm.Curl;
+            return true;
+        }
 
         private enum Mode { Grip, Move, Lever }
 
@@ -150,6 +168,7 @@ namespace Breaker.Vehicle
         private bool Visible()
         {
             PlayerRig p = Player();
+            if (Time.frameCount - HeldFrame <= 1) return true;         // a body (this player seen from outside, or the other player) has the wheel
             return p != null && p.Driving && !p.Orbit && p.Current != null && p.Current.Vehicle == _vehicle;
         }
 
@@ -495,6 +514,11 @@ namespace Breaker.Vehicle
                 if (show) TakeHold();
             }
             if (!show) return;
+            if (Unseen != _hidden)
+            {
+                _hidden = Unseen;
+                foreach (Renderer r in _root.GetComponentsInChildren<Renderer>(true)) r.enabled = !_hidden;
+            }
 
             float dt = Time.deltaTime;
             float angle = _cabin.SteeringWheelAngle;
@@ -543,7 +567,10 @@ namespace Breaker.Vehicle
             _angle = angle;
             _speed = Mathf.Lerp(_speed, turned / dt, 1f - Mathf.Exp(-dt / 0.07f));
             float fast = Mathf.Abs(_speed);
-            bool spinning = fast > SpinSpeedDeg;
+            // Let go of to straighten itself, the wheel is not fed back hand over hand: the hands ease off and it runs
+            // through them until it is nearly straight, then they close on it again.
+            bool easing = fast > 50f && _angle * _speed < 0f && Mathf.Abs(_vehicle.SteerInput) < 0.06f && Mathf.Abs(_angle) > 25f;
+            bool spinning = fast > SpinSpeedDeg || easing;
             float dir = fast > 12f ? Mathf.Sign(_speed) : 0f;
             _calm = fast < 20f ? _calm + dt : 0f;
 
@@ -570,7 +597,7 @@ namespace Breaker.Vehicle
                 float want = arm.Mode == Mode.Move ? (arm.T < 0.18f || arm.T > 0.8f ? 1f : 0.1f)
                            : arm.Mode == Mode.Lever ? (arm.Blend > 0.85f ? 0.55f : arm.Blend < 0.12f ? 1f : 0.2f)
                            : arm.Loose ? 0.72f : 1f;
-                arm.Curl = Mathf.MoveTowards(arm.Curl, want, dt * 15f);
+                arm.Curl = Mathf.MoveTowards(arm.Curl, want, dt * 9f);
             }
         }
 
@@ -580,7 +607,7 @@ namespace Breaker.Vehicle
             if (arm.Mode != Mode.Grip) return;
             if (spinning)
             {
-                arm.Theta = Mathf.MoveTowards(arm.Theta, arm.Home, 200f * dt);
+                arm.Theta = Mathf.MoveTowards(arm.Theta, arm.Home, 150f * dt);
                 arm.Phi = arm.Theta - _angle;
                 arm.Loose = true;
                 return;
@@ -651,13 +678,13 @@ namespace Breaker.Vehicle
                 // Go when run out, or early if the other hand would run out too while this one is away.
                 if (leftX <= 0f || (leftY <= ahead && leftX <= ComfortDeg * 0.65f))
                 {
-                    float lead = Mathf.Clamp(fast * 0.05f, 8f, MaxLeadDeg);
+                    float lead = Mathf.Clamp(fast * 0.22f, 20f, MaxLeadDeg);      // a fresh hold is taken well ahead, so it lasts
                     float other = Mathf.Clamp(y.Theta + dir * ahead, y.Home - SlipDeg, y.Home + SlipDeg);
                     float to = Apart(x, x.Home - dir * lead, other);
                     if ((x.Theta - to) * dir > 20f) Launch(x, to, quick);          // not worth letting go for less
                 }
             }
-            else if (_calm > 0.3f && (Mathf.Abs(_angle) < 35f || _calm > 1f))
+            else if (_calm > 0.45f && (Mathf.Abs(_angle) < 35f || _calm > 1.6f))
             {
                 // Wheel steady: back to the usual hold, the hand that is further out first.
                 Arm x = Mathf.Abs(l.Theta - l.Home) > Mathf.Abs(r.Theta - r.Home) ? l : r;
@@ -665,7 +692,7 @@ namespace Breaker.Vehicle
                 {
                     Arm y = x == l ? r : l;
                     float to = Apart(x, x.Home, y.Theta);
-                    if (Mathf.Abs(x.Theta - to) > 8f) { Launch(x, to, 1f); return; }
+                    if (Mathf.Abs(x.Theta - to) > 12f) { Launch(x, to, 1.5f); return; }       // unhurried: nothing is asking for it
                     x = y;
                 }
             }

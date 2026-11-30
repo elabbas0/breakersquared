@@ -43,23 +43,28 @@ namespace Breaker.Vehicle.Sim
         /// <param name="fy">Lateral force along the contact lateral axis (N).</param>
         /// <param name="mz">Self-aligning torque about the contact normal (N·m).</param>
         public void Evaluate(float slipRatio, float slipAngle, float fz, float grip,
-                             out float fx, out float fy, out float mz)
+                             out float fx, out float fy, out float mz, float loose = 0f)
         {
             fx = 0f; fy = 0f; mz = 0f;
             if (fz <= 0f || grip <= 0f) return;
 
-            float sx = slipRatio / Long.PeakSlip;
-            float sy = slipAngle / Lat.PeakSlip;
+            // Loose ground gives way under the tread: it takes more slip to reach the most it will give.
+            loose = loose < 0f ? 0f : loose > 1f ? 1f : loose;
+            float stretch = 1f + 1.6f * loose;
+            float sx = slipRatio / (Long.PeakSlip * stretch);
+            float sy = slipAngle / (Lat.PeakSlip * stretch);
             float s = MathF.Sqrt(sx * sx + sy * sy);
             if (s < 1e-6f) return;
+            // Past that, a tyre on a hard road lets go; one on loose ground goes on pushing a wave of it along.
+            float past = s > 1f ? 1f + (s - 1f) * (1f - 0.85f * loose) : s;
 
             float muScale = LoadScale(fz) * grip;
             float dx = Long.PeakMu * muScale * fz;
             float dy = Lat.PeakMu * muScale * fz;
 
             // Evaluate each axis' curve at the *combined* slip magnitude, then project back along the slip direction.
-            float fxMag = dx * Long.Evaluate(s * Long.PeakSlip);
-            float fyMag = dy * Lat.Evaluate(s * Lat.PeakSlip);
+            float fxMag = dx * Long.Evaluate(past * Long.PeakSlip);
+            float fyMag = dy * Lat.Evaluate(past * Lat.PeakSlip);
             fx = fxMag * (sx / s);
             fy = fyMag * (sy / s);
 

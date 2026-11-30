@@ -70,7 +70,15 @@ namespace Breaker.Vehicle
         }
 
         private CharacterController _body;
+        private Breaker.Vehicle.PlayerBody _shape;
+        private bool HasBody { get { if (_shape == null) _shape = GetComponent<Breaker.Vehicle.PlayerBody>(); return _shape != null && _shape.enabled; } }
+        /// <summary>Climbing in or out, or knocked off their feet: the player is not in charge of where they go.</summary>
+        public bool Busy => HasBody && _shape.Busy;
         private float _yaw, _pitch, _vertical, _seatYaw, _seatPitch;
+        [Tooltip("How much the head of the driver is thrown about by the truck (0 = bolted to the seat, 1 = as written).")]
+        [Range(0f, 2f)] public float HeadSway = 1f;
+        private Transform _headSeat;
+        private Vector3 _headWas, _headVel, _headAcc, _headOff;
         private Vector3 _planar;
         private NetVehicle _candidate;
         private int _candidateSeat;
@@ -104,10 +112,11 @@ namespace Breaker.Vehicle
         private int LocalPeer => NetSession.Instance != null ? NetSession.Instance.LocalPeer : 0;
 
         /// <summary>Getting in or out goes through the seat's own door: it opens and shuts (and is heard doing so), and the seat takes the weight.</summary>
-        private static void UseDoor(NetVehicle v, int seat, bool enter)
+        private void UseDoor(NetVehicle v, int seat, bool enter)
         {
+            // With a body to climb in and out, the body works the door as it goes; without one the door swings by itself.
             var parts = v.GetComponent<Breaker.Vehicle.VehicleParts>();
-            if (parts != null) parts.PassThrough(parts.DoorOfSeat(seat));
+            if (parts != null && !HasBody) parts.PassThrough(parts.DoorOfSeat(seat));
             var audio = v.GetComponent<Breaker.Vehicle.VehicleAudio>();
             if (audio != null) audio.SeatChanged(enter);
         }
@@ -147,8 +156,19 @@ namespace Breaker.Vehicle
                 int leftSeat = CurrentSeat;
                 Current = held;
                 CurrentSeat = heldSeat;
-                if (held != null) { _body.enabled = false; _planar = Vector3.zero; _seatYaw = 0f; _seatPitch = 0f; UseDoor(held, heldSeat, true); }
-                else if (left != null) { StepOut(left, leftSeat); UseDoor(left, leftSeat, false); }
+                if (held != null)
+                {
+                    Vector3 stood = transform.position;
+                    _body.enabled = false; _planar = Vector3.zero; _seatYaw = 0f; _seatPitch = 0f;
+                    UseDoor(held, heldSeat, true);
+                    if (HasBody) _shape.SeatChanged(held, heldSeat, true, stood, _yaw);
+                }
+                else if (left != null)
+                {
+                    StepOut(left, leftSeat);
+                    UseDoor(left, leftSeat, false);
+                    if (HasBody) _shape.SeatChanged(left, leftSeat, false, transform.position, _yaw);
+                }
             }
 
             // ---- the nearest free seat within reach
@@ -203,8 +223,8 @@ namespace Breaker.Vehicle
                 _pitch = Mathf.Clamp(_pitch - look.y, -85f, 85f);
             }
 
-            if (!Seated) Walk(kb, gp, dt);
-            else transform.position = Current.Seat(CurrentSeat).position;       // so the other player and the door logic know where we are
+            if (Seated) transform.position = Current.Seat(CurrentSeat).position;
+            else if (!Busy) Walk(kb, gp, dt);       // so the other player and the door logic know where we are
         }
 
         private void Walk(Keyboard kb, Gamepad gp, float dt)
@@ -229,6 +249,8 @@ namespace Breaker.Vehicle
             Quaternion yaw = Quaternion.Euler(0f, Orbit ? OrbitYaw : _yaw, 0f);
             Vector3 wish = yaw * new Vector3(move.x, 0f, move.y) * (run ? RunSpeed : WalkSpeed);
             _planar = Vector3.MoveTowards(_planar, wish, Acceleration * dt);
+            // Seen from outside, the player turns to face the way they walk.
+            if (Orbit && wish.sqrMagnitude > 0.04f) _yaw = Mathf.MoveTowardsAngle(_yaw, Mathf.Atan2(wish.x, wish.z) * Mathf.Rad2Deg, 420f * dt);
 
             if (_body.enabled && _body.isGrounded)
             {
@@ -256,6 +278,13 @@ namespace Breaker.Vehicle
         private void LateUpdate()
         {
             if (View == null) return;
+            // Climbing into a cab, out of one, or lying on the ground, the eyes are wherever the body has them.
+            if (!Orbit && HasBody && _shape.Eye(EyeHeight, out Vector3 eyeAt, out Quaternion eyeFacing))
+            {
+                _headSeat = null;
+                View.transform.SetPositionAndRotation(eyeAt, eyeFacing);
+                return;
+            }
             if (Orbit)
             {
                 Vector3 pivot;
@@ -272,7 +301,23 @@ namespace Breaker.Vehicle
             else if (Seated)
             {
                 Transform seat = Current.Seat(CurrentSeat);
-                View.transform.SetPositionAndRotation(seat.position, seat.rotation * Quaternion.Euler(_seatPitch, _seatYaw, 0f));
+                // The head is not bolted to the cab: it is thrown forward when the truck brakes, pressed back when it
+                // pulls, swung outward in a bend and jolted over bumps. This is most of what makes the truck feel heavy.
+                Vector3 seatAt = seat.position;
+                float dt = Time.deltaTime;
+                if (dt > 1e-4f && _headSeat == seat)
+                {
+                    Vector3 vel = (seatAt - _headWas) / dt;
+                    Vector3 acc = Vector3.ClampMagnitude((vel - _headVel) / dt, 18f);
+                    _headVel = vel;
+                    _headAcc = Vector3.Lerp(_headAcc, seat.InverseTransformDirection(acc), 1f - Mathf.Exp(-dt * 7f));
+                    Vector3 want = new Vector3(Mathf.Clamp(-_headAcc.x * 0.008f, -0.06f, 0.06f), Mathf.Clamp(-_headAcc.y * 0.005f, -0.04f, 0.03f), Mathf.Clamp(-_headAcc.z * 0.011f, -0.07f, 0.09f));
+                    _headOff = Vector3.Lerp(_headOff, want * HeadSway, 1f - Mathf.Exp(-dt * 6f));
+                }
+                else { _headSeat = seat; _headVel = Vector3.zero; _headAcc = Vector3.zero; _headOff = Vector3.zero; }
+                _headWas = seatAt;
+                Quaternion nod = Quaternion.Euler(Mathf.Clamp(-_headAcc.z * 0.35f, -3f, 3f) * HeadSway, 0f, Mathf.Clamp(_headAcc.x * 0.3f, -2.5f, 2.5f) * HeadSway);
+                View.transform.SetPositionAndRotation(seatAt + seat.rotation * _headOff, seat.rotation * nod * Quaternion.Euler(_seatPitch, _seatYaw, 0f));
             }
             else View.transform.SetPositionAndRotation(transform.position + Vector3.up * EyeHeight, Quaternion.Euler(_pitch, _yaw, 0f));
         }

@@ -10,7 +10,13 @@ the KamAZ (`../kamaz_43114/kz_*.py`, `tire_solver.py`).
     python render_tatra.py out/tatra_813.blend <dir> front34 rear34 side cab interior interior_rear chassis
     python ../common/optimize_export.py out/tatra_813.blend out grog   # copy grog_game.fbx to Assets/_Project/Art/Vehicles/Grog/
 
+    python pose_open.py out/tatra_813.blend out/tatra_813_open.blend      # front doors open, for `render_tatra.py ... door door_rear door_R`
+
 Needs the `bpy` module (Blender 5.x). `ROUGH=0` skips the surface-imperfection pass for quick iterations.
+With a stand-alone Blender instead of the module, run any of them through `../common/blender_run.py`
+(pillow has to be in Blender's own Python for the dial textures):
+
+    blender -b --python-exit-code 1 -P ../common/blender_run.py -- build_tatra_813.py
 
 ## Reference
 
@@ -53,8 +59,13 @@ Every bone's rest axes are the vehicle axes (+X forward, +Y left, +Z up).
 * `knuckle_<1|2><L|R>` — steering on the first two axles; the second turns 0.57 of the first (`steer_ratio` in
   `rig_hierarchy.json`). Lock 25° / 14.5°.
 * `wheel_<n><s>` and 32 tyre ring bones `ts_<n><s>_00…31` each, exactly as on the KamAZ.
-* `cab` with `steering_wheel`, `needle_speed|tacho|air|oil`, `gear_lever`, `handbrake`, `pedal_*`, `wiper_L|R`;
-  jewel lamps `tell_<name>`, switches `switch_<name>`.
+* `cab` with `steering_wheel`, `needle_speed|tacho|air|oil`, `stalk_turn`, `stalk_wiper` (on the column under the
+  wheel), `gear_lever`, `transfer_lever` (on the engine cover behind it), `handbrake`, `pedal_*`, `wiper_L|R`;
+  jewel lamps `tell_<name>`, switches `switch_<name>`, the tyre-inflation valve `ctis_valve`.
+* `door_L`, `door_R` — the front doors, cut out of the shell (x 0.24…1.08, the bottom edge following the wheel arch),
+  hinged on the front edge at x 1.08, y ±1.079 about the vertical. Left opens with a **negative** angle about +Z,
+  right with a positive one, to 70°. Each carries `door_glass_<s>`, `door_handle_<s>`, `door_hinge_<s>` and
+  `door_inner_panel_<s>`. In Unity (left-handed, y up) that is +70° / −70° about up, as on the KamAZ.
 * `bed`, `tailgate`. Tilt bows and canvas are in the `tilt` collection.
 
 Lamps follow the KamAZ naming (`lens_<id>`, `bulb_<id>`, `reflector_<id>`; `lamps.json`).
@@ -66,7 +77,9 @@ Lamps follow the KamAZ naming (`lens_<id>`, `bulb_<id>`, `reflector_<id>`; `lamp
 * **Branding**: raised `GROG` capitals on the front panel and the tailgate, where the real truck reads TATRA.
 * **Not legible on the sheet**, placed by function: exhaust and silencer (kept inboard of the steered tyres after the
   clearance check), torsion bars, shock absorbers, steering box, tanks' exact outline.
-* **Doors are part of the cab shell** (raised beads mark them); they do not open.
+* **The rear crew doors are part of the cab shell** (raised beads mark them); they do not open. The front doors do.
+* **Placed by function, not from the photographs**: the two column stalks, the auxiliary gearbox lever and the
+  tyre-inflation valve on the console's upper cover plate. The wiper toggle on the console (`switch_wiper`) stays.
 * **No thrown-mud pass yet** (the KamAZ has one). The imperfection pass (bevels, waviness, dents) is applied.
 * **Not in the game yet.** The Unity adapter (`VehicleRig`) poses solid axles; the GROG needs a swing-axle branch,
   an eight-wheel config and a prefab. The FBX, `rig_hierarchy.json`, `wheel_clearance.json`, `lamps.json` and the

@@ -49,6 +49,10 @@ namespace Breaker.Vehicle
         [Tooltip("Tell-tale luminance when lit (nits).")]
         public float TellTaleNits = 900f;
         public float DialBacklightNits = 14f;
+        [Tooltip("How bright a lit tell-tale is on screen (1 = white), by day and in full dark. Set against the screen, not in nits: the camera opens right up at night and a lamp given in nits floods the cab.")]
+        public Vector2 TellTaleGlow = new Vector2(1.5f, 0.55f);
+        [Tooltip("The same for the lit dial faces.")]
+        public float DialGlow = 0.13f;
 
         public PneumaticSystem Air { get; private set; }
         /// <summary>Coolant temperature (°C).</summary>
@@ -77,6 +81,40 @@ namespace Breaker.Vehicle
         private Renderer _dialFaces;
         private float _wiperPhase;
         private float _steerShown, _leverFore, _leverSide;
+
+        /// <summary>
+        /// The make\x27s name on the steering wheel boss is modelled a hair off the face of the boss, too little for the
+        /// depth buffer to keep the two apart, so they flicker. Stand the letters four millimetres proud of it: every
+        /// vertex in front of the wheel\x27s centre and inside the boss, but not on its axis or its edge, which are the boss.
+        /// </summary>
+        private void LiftBossLettering()
+        {
+            Transform wheel = Rig != null ? Rig.Find("steering_wheel") : null;
+            if (wheel == null) return;
+            Vector3 axis = (transform.rotation * Rig.CabPose.Rot * ColumnAxis).normalized, centre = wheel.position;
+            foreach (MeshFilter mf in wheel.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh shared = mf.sharedMesh;
+                if (shared == null || !shared.isReadable) continue;
+                Vector3[] v = shared.vertices;
+                Vector3 lift = mf.transform.InverseTransformVector(axis * 0.004f);
+                int moved = 0;
+                for (int i = 0; i < v.Length; i++)
+                {
+                    Vector3 p = mf.transform.TransformPoint(v[i]) - centre;
+                    float along = Vector3.Dot(p, axis), out2 = (p - axis * along).sqrMagnitude;
+                    if (along < 0.003f || along > 0.03f || out2 < 0.004f * 0.004f || out2 > 0.064f * 0.064f) continue;
+                    v[i] += lift;
+                    moved++;
+                }
+                if (moved == 0 || moved == v.Length) continue;
+                Mesh own = Instantiate(shared);
+                own.name = shared.name;
+                own.vertices = v;
+                own.RecalculateBounds();
+                mf.sharedMesh = own;
+            }
+        }
         private bool _ready;
 
         // Vehicle-frame directions from the model build, converted to Unity (x = −left, y = up, z = forward).
@@ -104,6 +142,7 @@ namespace Breaker.Vehicle
                 if (b != null) _needles[bone] = new Needle { Bone = b, Sweep = sweep };
             }
             _wheel = Rig.Bind("steering_wheel");
+            LiftBossLettering();
             _lever = Rig.Bind("gear_lever");
             _hand = Rig.Bind("handbrake");
             _stalkTurn = Rig.Bind("stalk_turn");
@@ -211,7 +250,7 @@ namespace Breaker.Vehicle
             SetTell("park_brake", key && ParkBrakeApplied && Mathf.Repeat(Time.time * 1.6f, 1f) < 0.55f, dt);
             SetTell("stop", key && Vehicle.LastControls.Brake > 0.04f, dt);
             if (_dialFaces != null && Electrics != null)
-                Electrics.SetEmission(_dialFaces, new Color(1f, 0.86f, 0.62f) * (DialBacklightNits * Electrics.PanelLight));
+                Electrics.SetScreenEmission(_dialFaces, new Color(1f, 0.86f, 0.62f) * (DialGlow * Electrics.PanelLight));
 
             // ---- switches follow their state
             if (Electrics != null)
@@ -309,7 +348,7 @@ namespace Breaker.Vehicle
             if (!_tells.TryGetValue(name, out Tell t)) return;
             // Small 2 W bulbs: quick, but still a filament.
             t.Level = Mathf.MoveTowards(t.Level, lit ? 1f : 0f, dt / (lit ? 0.05f : 0.09f));
-            if (Electrics != null) Electrics.SetEmission(t.Rend, t.Color * (TellTaleNits * t.Level * t.Level));
+            if (Electrics != null) Electrics.SetScreenEmission(t.Rend, t.Color * (Mathf.Lerp(TellTaleGlow.y, TellTaleGlow.x, Electrics.Daylight) * t.Level * t.Level));
         }
 
         private void SetSwitch(string name, bool on, float dt)

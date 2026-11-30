@@ -55,7 +55,7 @@ namespace Breaker.EditorTools
 
             var exp = Add<Exposure>(p);
             exp.mode.Override(ExposureMode.Automatic);
-            exp.limitMin.Override(1f);
+            exp.limitMin.Override(2.5f);        // night stays dark: the camera does not open up until headlamps burn the road white
             exp.limitMax.Override(14f);
             exp.compensation.Override(0.4f);
 

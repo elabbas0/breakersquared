@@ -122,6 +122,8 @@ namespace Breaker.Vehicle
         [Range(-30f, 0f)] public float EngineDb = -4f;
         [Range(-30f, 0f)] public float DrivelineDb = -9f;
         [Range(-30f, 0f)] public float TyreDb = -10f;
+        [Tooltip("Tyres sliding on a hard road.")]
+        [Range(-30f, 6f)] public float SkidDb = 0f;
         [Range(-30f, 0f)] public float CabDb = -12f;
         [Range(-30f, 0f)] public float AmbientDb = -15f;
         [Tooltip("How far a stall, a door slam or the parking brake pushes everything else down (dB), and for how long (s).")]
@@ -162,7 +164,8 @@ namespace Breaker.Vehicle
         private float _engineCutoff = 22000f;
 
         private Voice[] _eng;
-        private Voice _starter, _turbo, _intake, _whine, _ctisHiss, _buzzer, _primer, _rattle, _roll, _mud, _scrub, _wind, _wiper;
+        private Voice _starter, _turbo, _intake, _whine, _ctisHiss, _buzzer, _primer, _rattle, _roll, _mud, _scrub, _squeal, _wind, _wiper;
+        private TyreSqueal _squealer;
         private Voice _shotEngine, _shotExhaust, _shotCab, _shotChassis, _shotCreak, _shotDoor;
         private float _creakWait, _lastActivity, _rattleWait;
         private readonly System.Collections.Generic.List<Voice> _all = new System.Collections.Generic.List<Voice>(40);
@@ -207,6 +210,11 @@ namespace Breaker.Vehicle
             _roll = Loop("tyre_roll", TyreRoll, new Vector3(0f, 0.4f, -2f), true, 3f, 90f);
             _mud = Loop("tyre_mud", TyreMud, new Vector3(0f, 0.4f, -2f), true, 3f, 70f);
             _scrub = Loop("tyre_scrub", TyreScrub, new Vector3(0f, 0.4f, -2f), true, 3f, 90f);
+            // Rubber sliding on a hard road: made, not recorded, so that it follows how fast the tyre is sliding.
+            // A recording of real tyres if there is one (Resources/Audio/tyre_skid); failing that, a made sound.
+            AudioClip skid = TyreSqueal.Recorded();
+            _squeal = Loop("tyre_squeal", skid != null ? skid : TyreSqueal.Carrier(), new Vector3(0f, 0.4f, -1f), true, 4f, 160f);
+            if (skid == null) _squealer = _squeal.Source.gameObject.AddComponent<TyreSqueal>();
             _buzzer = Loop("air_buzzer", AirBuzzer, CabPosition, false, 0.6f, 12f);
             _primer = Loop("fuel_primer", HasFuelPrimer ? FuelPrimer : null, CabPosition + new Vector3(0f, -0.6f, -0.4f), false, 0.6f, 14f);
             _rattle = Loop("cab_rattle", CabRattle, CabPosition, false, 0.8f, 18f);
@@ -231,6 +239,9 @@ namespace Breaker.Vehicle
             _starter.Bus = _turbo.Bus = _intake.Bus = Db(EngineDb);
             _whine.Bus = _ctisHiss.Bus = Db(DrivelineDb);
             _roll.Bus = _mud.Bus = _scrub.Bus = Db(TyreDb);
+            // A sliding tyre is the loudest thing a truck does short of its horn, and it comes straight through the cab.
+            _squeal.Bus = Db(SkidDb);
+            _squeal.Both = true;
             _buzzer.Bus = _wiper.Bus = _primer.Bus = Db(CabDb);
             _rattle.Bus = _wind.Bus = Db(AmbientDb);
             _shotCreak = Shot("shots_creak", CabPosition, false, 0.8f, 18f);
@@ -435,14 +446,17 @@ namespace Breaker.Vehicle
                 if (running != _wasRunning) _fmod.Running(running, engineAt, _inside, fmodGain);
                 if (running)
                 {
-                    float foot = Mathf.Clamp01(eng.EffectiveThrottle);
+                    // The driver\x27s own foot, not the governor\x27s: holding tick-over after a stop is not the pedal going down,
+                    // and told that it was, the event plays its pulling-away surge at a standstill.
+                    float foot = Mathf.Clamp01(Vehicle.LastControls.Throttle);
+                    float pull = foot < 0.03f ? Mathf.Min(_load, 0.06f) : _load;
                     float swing = dt > 0f ? Mathf.Clamp((foot - _fmodPedal) / dt * 0.6f, -1f, 1f) : 0f;       // the pedal going down or coming up
                     _fmodPedal = foot;
                     _fmodSwing = Mathf.Abs(swing) > Mathf.Abs(_fmodSwing) ? swing : Mathf.MoveTowards(_fmodSwing, 0f, dt * 1.5f);
                     float percent = Mathf.InverseLerp(FmodRpmRange.x, FmodRpmRange.y, rpm) * 100f;
                     float uphill = Mathf.Clamp01(transform.forward.y * 3f);
                     Vector3 engineVel = Vehicle.Body != null ? Vehicle.Body.linearVelocity : Vector3.zero;
-                    _fmod.Set(transform, engineAt, engineVel, percent, _load, _fmodSwing, Mathf.Min(100f, Mathf.Abs(Vehicle.ForwardSpeed) * 3.6f), uphill, _inside, fmodGain);
+                    _fmod.Set(transform, engineAt, engineVel, percent, pull, _fmodSwing, Mathf.Min(100f, Mathf.Abs(Vehicle.ForwardSpeed) * 3.6f), uphill, _inside, fmodGain);
                 }
             }
             if (!fmod && running && !_wasRunning) Play(_shotExhaust, EngineStart, 0.9f);
@@ -518,7 +532,7 @@ namespace Breaker.Vehicle
             _ctisHiss.Level = Mathf.MoveTowards(_ctisHiss.Level, moving ? 0.45f : 0f, dt * 3f);
 
             // ---- tyres and wind
-            float ground = 0f, mud = 0f, slip = 0f, tread = 0f;
+            float ground = 0f, mud = 0f, slip = 0f, tread = 0f, slideHard = 0f, slideLoose = 0f, onHard = 0f;
             WheelRuntime[] wr = Vehicle.Wheels;
             for (int i = 0; i < sim.Wheels.Length; i++)
             {
@@ -529,6 +543,11 @@ namespace Breaker.Vehicle
                 tread += rim;
                 slip += Mathf.Abs(rim - speed);
                 if (i < wr.Length && wr[i].Surface != null) mud += wr[i].Surface.Mud;
+                // How fast the tread is sliding over the ground: spinning or locked along it, and scrubbing sideways across it.
+                float along = rim - speed, across = ws.TanSlipAngle * Mathf.Max(speed, rim);
+                float slide = Mathf.Sqrt(along * along + across * across);
+                if (i < wr.Length && wr[i].Hard) { slideHard = Mathf.Max(slideHard, slide); onHard += 1f; }
+                else slideLoose = Mathf.Max(slideLoose, slide);
             }
             if (ground > 0f) { mud /= ground; slip /= ground; tread /= ground; }
             float contact = ground / Mathf.Max(1, sim.Wheels.Length);
@@ -536,8 +555,13 @@ namespace Breaker.Vehicle
             _roll.Source.pitch = Mathf.Clamp(0.55f + tread / 22f, 0.5f, 1.8f);
             _mud.Level = contact * mud * Mathf.Clamp01((tread + slip) / 3.5f);
             _mud.Source.pitch = Mathf.Clamp(0.75f + tread / 14f, 0.7f, 1.5f);
-            _scrub.Level = contact * (1f - mud) * Mathf.Clamp01((slip - 0.6f) / 5f);
-            _scrub.Source.pitch = Mathf.Clamp(0.8f + slip / 14f, 0.8f, 1.5f);
+            // Loose ground scrabbles and hisses under a sliding tyre; a hard road howls. A wet road howls much less.
+            _scrub.Level = contact * (1f - mud) * Mathf.Clamp01((slideLoose - 0.8f) / 5f);
+            _scrub.Source.pitch = Mathf.Clamp(0.7f + slideLoose / 16f, 0.7f, 1.35f);
+            float howl = ground > 0f ? Mathf.Clamp01((slideHard - 0.6f) / 2.6f) * Mathf.Clamp01(onHard / ground * 2f) * (1f - 0.6f * Weather.Wetness) : 0f;
+            _squeal.Level = Mathf.MoveTowards(_squeal.Level, howl, dt * (howl > _squeal.Level ? 9f : 4f));
+            if (_squealer != null) _squealer.Slide = slideHard;
+            else _squeal.Source.pitch = Mathf.Lerp(0.62f, 0.84f, Mathf.Clamp01((slideHard - 1f) / 10f));       // truck tyres: lower than the car that was recorded
             _wind.Level = Mathf.Pow(Mathf.Clamp01((speed - 6f) / 22f), 1.5f);
 
             // ---- cab

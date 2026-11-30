@@ -553,7 +553,7 @@ add(K.cyl("steering_column", tuple(SW_C - ax * 0.02), (-0.72, 0.42, 1.12), 0.022
 rig.bone("steering_wheel", tuple(SW_C), "body", axis=tuple(ax), limits=dict(turns=3.6), note="steering wheel: rotate about `axis`")
 u = ax.cross(Vector((0, 1, 0))).normalized()
 rim_pts = [tuple(SW_C + (u * math.cos(2 * math.pi * k / 32) + Vector((0, 1, 0)) * math.sin(2 * math.pi * k / 32)) * 0.19) for k in range(32)]
-add(K.join("steering_wheel_rim", [K.tube("rim", rim_pts, 0.015, DASH, 10, closed=True), K.cyl("hub", tuple(SW_C - ax * 0.04), tuple(SW_C + ax * 0.01), 0.07, DASH, 16), lettering("boss", BRAND, tuple(SW_C + ax * 0.008), 0.022, 0.075, -1, STEEL, 0.002, up=tuple(-u))] +
+add(K.join("steering_wheel_rim", [K.tube("rim", rim_pts, 0.015, DASH, 10, closed=True), K.cyl("hub", tuple(SW_C - ax * 0.04), tuple(SW_C + ax * 0.01), 0.07, DASH, 16), lettering("boss", BRAND, tuple(SW_C + ax * 0.014), 0.022, 0.075, -1, STEEL, 0.002, up=tuple(-u))] +
            [K.tube("spoke", [tuple(SW_C - ax * 0.015), tuple(SW_C + (u * math.cos(a) + Vector((0, 1, 0)) * math.sin(a)) * 0.19)], 0.012, DASH, 6) for a in (math.radians(0), math.radians(180), math.radians(270))]), "steering_wheel")
 for name, pos, top, knob in (("gear_lever", (-1.05, 0.02, FLOOR_Z + 0.16), (-1.10, 0.03, 1.18), 0.026), ("transfer_lever", (-1.22, -0.06, FLOOR_Z + 0.16), (-1.24, -0.07, 1.05), 0.02)):
     rig.bone(name, pos, "body", axis=(0, 1, 0), limits=dict(fore_deg=(-10, 10), side_deg=(-8, 8)), note=name.replace("_", " ") + " on the tunnel")
