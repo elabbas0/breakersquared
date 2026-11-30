@@ -27,15 +27,31 @@ namespace Breaker.Vehicle
     /// controls. Using one never changes the truck directly: it asks the driver input for a
     /// <see cref="VehicleCommand"/>, the player rig for a seat or <see cref="VehicleParts"/> for a hinge, the same
     /// requests the keyboard makes.
-    /// Interior points sit near each control, placed from the bones the model has (wheel, levers, stalks).
+    /// Interior points sit near each control, placed from the bones the model has (wheel, levers, stalks). The
+    /// offsets written here suit the hauler's cab; a truck whose controls are elsewhere lists its own in
+    /// <see cref="Placements"/>.
     /// </summary>
     public sealed class VehicleInteractions : MonoBehaviour
     {
+        /// <summary>Where one interior point is in a particular cab.</summary>
+        [Serializable]
+        public struct Placement
+        {
+            [Tooltip("The point's label key: int.ignition, int.lights, int.turn, int.hazard, int.dome, int.wipers, int.park, int.gear, int.mode, int.transfer, int.ctis.")]
+            public string Point;
+            [Tooltip("Bone the offset is measured from; the point is fixed to that bone's parent.")]
+            public string Bone;
+            [Tooltip("Metres from the bone in vehicle axes (x right, y up, z forward).")]
+            public Vector3 Offset;
+        }
+
         public NetVehicle Net;
         public VehicleParts Parts;
         public Transform Model;
         [Tooltip("Left-hand drive: the driver's door is on the left.")]
         public bool LeftHandDrive = true;
+        [Tooltip("Interior points this cab has somewhere other than the default place. Points not listed keep the default.")]
+        public Placement[] Placements = new Placement[0];
 
         public readonly List<InteractionPoint> Points = new List<InteractionPoint>(24);
         [NonSerialized] public PlayerRig Player;
@@ -96,10 +112,20 @@ namespace Breaker.Vehicle
             }
         }
 
-        /// <summary>A point fixed to <paramref name="bone"/>'s parent, <paramref name="offset"/> metres from the bone in vehicle axes.</summary>
-        private InteractionPoint At(Dictionary<string, Transform> bones, string bone, Vector3 offset, string fallbackBone, Vector3 fallbackOffset)
+        /// <summary>
+        /// The point named <paramref name="key"/>, fixed to <paramref name="bone"/>'s parent, <paramref name="offset"/> metres
+        /// from the bone in vehicle axes; where this cab says otherwise (<see cref="Placements"/>), there instead.
+        /// </summary>
+        private InteractionPoint At(Dictionary<string, Transform> bones, string key, string bone, Vector3 offset, string fallbackBone, Vector3 fallbackOffset)
         {
             Transform seat = Net.Seat(0);
+            if (Placements != null)
+                foreach (Placement own in Placements)
+                {
+                    if (own.Point != key || string.IsNullOrEmpty(own.Bone) || !bones.ContainsKey(own.Bone)) continue;
+                    bone = own.Bone; offset = own.Offset;
+                    break;
+                }
             if (!bones.TryGetValue(bone, out Transform b))
             {
                 offset = fallbackOffset;
@@ -107,7 +133,7 @@ namespace Breaker.Vehicle
             }
             Transform anchor = b != null && b.parent != null ? b.parent : seat != null ? seat : transform;
             Vector3 origin = b != null ? b.position : seat != null ? seat.position + transform.forward * 0.55f - transform.up * 0.35f : transform.position;
-            return new InteractionPoint { Anchor = anchor, Local = anchor.InverseTransformPoint(origin + transform.TransformVector(offset)), Interior = true, DriverOnly = true };
+            return new InteractionPoint { LabelKey = key, Anchor = anchor, Local = anchor.InverseTransformPoint(origin + transform.TransformVector(offset)), Interior = true, DriverOnly = true };
         }
 
         private void BuildInterior(Dictionary<string, Transform> bones)
@@ -117,8 +143,7 @@ namespace Breaker.Vehicle
             VehicleElectrics el = Net.Electrics;
             VehicleCabin cab = Net.Cabin;
 
-            InteractionPoint p = At(bones, "steering_wheel", new Vector3(0.17f, -0.11f, 0.04f), null, Vector3.zero);
-            p.LabelKey = "int.ignition";
+            InteractionPoint p = At(bones, "int.ignition", "steering_wheel", new Vector3(0.17f, -0.11f, 0.04f), null, Vector3.zero);
             p.State = () => vc != null && vc.Sim != null && vc.Sim.Engine.Running ? "state.running" : vc != null && vc.Ignition ? "state.on" : "state.off";
             p.PrimaryKey = "act.key"; p.PrimaryHint = "I"; p.Primary = () => Ask(VehicleCommand.Ignition);
             p.HoldKey = "act.start"; p.SecondaryHint = "T"; p.Hold = () => Ask(VehicleCommand.Starter);
@@ -126,62 +151,54 @@ namespace Breaker.Vehicle
 
             if (el != null)
             {
-                p = At(bones, "steering_wheel", new Vector3(-0.24f, -0.06f, 0.10f), null, Vector3.zero);
-                p.LabelKey = "int.lights";
+                p = At(bones, "int.lights", "steering_wheel", new Vector3(-0.24f, -0.06f, 0.10f), null, Vector3.zero);
                 p.State = () => el.Lights == LightSwitch.Off ? "state.lights_off" : (int)el.Lights == 1 ? "state.lights_park" : "state.lights_low";
                 p.PrimaryKey = "act.next"; p.PrimaryHint = "K"; p.Primary = () => Ask(VehicleCommand.Lights);
                 p.SecondaryKey = "act.high_beam"; p.SecondaryHint = "J"; p.Secondary = () => Ask(VehicleCommand.HighBeam);
                 Points.Add(p);
 
-                p = At(bones, "stalk_turn", new Vector3(-0.05f, 0.02f, 0f), "steering_wheel", new Vector3(-0.21f, 0.05f, 0.02f));
-                p.LabelKey = "int.turn";
+                p = At(bones, "int.turn", "stalk_turn", new Vector3(-0.05f, 0.02f, 0f), "steering_wheel", new Vector3(-0.21f, 0.05f, 0.02f));
                 p.State = () => el.Turn < 0 ? "state.left" : el.Turn > 0 ? "state.right" : "state.off";
                 p.PrimaryKey = "act.left"; p.PrimaryHint = "Z"; p.Primary = () => Ask(VehicleCommand.TurnLeft);
                 p.SecondaryKey = "act.right"; p.SecondaryHint = "X"; p.Secondary = () => Ask(VehicleCommand.TurnRight);
                 Points.Add(p);
 
-                p = At(bones, "steering_wheel", new Vector3(0.33f, 0.03f, 0.14f), null, Vector3.zero);
-                p.LabelKey = "int.hazard";
+                p = At(bones, "int.hazard", "steering_wheel", new Vector3(0.33f, 0.03f, 0.14f), null, Vector3.zero);
                 p.State = () => el.Hazard ? "state.on" : "state.off";
                 p.PrimaryKey = "act.toggle"; p.PrimaryHint = "B"; p.Primary = () => Ask(VehicleCommand.Hazard);
                 Points.Add(p);
 
-                p = At(bones, "steering_wheel", new Vector3(0.30f * lhd, 0.62f, -0.25f), null, Vector3.zero);
-                p.LabelKey = "int.dome"; p.DriverOnly = true;
+                p = At(bones, "int.dome", "steering_wheel", new Vector3(0.30f * lhd, 0.62f, -0.25f), null, Vector3.zero);
+                p.DriverOnly = true;
                 p.State = () => el.Dome ? "state.on" : "state.off";
                 p.PrimaryKey = "act.toggle"; p.PrimaryHint = "O"; p.Primary = () => Ask(VehicleCommand.Dome);
                 Points.Add(p);
             }
             if (cab != null)
             {
-                p = At(bones, "stalk_wiper", new Vector3(0.05f, 0.02f, 0f), "steering_wheel", new Vector3(0.21f, 0.05f, 0.02f));
-                p.LabelKey = "int.wipers";
+                p = At(bones, "int.wipers", "stalk_wiper", new Vector3(0.05f, 0.02f, 0f), "steering_wheel", new Vector3(0.21f, 0.05f, 0.02f));
                 p.State = () => cab.Wipers ? "state.on" : "state.off";
                 p.PrimaryKey = "act.toggle"; p.PrimaryHint = "V"; p.Primary = () => Ask(VehicleCommand.Wipers);
                 Points.Add(p);
 
-                p = At(bones, "handbrake", new Vector3(0f, 0.10f, 0f), "steering_wheel", new Vector3(0.42f, -0.35f, -0.25f));
-                p.LabelKey = "int.park";
+                p = At(bones, "int.park", "handbrake", new Vector3(0f, 0.10f, 0f), "steering_wheel", new Vector3(0.42f, -0.35f, -0.25f));
                 p.State = () => cab.ParkBrake ? "state.applied" : "state.released";
                 p.PrimaryKey = "act.toggle"; p.PrimaryHint = "SPACE"; p.Primary = () => Ask(VehicleCommand.ParkBrake);
                 Points.Add(p);
             }
 
-            p = At(bones, "gear_lever", new Vector3(0f, 0.38f, 0f), "steering_wheel", new Vector3(0.40f, -0.25f, 0f));
-            p.LabelKey = "int.gear";
+            p = At(bones, "int.gear", "gear_lever", new Vector3(0f, 0.38f, 0f), "steering_wheel", new Vector3(0.40f, -0.25f, 0f));
             p.State = () => Driver == null ? null : Driver.Mode == DrivingMode.Automatic ? "mode.auto" : Driver.Mode == DrivingMode.Assisted ? "mode.assisted" : "mode.manual";
             p.PrimaryKey = "act.up"; p.PrimaryHint = "E"; p.Primary = () => Ask(VehicleCommand.ShiftUp);
             p.SecondaryKey = "act.down"; p.SecondaryHint = "Q"; p.Secondary = () => Ask(VehicleCommand.ShiftDown);
             Points.Add(p);
 
-            p = At(bones, "gear_lever", new Vector3(-0.14f, 0.22f, 0.10f), "steering_wheel", new Vector3(0.28f, -0.28f, 0.08f));
-            p.LabelKey = "int.mode";
+            p = At(bones, "int.mode", "gear_lever", new Vector3(-0.14f, 0.22f, 0.10f), "steering_wheel", new Vector3(0.28f, -0.28f, 0.08f));
             p.State = () => Driver == null ? null : Driver.Mode == DrivingMode.Automatic ? "mode.auto" : Driver.Mode == DrivingMode.Assisted ? "mode.assisted" : "mode.manual";
             p.PrimaryKey = "act.next"; p.PrimaryHint = "C"; p.Primary = () => Ask(VehicleCommand.DrivingMode);
             Points.Add(p);
 
-            p = At(bones, "transfer_lever", new Vector3(0f, 0.28f, 0f), "gear_lever", new Vector3(0.16f, 0.24f, -0.10f));
-            p.LabelKey = "int.transfer";
+            p = At(bones, "int.transfer", "transfer_lever", new Vector3(0f, 0.28f, 0f), "gear_lever", new Vector3(0.16f, 0.24f, -0.10f));
             p.State = () => vc == null ? null : vc.DiffLock ? "state.locked" : vc.Transfer == TransferMode.FourLow ? "state.low" : "state.high";
             p.PrimaryKey = "act.range"; p.PrimaryHint = "1 / 3"; p.Primary = () => Ask(VehicleCommand.Range);
             p.SecondaryKey = "act.diff"; p.SecondaryHint = "L"; p.Secondary = () => Ask(VehicleCommand.DiffLock);
@@ -189,8 +206,7 @@ namespace Breaker.Vehicle
 
             if (Net.Ctis != null)
             {
-                p = At(bones, "steering_wheel", new Vector3(0.46f, -0.04f, 0.14f), null, Vector3.zero);
-                p.LabelKey = "int.ctis";
+                p = At(bones, "int.ctis", "steering_wheel", new Vector3(0.46f, -0.04f, 0.14f), null, Vector3.zero);
                 p.PrimaryKey = "act.more_air"; p.PrimaryHint = "H"; p.Primary = () => Ask(VehicleCommand.CtisMore);
                 p.SecondaryKey = "act.less_air"; p.SecondaryHint = "G"; p.Secondary = () => Ask(VehicleCommand.CtisLess);
                 Points.Add(p);

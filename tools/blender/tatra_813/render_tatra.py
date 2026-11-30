@@ -1,5 +1,5 @@
 """Renders of the Tatra 813 (Cycles, CPU). Usage: python render_tatra.py <tatra_813.blend> <out_dir> [shot ...] [--samples N] [--size WxH] [--no-tilt]
-Shots: front34 side rear34 top front rear cab interior chassis. HDRI and ground textures come from ~/refs/polyhaven if present."""
+Shots: front34 side rear34 top front rear cab door door_rear door_R interior interior_rear interior_levers chassis. HDRI and ground textures come from ~/refs/polyhaven if present."""
 import math
 import os
 import sys
@@ -27,6 +27,10 @@ CAMS = {   # name: (position, target, lens mm, ortho scale or None)
     "cab": ((4.6, 3.4, 2.5), (0.4, 0, 1.75), 60, None),
     "interior": ((0.20, 0.72, 2.24), (1.30, 0.50, 1.86), 17, None),          # the driver's eyes
     "interior_rear": ((-1.02, 0.12, 2.30), (1.40, -0.02, 1.90), 13, None),     # from the rear bench, as in the reference photo
+    "door": ((2.9, 4.6, 2.45), (0.55, 1.15, 1.85), 50, None),                  # the driver's door and its opening (pose it open with pose_open.py)
+    "door_rear": ((-2.4, 3.6, 2.2), (0.6, 1.2, 1.85), 50, None),               # the same from behind: the jamb and the door's inner face
+    "door_R": ((2.9, -4.6, 2.45), (0.55, -1.15, 1.85), 50, None),
+    "interior_levers": ((0.22, 0.76, 2.30), (0.95, 0.50, 1.80), 14, None),     # the driver looks down at the column, the levers and the console
     "chassis": ((3.5, 6.5, 0.55), (-2.6, 0, 0.75), 35, None),
 }
 

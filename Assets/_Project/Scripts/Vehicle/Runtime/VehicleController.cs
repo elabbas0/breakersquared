@@ -35,6 +35,8 @@ namespace Breaker.Vehicle
         public float PrevCompression;
         public float PrevSteerAngle;
         public float SurfaceGrip;
+        /// <summary>The wheel is on something hard (asphalt, concrete, rock) rather than loose or soft ground.</summary>
+        public bool Hard;
         /// <summary>Surface under the deepest sample (null = default). Read .name only in debug UI (it allocates).</summary>
         public SurfaceConfig Surface;
     }
@@ -301,6 +303,16 @@ namespace Breaker.Vehicle
                     if (wr.Surface != null) c.Surface = wr.Surface.Params;
                     if (plough >= 0f && wr.Surface != null && wr.Surface.Mud > 0.5f)
                         c.Surface.RollingResistance *= Mathf.Lerp(rut, 1f, Mathf.Clamp01(plough)) * (1f + 0.5f * Mathf.Max(0f, plough - 1f));
+                }
+                // What kind of ground it is to slide on, and what the rain has done to it.
+                bool hard = Weather.IsHard(wr.Surface);
+                wr.Hard = hard;
+                if (c.Surface.Loose <= 0f && !hard) c.Surface.Loose = Mathf.Clamp01((0.82f - c.Surface.Grip) / 0.3f);
+                float wet = Weather.Wetness;
+                if (wet > 0f)
+                {
+                    c.Surface.Grip *= 1f - wet * (hard ? 0.30f : 0.22f);
+                    if (!hard) c.Surface.RollingResistance *= 1f + 0.45f * wet;
                 }
                 wr.SurfaceGrip = c.Surface.Grip;
                 _contacts[i] = c;

@@ -270,8 +270,21 @@ namespace Breaker.Net
         }
 
         // ------------------------------------------------------------------------------------------------ the other player
+        private Breaker.Vehicle.PlayerBody _avatarBody;
+
         private void MakeAvatar()
         {
+            if (Resources.Load<GameObject>("Characters/driver") != null)
+            {
+                var whole = new GameObject("OtherPlayer");
+                _avatarBody = whole.AddComponent<Breaker.Vehicle.PlayerBody>();
+                _avatarBody.Remote = true;
+                _avatarBody.RemoteFeet = _avatarPos;
+                _avatarBody.RemoteYaw = _avatarYaw;
+                _avatar = whole.transform;
+                _avatar.position = _avatarPos + Vector3.up * 0.9f;
+                return;
+            }
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             go.name = "OtherPlayer";
             Destroy(go.GetComponent<Collider>());
@@ -289,6 +302,14 @@ namespace Breaker.Net
             if (_avatar == null || !_avatar.gameObject.activeSelf) return;
             NetVehicle v = _avatarVehicle >= 0 ? VehicleById(_avatarVehicle) : null;
             Transform seat = v != null ? v.Seat(_avatarSeat) : null;
+            if (_avatarBody != null)
+            {
+                float ease = 1f - Mathf.Exp(-Time.deltaTime * 12f);
+                _avatarBody.RemoteFeet = Vector3.Lerp(_avatarBody.RemoteFeet, _avatarPos, ease);
+                _avatarBody.RemoteYaw = Mathf.LerpAngle(_avatarBody.RemoteYaw, _avatarYaw, ease);
+                _avatarBody.RemoteVehicle = seat != null ? v : null;
+                _avatarBody.RemoteSeat = _avatarSeat;
+            }
             if (seat != null)
             {
                 // Seated: the avatar rides at the seat (the seat marks the eyes, so the body hangs below it).

@@ -117,7 +117,8 @@ def boolean(ob, cutter, op="DIFFERENCE"):
     md.object, md.operation, md.solver = cutter, op, "EXACT"
     K.apply_modifiers(ob)
     bpy.data.objects.remove(cutter, do_unlink=True)
-    assert len(ob.data.polygons) >= max(6, before // 3), f"boolean destroyed {ob.name}: {before} -> {len(ob.data.polygons)} faces"
+    least = 6 if op == "INTERSECT" else max(6, before // 3)        # an intersection keeps only the piece asked for
+    assert len(ob.data.polygons) >= least, f"boolean destroyed {ob.name}: {before} -> {len(ob.data.polygons)} faces"
     return ob
 
 
@@ -340,15 +341,43 @@ for s in (1, -1):
                            s * 0.05, s * 1.00, PAINT, axis="y", bev=0.03))
 boolean(shell, K.box("rear_cut", (CAB_REAR - 0.1, CAB_REAR + 0.1), (-0.70, 0.70), (2.00, 2.40), PAINT, 0.03))
 assert len(shell.data.polygons) > 150, "cab shell lost its openings"
+# Front doors [side]: cut out of the shell with their window, x 0.24..1.08, top 2.50. The bottom edge is the sill
+# ahead of the wheel and then follows the arch, 25 mm clear of the fender sheet, so the open door passes over it.
+DOOR_X, DOOR_TOP, DOOR_SILL, DOOR_ARCH_R, DOOR_GAP = (1.08, 0.24), 2.50, 1.30, WELL_R + 0.05, 0.005
+_a0, _a1 = math.acos(DOOR_X[1] / DOOR_ARCH_R), math.asin((DOOR_SILL - HUB_Z) / DOOR_ARCH_R)
+DOOR_OUTLINE = [(DOOR_X[0], DOOR_SILL), (DOOR_X[0], DOOR_TOP), (DOOR_X[1], DOOR_TOP)] + \
+               [(DOOR_ARCH_R * math.cos(_a0 + (_a1 - _a0) * k / 8), HUB_Z + DOOR_ARCH_R * math.sin(_a0 + (_a1 - _a0) * k / 8)) for k in range(9)]
+doors = {}
+for s, sn in ((1, "L"), (-1, "R")):
+    d = shell.copy(); d.data = shell.data.copy(); d.name = f"door_{sn}"; d.data.name = d.name
+    bpy.context.scene.collection.objects.link(d)
+    doors[sn] = boolean(d, K.prism("leaf", offset_poly(DOOR_OUTLINE, DOOR_GAP), s * 0.80, s * 1.40, PAINT, axis="y"), "INTERSECT")
+for s in (1, -1):
+    boolean(shell, K.prism("opening", DOOR_OUTLINE, s * 0.80, s * 1.40, PAINT, axis="y"))
+assert len(shell.data.polygons) > 150, "cab shell lost its openings"
 add(shell, "cab")
 glass = []
-for x0, x1, z0, z1 in SIDE_WINDOWS:
+for x0, x1, z0, z1 in SIDE_WINDOWS[1:]:                    # the first window is in the front door
     for s in (1, -1):
         glass.append(K.box("g", (x1 - 0.01, x0 + 0.01), (s * (CAB_HALF_W - 0.022), s * (CAB_HALF_W - 0.016)), (z0 - 0.01, z1 + 0.01), GLASS))
 for s in (1, -1):
     glass.append(K.prism("ws", [(sx(1.99) - 0.012, 1.99), (sx(1.99) - 0.018, 1.99), (sx(2.51) - 0.018, 2.51), (sx(2.51) - 0.012, 2.51)], s * 0.04, s * 1.01, GLASS, axis="y"))
 glass.append(K.box("rw", (CAB_REAR + 0.016, CAB_REAR + 0.022), (-0.71, 0.71), (1.99, 2.41), GLASS))
 add(K.join("cab_glass", glass), pb(shell), sub=True)
+for s, sn in ((1, "L"), (-1, "R")):
+    yo, yi = s * CAB_HALF_W, s * (CAB_HALF_W - 0.035)       # outer skin, inner face
+    db = f"door_{sn}"
+    rig.bone(db, (DOOR_X[0], s * (CAB_HALF_W + 0.004), 1.80), "cab", axis=(0, 0, 1), limits=dict(open_deg=(-70, 0) if s > 0 else (0, 70)),
+             note="front door, hinged on its front edge: the left one opens with a negative angle about +Z, the right one with a positive angle")
+    assert len(doors[sn].data.polygons) > 10, "door boolean failed"
+    add(doors[sn], db)
+    x0, x1, z0, z1 = SIDE_WINDOWS[0]
+    add(K.box(f"door_glass_{sn}", (x1 - 0.01, x0 + 0.01), (s * (CAB_HALF_W - 0.022), s * (CAB_HALF_W - 0.016)), (z0 - 0.01, z1 + 0.01), GLASS), db, sub=True)
+    add(K.box(f"door_handle_{sn}", (0.27, 0.41), (yo, yo + s * 0.03), (1.70, 1.74), DARK, 0.006), db, sub=True)
+    add(K.join(f"door_hinge_{sn}", [K.cyl("pin", (DOOR_X[0], yo + s * 0.004, z - 0.05), (DOOR_X[0], yo + s * 0.004, z + 0.05), 0.014, DARK, 8) for z in (1.50, 2.10)]), db, sub=True)   # on the hinge line
+    add(K.join(f"door_inner_panel_{sn}", [K.box("panel", (0.30, 1.03), (yi - s * 0.012, yi), (1.53, 1.90), INTERIOR, 0.004),
+                                         K.box("pull", (0.45, 0.60), (yi - s * 0.035, yi - s * 0.010), (1.80, 1.83), DARK, 0.006),
+                                         K.box("release", (0.36, 0.40), (yi - s * 0.030, yi - s * 0.010), (1.70, 1.78), DARK, 0.005)]), db, sub=True)
 
 # engine air louvres in the front panel [front] z 1.30..1.84, and the panel seam
 slats = [K.box("slat", (NOSE_X - 0.004, NOSE_X + 0.014), (-1.02, 1.02), (1.30 + 0.036 * k, 1.318 + 0.036 * k), PAINT, 0.003) for k in range(16)]
@@ -384,13 +413,13 @@ add(K.join("roof_hatches", [K.cyl("h", (x, y, ROOF_Z - 0.01), (x, y, HATCH_Z), 0
            [K.box("hinge", (x - 0.34, x - 0.28), (y - 0.08, y + 0.08), (ROOF_Z, HATCH_Z + 0.01), DARK, 0.005) for x, y in ((0.49, -0.62), (-0.84, 0.62))] +
            [K.tube("ring", [(x + 0.29 * math.cos(2 * math.pi * k / 24), y + 0.29 * math.sin(2 * math.pi * k / 24), ROOF_Z - 0.04) for k in range(24)], 0.022, RUBBER, 8, closed=True) for x, y in ((0.49, -0.62), (-0.84, 0.62))]), pb(shell))
 add(K.join("roof_gutter", [K.box("g", (CAB_REAR, SCREEN[1][0] - 0.08), (s * (CAB_HALF_W - 0.005), s * (CAB_HALF_W + 0.022)), (ROOF_Z - 0.07, ROOF_Z - 0.045), PAINT, 0.004) for s in (1, -1)]), pb(shell))
-door_bits = []
+door_bits = []                                             # the rear crew doors are part of the shell: beads mark them (the front doors are real, above)
 for s in (1, -1):
-    for x in (0.34, -0.90):
+    for x in (-0.90,):
         door_bits.append(K.box("handle", (x - 0.07, x + 0.07), (s * CAB_HALF_W, s * (CAB_HALF_W + 0.03)), (1.70, 1.74), DARK, 0.006))
-    for x, z in ((1.04, 1.50), (1.04, 2.10), (-0.20, 1.50), (-0.20, 2.10)):
+    for x, z in ((-0.20, 1.50), (-0.20, 2.10)):
         door_bits.append(K.cyl("hinge", (x, s * (CAB_HALF_W + 0.004), z - 0.05), (x, s * (CAB_HALF_W + 0.004), z + 0.05), 0.014, DARK, 8))
-    for x0, x1 in ((1.08, 0.24), (-0.22, -1.00)):       # door outline: a shallow raised bead instead of a painted line
+    for x0, x1 in ((-0.22, -1.00),):                    # door outline: a shallow raised bead instead of a painted line
         for xx in (x0, x1):
             door_bits.append(K.box("seam", (xx - 0.004, xx + 0.004), (s * (CAB_HALF_W - 0.002), s * (CAB_HALF_W + 0.004)), (1.26 if xx > 0.9 else 1.50, 2.50), DARK))
 add(K.join("door_furniture", door_bits), pb(shell))
@@ -536,7 +565,8 @@ add(K.join("fuse_covers", [K.box("c", tuple(sorted((on_face(0.455, b0).x, on_fac
 # steering [photo]: a very large thin black rim, lying fairly flat, one broad ribbed bar across it
 SW_C, SW_TILT = Vector((0.83, 0.76, 2.03)), math.radians(34)
 ax = Vector((-math.sin(SW_TILT), 0, math.cos(SW_TILT)))
-add(K.join("steering_column", [K.cyl("col", tuple(SW_C - ax * 0.02), (1.30, 0.76, 1.33), 0.026, BLACK, 12), K.box("foot", (1.24, 1.36), (0.70, 0.82), (FLOOR_Z, 1.36), BLACK, 0.006)]), pb(floor))
+add(K.join("steering_column", [K.cyl("col", tuple(SW_C - ax * 0.02), (1.30, 0.76, 1.33), 0.026, BLACK, 12), K.box("foot", (1.24, 1.36), (0.70, 0.82), (FLOOR_Z, 1.36), BLACK, 0.006),
+                               K.cyl("switch_housing", tuple(SW_C - ax * 0.185), tuple(SW_C - ax * 0.115), 0.040, BLACK, 16)]), pb(floor))
 rig.bone("steering_wheel", tuple(SW_C), "cab", axis=tuple(ax), limits=dict(turns=5.5), note="steering wheel: rotate about `axis`")
 u = ax.cross(Vector((0, 1, 0))).normalized()
 RIM = 0.265
@@ -547,6 +577,14 @@ pad = K.join("pad", [bar] + ribs)
 K.transform(pad, Matrix.Translation(SW_C - ax * 0.03) @ Matrix(((u.x, 0, ax.x, 0), (u.y, 1, ax.y, 0), (u.z, 0, ax.z, 0), (0, 0, 0, 1))))
 add(K.join("steering_wheel_rim", [K.tube("rim", rim_pts, 0.013, BLACK, 10, closed=True), K.cyl("hub", tuple(SW_C - ax * 0.05), tuple(SW_C - ax * 0.015), 0.045, BLACK, 14), pad]), "steering_wheel")
 
+# column stalks, under the wheel on the switch housing: indicators on the driver's left, wipers on the right
+for nm, sgn in (("stalk_turn", 1), ("stalk_wiper", -1)):
+    base = SW_C - ax * 0.15                                # far enough down the column to show under the wheel's bar from the driver's seat
+    rig.bone(nm, tuple(base), "cab", axis=tuple(ax), limits=dict(flick_deg=(-12, 12)), note="column stalk: flicks about the column axis")
+    stalk_tip = base + Vector((0, sgn * 0.19, 0)) + u * 0.045 + ax * 0.03
+    add(K.join(nm + "_lever", [K.tube("s", [tuple(base + Vector((0, sgn * 0.03, 0))), tuple(stalk_tip)], 0.006, STEEL, 8),
+                               K.cyl("k", tuple(stalk_tip - Vector((0, sgn * 0.035, 0))), tuple(stalk_tip + Vector((0, sgn * 0.012, 0))), 0.011, BLACK, 10)]), nm)
+
 # gear lever [photo]: from the front corner of the engine cover, rubber boot, tall stick, ivory ball
 GL = Vector((0.98, 0.36, 1.74))
 rig.bone("gear_lever", tuple(GL), "cab", axis=(0, 1, 0), limits=dict(fore_deg=(-9, 9), side_deg=(-7, 7)), note="gear lever: pivots in its boot on the engine cover")
@@ -554,6 +592,17 @@ tip = Vector((0.80, 0.33, 2.10))
 add(K.join("gear_lever_stick", [K.lathe("boot", [(-0.02, 0.075), (0.02, 0.07), (0.05, 0.05), (0.07, 0.055), (0.10, 0.035), (0.12, 0.04), (0.15, 0.022), (0.17, 0.018)], RUBBER, origin=tuple(GL), axis=tuple((tip - GL).normalized()), seg=18, close_ends=False),
                                 K.tube("stick", [tuple(GL), tuple(tip)], 0.011, BLACK, 8),
                                 K.lathe("knob", [(-0.03, 0.0), (-0.028, 0.02), (-0.012, 0.034), (0.006, 0.037), (0.022, 0.03), (0.032, 0.0)], IVORY, origin=tuple(tip), axis=tuple((tip - GL).normalized()), seg=18)]), "gear_lever")
+# auxiliary (transfer) gearbox lever: a shorter stick on the engine cover behind the gear lever, at the driver's right hand
+TL, tl_tip = Vector((0.72, 0.20, 1.75)), Vector((0.62, 0.19, 1.97))
+rig.bone("transfer_lever", tuple(TL), "cab", axis=(0, 1, 0), limits=dict(fore_deg=(-12, 12)), note="auxiliary gearbox (range) lever on the engine cover")
+add(K.join("transfer_lever_stick", [K.lathe("boot", [(-0.02, 0.055), (0.02, 0.05), (0.05, 0.032), (0.08, 0.022), (0.10, 0.016)], RUBBER, origin=tuple(TL), axis=tuple((tl_tip - TL).normalized()), seg=16, close_ends=False),
+                                    K.tube("stick", [tuple(TL), tuple(tl_tip)], 0.009, BLACK, 8),
+                                    K.lathe("knob", [(-0.024, 0.0), (-0.022, 0.016), (-0.008, 0.026), (0.008, 0.026), (0.020, 0.018), (0.026, 0.0)], BLACK, origin=tuple(tl_tip), axis=tuple((tl_tip - TL).normalized()), seg=16)]), "transfer_lever")
+# tyre-inflation valve on the upper cover plate at the inboard end of the console
+CT = on_face(0.455, 0.045, 0.006)
+add(K.join("ctis_valve", [K.cyl("body", tuple(CT - F_N * 0.002), tuple(CT + F_N * 0.014), 0.017, CHROME, 14),
+                          K.cyl("tee", tuple(CT + F_N * 0.020 - F_R * 0.024), tuple(CT + F_N * 0.020 + F_R * 0.024), 0.006, BLACK, 8),
+                          K.cyl("stem", tuple(CT + F_N * 0.012), tuple(CT + F_N * 0.022), 0.007, STEEL, 8)]), pb(dash), sub=True)
 HB = on_face(1.005, -0.02)
 rig.bone("handbrake", tuple(HB), "cab", axis=(0, 1, 0), limits=dict(pull_deg=(0, 40)), note="parking-brake valve lever on the console")
 add(K.join("handbrake_lever", [K.cyl("valve", tuple(HB - F_N * 0.004), tuple(HB + F_N * 0.012), 0.016, STEEL, 12), K.tube("h", [tuple(HB + F_N * 0.01), tuple(HB + F_N * 0.07 + F_U * 0.03)], 0.006, STEEL, 8),
@@ -634,10 +683,11 @@ tilt_canvas = K.loft("tilt_canvas", canvas_sections, CANVAS, closed_sections=Fal
 add(tilt_canvas, pb(bed_ob))
 
 # =============================================================================================== IMPERFECTION
-for k, name in enumerate(("cab_shell", "front_bumper", "bed_boards", "tailgate_boards", "battery_box", "fuel_tank", "fender_1L", "fender_1R", "fender_2L", "fender_2R", "tilt_canvas")):
+for k, name in enumerate(("cab_shell", "front_bumper", "bed_boards", "tailgate_boards", "battery_box", "fuel_tank", "fender_1L", "fender_1R", "fender_2L", "fender_2R", "tilt_canvas", "door_L", "door_R")):
     ob = bpy.data.objects.get(name)
     if ob is not None and os.environ.get("ROUGH", "1") != "0":
-        K.roughen(ob, seed=k + 1, wave=0.0035 if name == "tilt_canvas" else 0.0018, dents=3 if name != "tilt_canvas" else 0)
+        # the waviness is one field for every part, so a door stays flush with the shell; a dent is the part's own
+        K.roughen(ob, seed=k + 1, wave=0.0035 if name == "tilt_canvas" else 0.0018, dents=0 if name in ("tilt_canvas", "door_L", "door_R") else 3)
 
 # =============================================================================================== RIG, DATA, SAVE
 arm = rig.build()

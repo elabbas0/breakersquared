@@ -181,7 +181,7 @@ namespace Breaker.Vehicle.Sim
             TanSlipAngle = MathX.Clamp(TanSlipAngle, -3f, 3f);
 
             float grip = _c.Surface.Grip * GripScale * PressureGripScale;
-            Model.Evaluate(SlipRatio, MathF.Atan(TanSlipAngle), NormalForce, grip, out float fx, out float fy, out float mz);
+            Model.Evaluate(SlipRatio, MathF.Atan(TanSlipAngle), NormalForce, grip, out float fx, out float fy, out float mz, _c.Surface.Loose);
 
             // Low-speed damping: removes the spring-like standstill oscillation of the relaxation model.
             float thr = Math.Max(0.1f, Tire.LowSpeedThreshold);

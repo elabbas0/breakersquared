@@ -65,16 +65,8 @@ __pycache__/
 /Assets/_Project/Prefabs/Vehicles/Hauler.prefab*
 /Assets/_Project/Scenes/Hauler_Test.unity*
 
-# Placeholder sounds from sources that may not be redistributed (tools/audio/import_local_sounds.py)
-/Assets/_Project/Audio/Vehicles/Hauler/Local/
-/Assets/_Project/Audio/Vehicles/Hauler/Local.meta
-
 # Sounds decoded from the bank mod for auditioning (not redistributable)
 /tools/audio/bank_candidates/
-
-# bank sound banks played through FMOD (large; copy them from the bank archive)
-/Assets/StreamingAssets/bank/
-/Assets/StreamingAssets/bank.meta
 
 # Made by the Breaker ▸ … menu items from the scripts and the assets that are tracked: build them on each machine
 /Assets/_Project/Scenes/

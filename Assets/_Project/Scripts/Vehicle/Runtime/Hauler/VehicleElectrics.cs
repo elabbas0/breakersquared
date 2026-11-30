@@ -69,6 +69,10 @@ namespace Breaker.Vehicle
         public float FilamentGlow = 6f;
         [Tooltip("Strength of the extra glare sprite over each lamp (0 = none; the lens and the bloom do the work).")]
         public float GlareStrength = 0f;
+        [Tooltip("How much of their daylight strength the beams keep in full dark. The camera opens right up at night, so a beam that is right at dusk burns the road white at midnight.")]
+        [Range(0.02f, 1f)] public float NightBeam = 0.25f;
+        [Tooltip("The same for the glow of the glass and the filament.")]
+        [Range(0.05f, 1f)] public float NightGlow = 0.4f;
 
         /// <summary>Supply voltage right now (V).</summary>
         public float Volts { get; private set; }
@@ -383,6 +387,16 @@ namespace Breaker.Vehicle
         private void LateUpdate()
         {
             LampFilament.KelvinToRgb(Mathf.Clamp(WhitePointKelvin, 2500f, 6500f), out _, out _whiteG, out _whiteB);
+            // How much daylight there is: the lamps are turned down as it goes, to stay in step with the camera opening up.
+            if (Time.time >= _dayAt)
+            {
+                _dayAt = Time.time + 1.5f;
+                float lux = 0f;
+                foreach (Light sun in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                    if (sun.type == LightType.Directional && sun.isActiveAndEnabled) lux = Mathf.Max(lux, sun.intensity);
+                _day = Mathf.Clamp01(lux / 4000f);
+            }
+            float beam = Mathf.Lerp(NightBeam, 1f, Mathf.Sqrt(_day)), shine = Mathf.Lerp(NightGlow, 1f, Mathf.Sqrt(_day));
             for (int i = 0; i < _lamps.Count; i++)
             {
                 Lamp lamp = _lamps[i];
@@ -401,14 +415,14 @@ namespace Breaker.Vehicle
                     if (lamp.Light.enabled != lit) lamp.Light.enabled = lit;
                     if (lit)
                     {
-                        lamp.Light.intensity = lamp.Candela * output;
+                        lamp.Light.intensity = lamp.Candela * output * beam;
                         lamp.Light.color = glow;
                     }
                 }
-                SetScreenEmission(lamp.Bulb, glow * (FilamentGlow * Mathf.Sqrt(lamp.Glow) * output));
+                SetScreenEmission(lamp.Bulb, glow * (FilamentGlow * Mathf.Sqrt(lamp.Glow) * output * shine));
                 // The whole glass lights up, and it has to be seen to be lit against whatever the day is doing: a lens that
                 // glows at night is lost in sunlight unless it is thousands of nits.
-                SetScreenEmission(lamp.Lens, glow * (LensGlow * Mathf.Sqrt(lamp.Glow) * output));
+                SetScreenEmission(lamp.Lens, glow * (LensGlow * Mathf.Sqrt(lamp.Glow) * output * shine));
 
                 // The bulb's glare: strongest looking into the lamp, gone from behind it. It grows with brightness,
                 // which is what tells a 55 W headlamp from a 5 W marker at a glance.
@@ -427,14 +441,6 @@ namespace Breaker.Vehicle
                     view = d <= 0f ? 0f : Mathf.Pow(d, lamp.Spot ? 1.6f : 0.6f);
                 }
                 // Glare is what a lamp does to an eye adapted to the dark. In daylight a lit headlamp is a bright lens and no more.
-                if (Time.time >= _dayAt)
-                {
-                    _dayAt = Time.time + 1.5f;
-                    float lux = 0f;
-                    foreach (Light sun in FindObjectsByType<Light>(FindObjectsSortMode.None))
-                        if (sun.type == LightType.Directional && sun.isActiveAndEnabled) lux = Mathf.Max(lux, sun.intensity);
-                    _day = Mathf.Clamp01(lux / 4000f);
-                }
                 float strength = output * view * Mathf.Lerp(1f, 0.06f, _day);
                 bool show = strength > 0.01f;
                 if (lamp.Glare.enabled != show) lamp.Glare.enabled = show;
@@ -454,7 +460,11 @@ namespace Breaker.Vehicle
         /// Emission as it is to be seen, in multiples of white on the screen: the exposure is not applied to it. A lamp
         /// set in nits is right at one hour and blinding at another, because the camera opens up at night by ten stops.
         /// </summary>
-        private void SetScreenEmission(Renderer rend, Color emissive)
+        /// <summary>How much daylight there is, 0 (night) .. 1.</summary>
+        public float Daylight => _day;
+
+        /// <summary>Make something glow by so much of the screen, whatever the camera is exposed for: a lamp that reads as lit at noon and does not flare at midnight.</summary>
+        public void SetScreenEmission(Renderer rend, Color emissive)
         {
             if (rend == null) return;
             rend.GetPropertyBlock(_block);

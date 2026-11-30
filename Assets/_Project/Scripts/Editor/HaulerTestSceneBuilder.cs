@@ -46,6 +46,7 @@ namespace Breaker.EditorTools
             public Vector2 UpshiftRpm = new Vector2(1500f, 2200f), DownshiftRpm = new Vector2(850f, 1050f);
             public Vector3 NeedleAxis;
             public VehicleParts.Spec[] Parts = new VehicleParts.Spec[0];     // what opens (bone, name, hinge axis in vehicle space, angle, seat)
+            public VehicleInteractions.Placement[] Points = new VehicleInteractions.Placement[0];     // interior points that are not where the hauler has them
         }
 
         private static readonly Truck Forilla = new Truck
@@ -87,7 +88,31 @@ namespace Breaker.EditorTools
             },
             ExhaustOutlet = new Vector3(0.40f, 0.72f, -2.08f), ExhaustDirection = new Vector3(0.5f, -0.8f, -0.3f), EnginePosition = new Vector3(0f, 1.5f, 0.5f),
             ColumnTiltDeg = 34f, SpeedoMaxKmh = 90f, NeedleAxis = new Vector3(0f, -0.406f, 0.914f),
-            Parts = new[] { new VehicleParts.Spec { Bone = "tailgate", LabelKey = "ext.tailgate", Axis = Vector3.right, OpenAngle = -95f, Seat = -1 } },
+            // Front doors hinged on their front edge, like the hauler's: seen from above the left one turns clockwise
+            // (positive about up) to swing its rear edge out to the left, the right one the other way.
+            Parts = new[]
+            {
+                new VehicleParts.Spec { Bone = "door_L", LabelKey = "ext.driver_door", Axis = Vector3.up, OpenAngle = 70f, Seat = 0 },
+                new VehicleParts.Spec { Bone = "door_R", LabelKey = "ext.passenger_door", Axis = Vector3.up, OpenAngle = -70f, Seat = 1 },
+                new VehicleParts.Spec { Bone = "tailgate", LabelKey = "ext.tailgate", Axis = Vector3.right, OpenAngle = -95f, Seat = -1 },
+            },
+            // Where this cab has its controls (build_tatra_813.py; x right, y up, z forward from the bone). The console is
+            // ahead of and below the big flat wheel, the switches in a row along its bottom edge; the levers stand on the
+            // engine cover at the driver's right.
+            Points = new[]
+            {
+                new VehicleInteractions.Placement { Point = "int.ignition", Bone = "steering_wheel", Offset = new Vector3(0.06f, -0.268f, 0.242f) },    // switch_ignition
+                new VehicleInteractions.Placement { Point = "int.lights", Bone = "steering_wheel", Offset = new Vector3(0.20f, -0.257f, 0.230f) },      // switch_lights (pull knob)
+                new VehicleInteractions.Placement { Point = "int.hazard", Bone = "steering_wheel", Offset = new Vector3(-0.19f, -0.257f, 0.230f) },     // switch_hazard
+                new VehicleInteractions.Placement { Point = "int.ctis", Bone = "steering_wheel", Offset = new Vector3(0.305f, -0.145f, 0.296f) },       // ctis_valve
+                new VehicleInteractions.Placement { Point = "int.dome", Bone = "steering_wheel", Offset = new Vector3(0.14f, 0.478f, 0.02f) },          // lens_dome, on the roof over the driver
+                new VehicleInteractions.Placement { Point = "int.turn", Bone = "stalk_turn", Offset = new Vector3(-0.18f, 0.01f, -0.05f) },             // the stalk's knob
+                new VehicleInteractions.Placement { Point = "int.wipers", Bone = "stalk_wiper", Offset = new Vector3(0.18f, 0.01f, -0.05f) },
+                new VehicleInteractions.Placement { Point = "int.park", Bone = "handbrake", Offset = new Vector3(0f, 0.056f, -0.052f) },                // the valve lever's red knob
+                new VehicleInteractions.Placement { Point = "int.gear", Bone = "gear_lever", Offset = new Vector3(0.03f, 0.36f, -0.18f) },              // the ivory ball
+                new VehicleInteractions.Placement { Point = "int.mode", Bone = "gear_lever", Offset = new Vector3(0.015f, 0.17f, -0.085f) },            // half-way up the stick
+                new VehicleInteractions.Placement { Point = "int.transfer", Bone = "transfer_lever", Offset = new Vector3(0.01f, 0.22f, -0.10f) },      // its knob
+            },
         };
 
         // tools/blender/landcruiser_78: a light 4x4 on two rigid axles.
@@ -804,6 +829,7 @@ namespace Breaker.EditorTools
             points.Net = net;
             points.Parts = parts;
             points.Model = model.transform;
+            points.Placements = T.Points;
 
             SetLayerRecursive(root, VehicleLayer);
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
