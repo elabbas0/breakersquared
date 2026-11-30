@@ -258,8 +258,8 @@ the lamp glass materials and the new components, and re-imports the three models
 * **Lamps.** Lenses are fluted (headlamps) or prismatic (signals) and milky; lit, they show a hot spot instead of an
   even plate, and each lamp has a glare that grows with brightness and vanishes from behind.
 * **Sounds.** Indicator relay tick/tock, switch clicks, wind at speed, forest and gusting wind in the scene, and on
-  FORILLA and BANZ a pump hum from ignition-on until the engine runs. These come from the bank mod and are in the
-  git-ignored `Local/` folder (`tools/audio/import_local_sounds.py`): fine to play with, not to publish.
+  FORILLA and BANZ a pump hum from ignition-on until the engine runs. These are in the
+  `Local/` folder, which is not in the repository: `tools/assets/fetch_sounds.pl` downloads it.
 * **Mud.** Drive through the pit: lumps build on the tread and sunk sidewalls, go round with the wheel, flatten in
   the contact patch, fly off with speed and land on the arches, axles and flaps. See the limitations list below.
 * **BANZ** is the third vehicle (light 4x4, two rigid axles). Its tuning is a first guess and it reuses the truck's

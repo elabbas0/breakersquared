@@ -65,8 +65,8 @@ __pycache__/
 /Assets/_Project/Prefabs/Vehicles/Hauler.prefab*
 /Assets/_Project/Scenes/Hauler_Test.unity*
 
-# Sounds decoded from the bank mod for auditioning (not redistributable)
-/tools/audio/bank_candidates/
+# Sounds decoded from a bank for auditioning
+/tools/audio/candidates/
 
 # Made by the Breaker ▸ … menu items from the scripts and the assets that are tracked: build them on each machine
 /Assets/_Project/Scenes/
@@ -74,8 +74,14 @@ __pycache__/
 /Assets/_Project/Prefabs/
 /Assets/_Project/Prefabs.meta
 
-# The bank archive itself, logs, and files the editor writes for itself
+# Sound archives, logs, and files the editor writes for itself
 /*.zip
 /build-unity.log
 /*.slnx
 /*.patch
+
+# Sound banks and recorded clips: not in the repository. tools/assets/fetch_sounds.pl downloads them from the release.
+/Assets/StreamingAssets/Banks/
+/Assets/StreamingAssets/Banks.meta
+/Assets/_Project/Audio/Vehicles/Hauler/Local/
+/Assets/_Project/Audio/Vehicles/Hauler/Local.meta

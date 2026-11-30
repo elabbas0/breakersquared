@@ -797,7 +797,7 @@ namespace Breaker.EditorTools
             audio.Driver = input;
             audio.HasFuelPrimer = T == Forilla || T == Banz;         // GROG has a hand primer on the injection pump
             AssignClips(audio);
-            // The engine itself comes from the bank bank through FMOD where that is installed (see FmodEngineVoice).
+            // The engine itself comes from the engine bank through FMOD where that is installed (see FmodEngineVoice).
             audio.FmodEngine = T == Banz ? "fiat_8144" : T == Grog ? "scania_v8" : "kamaz";
             audio.FmodRpmRange = new Vector2(0f, cfg.Engine.Params.LimiterRpm);
             var exhaust = root.AddComponent<VehicleExhaust>();
