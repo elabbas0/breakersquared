@@ -24,7 +24,7 @@ OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path
 # library clip        source file(s)                         loop?   RMS
 MAP = [
     ("creak_soft",       "suspension_skew_soft-*",            False, 0.06),   # the chassis working on its springs, gently
-    ("creak_hard",       "suspension_skew_hard-*",            False, 0.08),   # and thrown about (tools/audio/extract_bank_fadpcm.pl pulls both sets straight from the bank bank)
+    ("creak_hard",       "suspension_skew_hard-*",            False, 0.08),   # and thrown about (tools/audio/extract_fadpcm.pl pulls both sets straight from the bank)
     ("suspension_thump", "wheeled_vehicle_fall_suspension-*", False, 0.14),
     ("tyre_roll",        "wheels_slow-001",                   True,  0.09),
     ("tyre_scrub",       "wheels_gravel_66",                  True,  0.08),

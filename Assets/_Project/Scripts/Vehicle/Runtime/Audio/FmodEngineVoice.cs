@@ -5,13 +5,13 @@ using UnityEngine;
 namespace Breaker.Vehicle
 {
     /// <summary>
-    /// An engine played through FMOD from the bank sound banks: the mod's own events, mixed by its author, driven
+    /// An engine played through FMOD from the sound banks: ready-mixed events, driven
     /// by engine speed and load (parameters <c>rpm</c> 0..100, <c>load</c> 0..1, <c>loadswitch</c> −1..1, <c>speed</c>,
     /// <c>climb</c>). Each engine is a folder under <c>event:/ground/engines</c> (kamaz, scania_v8, fiat_8144 …) with
     /// an outside and an inside loop and start and stop one-shots for both.
     /// <para>Needs the FMOD for Unity package (the code is compiled out without it) and the banks in
-    /// <c>StreamingAssets/bank</c>: masterbank, masterbank.strings, masterbank.assets, tanks_engines and
-    /// tanks_engines.assets. With either missing <see cref="Open"/> returns false and the caller keeps its own loops.</para>
+    /// <c>StreamingAssets/Banks</c>: master, master.strings, master.assets, engines and
+    /// engines.assets (tools/assets/fetch_sounds.pl downloads them). With either missing <see cref="Open"/> returns false and the caller keeps its own loops.</para>
     /// This runs its own FMOD Studio system, apart from the package's RuntimeManager: nothing has to be set up in the
     /// FMOD settings, and no FMOD Studio project is needed.
     /// </summary>
@@ -31,7 +31,7 @@ namespace Breaker.Vehicle
             _set = set;
             if (!FmodHost.TryCreate($"event:/ground/engines/{set}/engine", out _outside))
             {
-                Debug.LogWarning($"[breaker²] FMOD: no engine events for '{set}' in the bank bank; using the loop clips.");
+                Debug.LogWarning($"[breaker²] FMOD: no engine events for '{set}' in the bank; using the loop clips.");
                 return false;
             }
             FmodHost.TryCreate($"event:/ground/engines/{set}/engine_interior", out _inside);
@@ -112,12 +112,12 @@ namespace Breaker.Vehicle
     }
 
 #if BREAKER_FMOD
-    /// <summary>One FMOD Studio system for the game, with the bank banks loaded, kept in step with the listener.</summary>
+    /// <summary>One FMOD Studio system for the game, with the sound banks loaded, kept in step with the listener.</summary>
     internal static class FmodHost
     {
         private static FMOD.Studio.System _system;
         private static bool _tried, _ready;
-        private static readonly string[] Banks = { "masterbank.bank", "masterbank.strings.bank", "masterbank.assets.bank", "tanks_engines.assets.bank", "tanks_engines.bank" };
+        private static readonly string[] Banks = { "master.bank", "master.strings.bank", "master.assets.bank", "engines.assets.bank", "engines.bank" };
 
         public static bool Ready
         {
@@ -134,7 +134,7 @@ namespace Breaker.Vehicle
         private static void Start()
         {
             _tried = true;
-            string dir = Path.Combine(Application.streamingAssetsPath, "bank");
+            string dir = Path.Combine(Application.streamingAssetsPath, "Banks");
             foreach (string bank in Banks)
                 if (!File.Exists(Path.Combine(dir, bank)))
                 {

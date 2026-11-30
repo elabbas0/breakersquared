@@ -44,8 +44,8 @@ namespace Breaker.Vehicle
         [Tooltip("How much quieter the engine is with the throttle closed (dB).")]
         [Range(0f, 12f)] public float OverrunDb = 5f;
 
-        [Header("Engine through FMOD (bank bank events)")]
-        [Tooltip("Which engine of the bank bank this truck has: a folder under event:/ground/engines (kamaz, scania_v8, fiat_8144 …). Empty, or FMOD or the banks missing, = the loop clips above.")]
+        [Header("Engine through FMOD (bank events)")]
+        [Tooltip("Which engine of the bank this truck has: a folder under event:/ground/engines (kamaz, scania_v8, fiat_8144 …). Empty, or FMOD or the banks missing, = the loop clips above.")]
         public string FmodEngine = "";
         [Range(0f, 2f)] public float FmodEngineLevel = 1f;
         [Tooltip("Engine speeds (rpm) the events' rpm parameter calls 0 and 100.")]

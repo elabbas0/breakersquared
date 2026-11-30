@@ -1,19 +1,19 @@
 #!/usr/bin/perl
-# Pull sounds out of an FMOD .assets.bank (the bank sound mod's banks) as 16-bit mono WAVs.
+# Pull sounds out of an FMOD .assets.bank as 16-bit mono WAVs.
 #
-#   perl extract_bank_fadpcm.pl <file.assets.bank> <name regex> <out dir> [rename prefix] [rms]
+#   perl extract_fadpcm.pl <file.assets.bank> <name regex> <out dir> [rename prefix] [rms]
 #
-# Only the sub-banks stored as FADPCM are decoded here (in bank that is the short one-shots: suspension creaks
+# Only the sub-banks stored as FADPCM are decoded here (usually the short one-shots: suspension creaks
 # and hits, body knocks). The Vorbis sub-banks (loops, doors, rattles) need a real FSB decoder such as vgmstream.
 # With a rename prefix the matches are written as <prefix>_1.wav, _2 ... in name order, levelled to the given RMS
 # (default 0.07) with a few milliseconds of fade at each end; without one they keep their own names, untouched.
-# Sounds from a mod are placeholders for your own machine: write them to .../Audio/Vehicles/Hauler/Local (git-ignored).
+# Write them to .../Audio/Vehicles/Hauler/Local (not in the repository).
 use strict;
 use warnings;
 use POSIX qw(floor);
 
 my ($file, $pattern, $out, $prefix, $rms) = @ARGV;
-die "usage: extract_bank_fadpcm.pl <file.assets.bank> <name regex> <out dir> [rename prefix] [rms]\n" unless defined $out;
+die "usage: extract_fadpcm.pl <file.assets.bank> <name regex> <out dir> [rename prefix] [rms]\n" unless defined $out;
 $rms = 0.07 unless defined $rms;
 open(my $h, '<:raw', $file) or die "$file: $!";
 local $/;
