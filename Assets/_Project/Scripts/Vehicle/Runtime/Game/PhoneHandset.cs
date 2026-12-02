@@ -588,6 +588,9 @@ namespace Breaker.Vehicle
             }
             if (_body != null)
             {
+                // A mug in that hand: while the phone is neither out nor wanted, the mug has the arm.
+                bool mug = HeldCup.Instance != null && HeldCup.Instance.InHand;
+                if (mug && !show && !call) return;
                 _body.Holding = show || call;
                 if (call)
                 {

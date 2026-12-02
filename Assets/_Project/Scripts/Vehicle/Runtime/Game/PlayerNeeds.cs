@@ -75,8 +75,8 @@ namespace Breaker.Vehicle
 
         public void TakeFlask() { Cups = 6; Subtitle.Say("Flask's full. Six cups.", 2.5f); }
         public void TakeSandwiches() { Sandwiches += 2; Subtitle.Say("Sandwiches. Two.", 2.5f); }
-        public void DrinkTea() { Body.Drink(0.35f, 0.3f); Subtitle.Say("That's better.", 2f); }
-        public void EatStew() { Body.Eat(0.65f, 0.25f); Subtitle.Say("Hot stew. Good.", 2f); }
+        public void DrinkTea() => HeldCup.Ensure().Sip(() => { Body.Drink(0.35f, 0.3f); Subtitle.Say("That's better.", 2f); });
+        public void EatStew() => HeldCup.Ensure().Sip(() => { Body.Eat(0.65f, 0.25f); Subtitle.Say("Hot stew. Good.", 2f); });
 
         /// <summary>How cold it is outside at this hour: about −4 °C at dawn, a little above freezing by afternoon.</summary>
         public float AirCelsius()
@@ -101,7 +101,8 @@ namespace Breaker.Vehicle
             // Carried food and drink, on their keys.
             if (Controls.Drink.Pressed)
             {
-                if (Cups > 0) { Cups--; Body.Drink(0.3f, 0.22f); Subtitle.Say(Cups > 0 ? $"Tea. {Cups} left in the flask." : "That's the last of the tea.", 2.5f); }
+                if (Cups > 0 && _rig.Seated) { Cups--; Body.Drink(0.3f, 0.22f); Subtitle.Say(Cups > 0 ? $"Tea. {Cups} left in the flask." : "That's the last of the tea.", 2.5f); }
+                else if (Cups > 0) { Cups--; HeldCup.Ensure().Sip(() => { Body.Drink(0.3f, 0.22f); Subtitle.Say(Cups > 0 ? $"Tea. {Cups} left in the flask." : "That's the last of the tea.", 2.5f); }); }
                 else Subtitle.Say(Cups < 0 ? "No flask. There's one in the hut." : "Flask's empty.", 2.5f);
             }
             if (Controls.Eat.Pressed)

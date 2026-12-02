@@ -44,7 +44,40 @@ namespace Breaker.Vehicle
         public bool Driving => Current != null && CurrentSeat == 0;
         public bool Orbit { get; private set; }
         public bool CanEnter => _candidate != null;
-        public float Yaw => _yaw;
+        public float Yaw => Perched ? Perch.eulerAngles.y : _yaw;
+
+        /// <summary>A seat that is not in a vehicle (the bench in the hut): the eyes are at it, the look is free, a walk key stands up.</summary>
+        public Transform Perch { get; private set; }
+        public bool Perched => Perch != null;
+        /// <summary>How far the floor is under a perch's eyes.</summary>
+        public float PerchHeight { get; private set; }
+        private Vector3 _perchExit, _riseFrom;
+        private float _rise;
+
+        public void SitDown(Transform seat, float eyesAboveFloor, Vector3 standAt)
+        {
+            if (Seated || seat == null) return;
+            Perch = seat;
+            PerchHeight = eyesAboveFloor;
+            _perchExit = standAt;
+            _body.enabled = false;
+            _planar = Vector3.zero;
+            _seatYaw = 0f; _seatPitch = 8f;
+            transform.SetPositionAndRotation(seat.position - Vector3.up * eyesAboveFloor, Quaternion.Euler(0f, seat.eulerAngles.y, 0f));
+        }
+
+        public void StandUp()
+        {
+            if (!Perched) return;
+            _riseFrom = Perch.position;
+            _rise = 0.55f;
+            _yaw = Perch.eulerAngles.y + _seatYaw;
+            _pitch = _seatPitch;
+            Perch = null;
+            transform.position = _perchExit;
+            _vertical = 0f;
+            _body.enabled = true;
+        }
         /// <summary>The truck in use, or the one the player is standing next to.</summary>
         public VehicleController Vehicle => Current != null ? Current.Vehicle : _candidate != null ? _candidate.Vehicle : null;
         /// <summary>The controls of the truck being driven, or null when walking or riding.</summary>
@@ -209,7 +242,7 @@ namespace Breaker.Vehicle
             Prompt = Seated ? (stopped ? $"{Breaker.Vehicle.Controls.Use.Key}  get out" : "") : _candidate != null ? $"{Breaker.Vehicle.Controls.Use.Key}  {(_candidateSeat == 0 ? "drive" : "ride in")} {_candidate.DisplayName}" : "";
 
             bool use = (kb != null && Breaker.Vehicle.Controls.Use.Pressed) || (gp != null && gp.buttonNorth.wasPressedThisFrame && !Driving);
-            if (use && !Busy)
+            if (use && !Busy && !Perched)
             {
                 if (Seated) Take(Current, CurrentSeat, false);
                 else if (_candidate != null) Take(_candidate, _candidateSeat, true);
@@ -229,7 +262,7 @@ namespace Breaker.Vehicle
                     if (Mathf.Abs(scroll) > 0.01f) OrbitDistance = Mathf.Clamp(OrbitDistance * (scroll > 0f ? 0.9f : 1.1f), 2.5f, 40f);
                 }
             }
-            else if (Seated)
+            else if (Seated || Perched)
             {
                 _seatYaw = Mathf.Clamp(_seatYaw + look.x, -150f, 150f);
                 _seatPitch = Mathf.Clamp(_seatPitch - look.y, -70f, 60f);
@@ -241,6 +274,14 @@ namespace Breaker.Vehicle
             }
 
             if (Seated) transform.position = Current.Seat(CurrentSeat).position;
+            else if (Perched)
+            {
+                Prompt = $"{Breaker.Vehicle.Controls.Forward.Key}  stand up";
+                Moving = 0f;
+                bool rise = Breaker.Vehicle.Controls.Forward.Pressed || Breaker.Vehicle.Controls.Back.Pressed || Breaker.Vehicle.Controls.Left.Pressed || Breaker.Vehicle.Controls.Right.Pressed || Breaker.Vehicle.Controls.Jump.Pressed
+                            || (gp != null && gp.leftStick.ReadValue().sqrMagnitude > 0.5f) || (BreakerBuild.Dev && DevMove.sqrMagnitude > 0f);
+                if (rise && !Busy) StandUp();
+            }
             else if (!Busy) Walk(kb, gp, dt);       // so the other player and the door logic know where we are
         }
 
@@ -338,7 +379,19 @@ namespace Breaker.Vehicle
                 Quaternion nod = Quaternion.Euler(Mathf.Clamp(-_headAcc.z * 0.35f, -3f, 3f) * HeadSway, 0f, Mathf.Clamp(_headAcc.x * 0.3f, -2.5f, 2.5f) * HeadSway);
                 View.transform.SetPositionAndRotation(seatAt + seat.rotation * _headOff, seat.rotation * nod * Quaternion.Euler(_seatPitch, _seatYaw, 0f));
             }
-            else View.transform.SetPositionAndRotation(transform.position + Vector3.up * EyeHeight, Quaternion.Euler(_pitch, _yaw, 0f));
+            else if (Perched) View.transform.SetPositionAndRotation(Perch.position, Perch.rotation * Quaternion.Euler(_seatPitch, _seatYaw, 0f));
+            else
+            {
+                // Getting up from a bench, the eyes rise to standing height; they do not jump there.
+                Vector3 eyes = transform.position + Vector3.up * EyeHeight;
+                if (_rise > 0f)
+                {
+                    _rise -= Time.deltaTime;
+                    float t = 1f - Mathf.Clamp01(_rise / 0.55f);
+                    eyes = Vector3.Lerp(_riseFrom, eyes, t * t * (3f - 2f * t));
+                }
+                View.transform.SetPositionAndRotation(eyes, Quaternion.Euler(_pitch, _yaw, 0f));
+            }
         }
     }
 }

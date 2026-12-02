@@ -36,7 +36,9 @@ Items marked *needs you* cannot be done from code alone.
   flashes the vehicle's hazards and main beam three times and shows `YOUR TRUCK · NAME` over it for 20 s.
   A general look-and-press-E interaction for things in the world (`WorldUse`).
 - Needs you: rebuild the demo map (`Breaker ▸ Maps ▸ Demo 3 km`) so the hut exists, then `perl tools/assets/pack_demo.pl`.
-- Not done: sitting, sipping and refilling tea, clinking mugs, the stove and radio sounds, arriving through the door,
+- The day starts seated at the table with a mug in the hand, sipping now and then; a walk key stands up. Tea, stew
+  and the flask are drunk from a mug raised to the mouth (`HutStart`, `HeldCup`; `design/ux/morning-at-the-table.md`).
+- Not done: refilling tea, clinking mugs, the stove and radio sounds, arriving through the door,
   frost and breath, the cold start, keys shown to the other player, the navigator role for a fourth player.
 - **Blocked on you:** the Epic Online Services transport (join codes, relay). It needs your Epic Developer Portal
   account and product ids, and the EOS SDK, whose licence you have to accept. Until then joining is by address.

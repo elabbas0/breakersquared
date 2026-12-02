@@ -126,6 +126,17 @@ namespace Breaker.EditorTools
                     if (near == null) return "failed: nothing of that name";
                     rig.DevPlace(near.transform.TransformPoint(new Vector3(F(2), F(3), F(4))));
                     return "ok";
+                case "turn":
+                    // game turn <yaw> <pitch> <file> <count> <seconds apart>: look that way now, and take pictures of what the body does about it
+                    if (rig == null) return "failed: no player";
+                    rig.DevAim(F(2), F(3));
+                    Directory.CreateDirectory("Library/BreakerShots");
+                    _burstName = a.Length > 4 ? a[4] : "turn";
+                    _burstLeft = a.Length > 5 ? int.Parse(a[5]) : 6;
+                    _burstEvery = a.Length > 6 ? F(6) : 0.12f;
+                    _burstTaken = 0;
+                    _burstNext = 0;
+                    return "ok";
                 case "aim":
                     if (rig == null) return "failed: no player";
                     rig.DevAim(F(2), F(3));
@@ -148,6 +159,9 @@ namespace Breaker.EditorTools
                     else if (what == "back") phone.DevPress(0, false, true);
                     else return "failed: game phone out|in|call|text|down|open|back|torch";
                     return "ok";
+                case "sip":
+                    Breaker.Vehicle.HeldCup.Ensure().Sip();
+                    return "ok";
                 case "hour":
                     var clock = UnityEngine.Object.FindFirstObjectByType<Breaker.Vehicle.TimeOfDay>();
                     if (clock == null) return "failed: no clock";
@@ -166,10 +180,25 @@ namespace Breaker.EditorTools
             }
         }
 
+        // A run of pictures, so many seconds apart: for looking at a movement, which one picture cannot show.
+        private static string _burstName;
+        private static int _burstLeft, _burstTaken;
+        private static double _burstNext, _burstEvery;
+
+        private static void Burst()
+        {
+            if (_burstLeft <= 0 || !EditorApplication.isPlaying || EditorApplication.timeSinceStartup < _burstNext) return;
+            _burstNext = EditorApplication.timeSinceStartup + _burstEvery;
+            _burstLeft--;
+            ScreenCapture.CaptureScreenshot($"Library/BreakerShots/{_burstName}{_burstTaken++}.png", 1);
+        }
+
         private static void Look()
         {
+            Burst();
             if (EditorApplication.timeSinceStartup < _nextLook) return;
             _nextLook = EditorApplication.timeSinceStartup + 0.25;
+            if (EditorApplication.isPlaying && _burstLeft > 0) _nextLook = 0;          // every frame while a run of pictures is being taken
             // A game started from here is being watched from outside the editor: it must not stop when the window is behind others.
             if (EditorApplication.isPlaying && _startedHere && !Application.runInBackground) Application.runInBackground = true;
             if (!File.Exists(CommandPath) || EditorApplication.isCompiling || EditorApplication.isUpdating) return;

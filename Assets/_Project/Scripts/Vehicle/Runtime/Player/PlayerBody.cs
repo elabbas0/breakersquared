@@ -170,10 +170,15 @@ namespace Breaker.Vehicle
         private int _remoteSeatWas;
 
         private float Facing => Remote ? RemoteYaw : _rig.Yaw;
-        private bool Sitting => Remote ? RemoteVehicle != null && RemoteVehicle.Seat(RemoteSeat) != null : _rig.Seated;
+        private bool Sitting => Remote ? RemoteVehicle != null && RemoteVehicle.Seat(RemoteSeat) != null : _rig.Seated || _rig.Perched;
+        /// <summary>Sitting somewhere that is not a vehicle (a bench).</summary>
+        private bool OnBench => !Remote && _rig.Perched;
+        private Transform SeatNow => OnBench ? _rig.Perch : Who.Seat(WhichSeat);
+        /// <summary>How the look is turned from the way the hips face (the head and chest take it up).</summary>
+        private float _look;
         private NetVehicle Who => Remote ? RemoteVehicle : _rig.Current;
         private int WhichSeat => Remote ? RemoteSeat : _rig.CurrentSeat;
-        private bool AtWheel => Sitting && WhichSeat == 0;
+        private bool AtWheel => Sitting && !OnBench && WhichSeat == 0;
         private bool SeenFromOutside => Remote || _rig.Orbit;
         private float EyeUp => Remote ? 1.68f : _rig.EyeHeight;
         private Vector3 Feet => Remote ? RemoteFeet : transform.position;
@@ -748,13 +753,23 @@ namespace Breaker.Vehicle
             Vector3 eye = Feet + Vector3.up * EyeUp;
             Quaternion facing = Quaternion.Euler(0f, Facing, 0f);
             if (climbing) ClimbPath(EyeUp, out eye, out facing, out sit);
-            else if (seated) { Transform seat = Who.Seat(WhichSeat); eye = seat.position; facing = seat.rotation; }
+            else if (seated) { Transform seat = SeatNow; eye = seat.position; facing = seat.rotation; }
 
             Vector3 flatFwd = facing * Vector3.forward;
             flatFwd.y = 0f;
             float yaw = flatFwd.sqrMagnitude > 1e-4f ? Mathf.Atan2(flatFwd.x, flatFwd.z) * Mathf.Rad2Deg : _rootYaw;
-            _rootYaw = yaw;
-            Quaternion turn = Quaternion.Euler(0f, yaw, 0f);
+            // The eyes lead and the hips follow: at their own pace standing still, quicker on the move, and pulled
+            // along once the twist is more than a body takes. In a seat there is nothing to follow with.
+            if (seated || climbing || _down) { _rootYaw = yaw; _look = 0f; }
+            else
+            {
+                float behind = Mathf.DeltaAngle(_rootYaw, yaw), pace = Mathf.Lerp(150f, 460f, Mathf.Clamp01(_speed / 1.5f)) + Mathf.Max(0f, Mathf.Abs(behind) - 25f) * 9f;
+                _rootYaw = Mathf.MoveTowardsAngle(_rootYaw, yaw, pace * dt);
+                behind = Mathf.DeltaAngle(_rootYaw, yaw);
+                if (Mathf.Abs(behind) > 62f) { _rootYaw = yaw - Mathf.Sign(behind) * 62f; behind = Mathf.Sign(behind) * 62f; }
+                _look = behind;
+            }
+            Quaternion turn = Quaternion.Euler(0f, _rootYaw, 0f);
             // On foot the body stands a little behind the eyes; the feet are on the ground under it.
             Vector3 under = eye - Vector3.up * EyeUp - turn * Vector3.forward * (SetBack * (1f - sit));
             _rootPos = sit >= 1f ? eye - Vector3.up * EyeUp : Ground(under);
@@ -785,10 +800,10 @@ namespace Breaker.Vehicle
 
             // ---- spine: leaning into the walk, the chest turning against the hips, breathing
             float breathe = 0.7f * Mathf.Sin(_breath * 1.7f);
-            _plan[Spine].rotation = body * Quaternion.Euler(2f + breathe * 0.4f + 3f * sit, -twist * 0.6f, 0f) * _restWorld[Spine];
-            _plan[Chest].rotation = body * Quaternion.Euler(3f + breathe + 4f * sit, -twist * 1.3f, 0f) * _restWorld[Chest];
-            if (_plan[Neck] != null) _plan[Neck].rotation = body * Quaternion.Euler(2f, 0f, 0f) * _restWorld[Neck];
-            _plan[Head].rotation = body * Quaternion.Euler(0f, 0f, 0f) * _restWorld[Head];
+            _plan[Spine].rotation = body * Quaternion.Euler(2f + breathe * 0.4f + 3f * sit, -twist * 0.6f + _look * 0.18f, 0f) * _restWorld[Spine];
+            _plan[Chest].rotation = body * Quaternion.Euler(3f + breathe + 4f * sit, -twist * 1.3f + _look * 0.45f, 0f) * _restWorld[Chest];
+            if (_plan[Neck] != null) _plan[Neck].rotation = body * Quaternion.Euler(2f, _look * 0.72f, 0f) * _restWorld[Neck];
+            _plan[Head].rotation = body * Quaternion.Euler(0f, _look, 0f) * _restWorld[Head];
 
             // ---- legs
             Vector3 legFwd = seated || climbing ? Vector3.Slerp(fwd, facing * Vector3.forward, sit) : fwd;
@@ -797,7 +812,7 @@ namespace Breaker.Vehicle
                 int thigh = f == 0 ? ThighL : ThighR, shin = f == 0 ? ShinL : ShinR, foot = f == 0 ? FootL : FootR;
                 float side = f == 0 ? -1f : 1f;
                 // In the seat: feet on the floor ahead, knees up.
-                Vector3 floor = eye + facing * new Vector3(side * 0.15f * _scale, -1.12f * _scale, 0.52f * _scale);
+                Vector3 floor = eye + facing * new Vector3(side * 0.15f * _scale, OnBench ? -_rig.PerchHeight + 0.02f : -1.12f * _scale, (OnBench ? 0.40f : 0.52f) * _scale);
                 // The near foot goes up first, then the far one: one is always carrying the weight.
                 float mine = climbing ? Span(f == (_seat == 0 ? 1 : 0) ? 0.05f : 0.45f, f == (_seat == 0 ? 1 : 0) ? 0.5f : 0.95f, sit) : sit;
                 Vector3 at = Vector3.Lerp(_footAt[f], floor, mine) + up * (0.16f * _scale * Mathf.Sin(mine * Mathf.PI));
@@ -825,7 +840,7 @@ namespace Breaker.Vehicle
                     Vector3 lap = eye + facing * new Vector3(side * 0.20f * _scale, -0.42f * _scale, 0.38f * _scale);
                     wrist = Vector3.Lerp(Vector3.Lerp(wrist, frame, Span(0.05f, 0.5f, sit)), lap, Span(0.7f, 1f, sit));
                 }
-                Reach(_plan[upper], _plan[fore], _plan[hand], wrist, -fwd * 0.6f + right * side * 0.5f - up * 0.6f);
+                Reach(_plan[upper], _plan[fore], _plan[hand], wrist, -fwd * 0.75f + right * side * (0.16f + 0.3f * sit) - up * 0.65f);          // elbows hang back and in, not out like wings
                 Vector3 fingers = (_plan[hand].position - _plan[fore].position).normalized;
                 Aim(hand, new Vector3(side, 0f, 0f), Vector3.up, fingers, right * side + fwd * 0.2f);          // the back of a hanging hand faces outward
             }
@@ -851,8 +866,8 @@ namespace Breaker.Vehicle
                     float turned = Mathf.Abs(Mathf.DeltaAngle(_footYaw[f], _rootYaw));
                     // Standing: a foot left behind, or left pointing the old way, is picked up and set down under the body again.
                     // The foot that has been left furthest round goes first.
-                    bool shuffle = cadence <= 0f && (off > 0.16f * _scale || turned > 26f) && otherDown && _idleStep <= 0f
-                                   && (turned <= 26f || turned >= Mathf.Abs(Mathf.DeltaAngle(_footYaw[1 - f], _rootYaw)) - 1f);
+                    bool shuffle = cadence <= 0f && (off > 0.16f * _scale || turned > 20f) && otherDown && _idleStep <= 0f
+                                   && (turned <= 20f || turned >= Mathf.Abs(Mathf.DeltaAngle(_footYaw[1 - f], _rootYaw)) - 1f);
                     bool lost = off > stride * 1.1f;          // left far behind (a jump, a teleport)
                     if ((walkTurn && otherDown) || shuffle || lost)
                     {
