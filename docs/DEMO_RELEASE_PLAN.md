@@ -189,7 +189,7 @@ swap seats, leave and rejoin, cargo and money sync (both players share the contr
 
 ---
 
-## 4. Phase 3: A goal that needs both the scout and the trucks (weeks 3–5)
+## 4. Phase 3: Story, goal and survival: the scout and the trucks together (weeks 3–13)
 
 ### 4.0 The company and the opening
 
