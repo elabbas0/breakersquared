@@ -93,19 +93,25 @@ MAIN MENU
 
 ### 3.3 First spawn: "this one is yours"
 
-Replace random spawn points with **role spawns at the depot**: each player stands 6 m from the driver's door of
-their assigned vehicle, facing it.
+Everyone starts **inside the truckers' hut at the depot** (§4.0), not next to a vehicle. The assignment happens in
+the story:
 
-On the first spawn of a session:
-
-1. The assigned vehicle **flashes its hazards and main beam three times and chirps its horn**, using
-   `VehicleElectrics`' flasher (it is already modelled, so this is cheap and looks right).
-2. A world tag above the cab, in the player's colour: `YOUR TRUCK · FORILLA` / `YOUR SCOUT · BANZ`. It fades after the
+1. After Marta's call, each player takes **their keys from the key board** by the hut door. The hooks are labelled
+   `BANZ`, `FORILLA` and `GROG`, and the hook for your lobby role has a tag in your colour. Taking keys from someone
+   else's hook works too: the role follows the keys.
+2. **Taking the keys "unlocks" the vehicle from the remote fob.** Out in the frozen yard, your vehicle flashes its
+   indicators and main beam three times and chirps its horn, using `VehicleElectrics`' flasher (already modelled, so
+   cheap and right). You see it through the hut window, or you hear it outside.
+3. A world tag above the cab, in the player's colour: `YOUR TRUCK · FORILLA` / `YOUR SCOUT · BANZ`. It fades after the
    player gets in, or after 20 s.
-3. The other player's vehicle flashes **once** in *their* colour, with their name tag, so each knows where the other is.
-4. Vehicles not assigned to anyone stay dark.
+4. The other player's vehicle flashes **once** in *their* colour when they take their keys, with their name tag.
+5. Vehicles nobody has keys for stay dark and locked.
 
-The same flash plays on demand from **Pause ▸ Find my vehicle**, which also helps after a long walk.
+The fob also works on demand: **press the fob key (`K`)** to flash and chirp your vehicle, from **Pause ▸ Find my
+vehicle** or anywhere within 150 m. It also helps after a long walk.
+
+**Late joiners** spawn in the hut with a mug of tea already poured, their keys still on the hook, and a text from the
+host's game: *"YOUR MATE'S OUT ALREADY. KEYS ON THE BOARD. M"*.
 
 ### 3.4 Networking backend (decision needed)
 
@@ -128,6 +134,52 @@ swap seats, leave and rejoin, cargo and money sync (both players share the contr
 ---
 
 ## 4. Phase 3: A goal that needs both the scout and the trucks (weeks 3–5)
+
+### 4.0 The company and the opening
+
+#### The company
+**Halvorsen Haulage**: a small family firm of four trucks and one scout car, run for thirty years out of the depot
+yard at the lakes. **Marta Halvorsen** (late 50s) owns it, takes the bookings and does the dispatching. She talks like
+someone who has driven every track herself, because she has. You (and your mate in co-op) are her drivers. The
+company is on the door livery ("HALVORSEN HAULAGE · EST. 1994", a fir-tree logo), the mugs, the calendar on the hut
+wall, the key board, and the cargo dockets. It is the voice on your phone and the name you work for. Fictional,
+with no real company behind it.
+
+#### A cold morning in the truckers' hut
+The game does not start with a call. It starts with a quiet minute:
+
+1. **Black, then sound:** a wood stove ticking, wind against the hut, a kettle starting to whistle, and a small radio
+   reading the weather: *"…after last night's storm, several roads in the lake district are closed. Minus four this
+   morning, rising to plus two…"*. The radio carries the world news (bridge down, the cold), so Marta does not have to
+   explain all of it later. `GameIntro`'s title card plays over this.
+2. **Fade up inside the hut, 06:50.** It's a small timber room: the stove glowing, frost ferns on the window, the
+   yard outside blue with frost, three trucks and the scout car white with rime. You are **sitting at the table with
+   a steaming mug of tea in your hand** (first-person hand pose, with steam particles from the mug). There is no HUD.
+3. **What you can do:** look around, **sip the tea** (LMB: raise, sip, a contented exhale, the steam blows across the
+   view), put the mug down or pick it up, get up and look at things. The wall holds the company calendar, photos of the
+   trucks in better days, the notice board (the existing notes, now in the hut), the key board, and a map of the
+   district on the wall with the yards *not* marked (Marta's rule: "you learn the tracks").
+4. **Co-op:** both players sit at the same table, facing each other, each with a mug. You see each other sip. Bring
+   the mugs together for a **clink** (both raise within 0.6 m: a ceramic clink and a small shared moment; Steam
+   achievement later). If the face-to-face voice option is on (§9), you can talk here, or else you text and gesture.
+5. **The phone rings** on its own clock: after the player has sipped twice, or after about 45 s, whichever is first
+   (both players' phones in co-op). You can answer sitting down, mug in one hand and phone in the other. Marta knows
+   where you are: *"You two still on your tea? Finish it, I've got a job and it won't wait."*
+6. **After the call:** finish or put down the tea, take your keys off the board (§3.3), open the door. A gust of cold
+   air and the sound of the wind, then the outside:
+   - **Visible breath** outside (a breath particle on each exhale, also visible on the other player's driver body).
+   - **Frost crunch** in the footsteps.
+   - **Rimed vehicles:** frosted windscreens that clear from the bottom up as the heater warms, or straight away with
+     the wipers and the "heater fan" switch.
+   - **A cold start for the diesels:** the glow-plug light (wait for it to go out), longer cranking, white smoke,
+     and a rough cold idle that smooths as the coolant warms. The engine sim supports it with a coolant-temperature
+     state (a small addition to `EngineSim`: friction and idle stability as a function of temperature).
+
+   This is the tutorial for starting a truck, hidden in a mood piece.
+7. **Skippable:** any key on the title card cuts the intro short as today. A *returning* player (save exists) starts
+   in the hut with the tea, but the phone rings within 10 s.
+
+The ending calls back to it: at the village clinic Marta is waiting **with a thermos of tea for the crew** (§4.2).
 
 ### 4.1 The demo contract: "The Village Is Cut Off"
 
@@ -158,7 +210,7 @@ notice board suggests.
 
 ### 4.2 Ending and score
 
-On arrival at the village: the village lights come on, Marta rings to thank the crew (in person, if you walk up to her at the clinic), then a results card shows time,
+On arrival at the village: the village lights come on and Marta is waiting at the clinic door **with a thermos of tea for the crew** (a cup each, sipped like in the hut, a callback to the opening). Then a results card shows time,
 fuel used, recoveries, cargo condition and pay, with one to three stars. Then *Thanks for playing* with
 **Wishlist / Follow** buttons (itch follow link now, Steam wishlist later) and a feedback link. After that, free roam
 continues on the map with repeatable contracts.
@@ -191,10 +243,11 @@ makes mobile coverage part of the game.
   phone model's screen material with a green backlight that fades out after 10 s.
 
 #### The first call
-1. `GameIntro` fades up on the depot. A few seconds in, **the phone buzzes in your pocket**.
+1. In the hut (§4.0), mug in hand, **the phone buzzes in your pocket**.
 2. You take it out: `MARTA - DEPOT` flashes on the screen. **Answer** with the green key (`P` again, or LMB). The
    phone goes to the ear (the camera tilts slightly, the hand stays up) and the screen shows the call timer.
 3. **The call (about 60–75 s)** is with **Marta, the depot manager**, ringing from the village. It runs in four beats:
+   - **The opening:** "You two still on your tea? Finish it, I've got a job and it won't wait."
    - **The situation:** "Storm took the long bridge out last night. Village has been on generators for two days,
      diesel's nearly gone, and the clinic needs its supplies."
    - **The plan, by role:** "Take the BANZ up to the old radio mast, east past the river. From up there you'll see
@@ -235,17 +288,36 @@ BEFORE DARK. M
   A text sent while you are out of coverage arrives the moment you get a bar back, which is realistic and teaches
   the coverage system without words.
 
-#### Multiplayer
+#### Multiplayer: calling each other, only with coverage
 - **Each player has their own phone.** Marta's first call rings **both** phones at once as a three-way call. Each
   player answers on their own handset, and whoever answers late hears it from where it has got to; the text arrives
-  for both anyway.
-- **Role-specific texts:** the scout gets *"MAST FIRST. TELL THE TRUCK WHICH WAY"*, the trucker gets
-  *"WAIT FOR YOUR MATE'S STAKES OR TAKE THE ROAD"*.
-- **Players can call each other** (Calls ▸ the other player's name) when both have signal. The call carries real
-  voice through the same voice transport planned for M7, filtered and broken up by both players' signal. This is a
-  good stand-in for the walkie-talkie in the demo, and makes signal matter in co-op. Until voice is in, the phone
-  offers **quick texts** (`STUCK`, `ON MY WAY`, `ROUTE STAKED`, `NEED A WINCH`, `AT THE WASHOUT`) that show the
-  sender's distance and direction on the receiver's compass.
+  for both anyway. Each player also gets **role-specific texts**: the scout gets *"MAST FIRST. TELL THE TRUCK WHICH
+  WAY"*, the trucker gets *"WAIT FOR YOUR MATE'S STAKES OR TAKE THE ROAD"*.
+- **Players call each other, in the demo.** This is how a scout 2 km ahead talks to the trucker. It is **core to the
+  co-op**, not a later extra:
+  - **Contacts ▸ the other player's name ▸ call.** Their phone rings, and they answer (or decline) like any call.
+    Calls stay open while you drive, with the phone put away (a hands-free earpiece is implied) or held up.
+  - **Coverage rules everything.** A call can only be placed if **both** phones have at least one bar. Its quality
+    is set by the **worse of the two signals**: full bars give a clean but band-limited voice; one bar gives
+    break-ups, garble and dropped words. If either phone loses coverage for more than 3 s the call drops
+    (`CALL LOST`, a triple beep), and the phone offers **redial** as soon as both have bars again. Walking up a rise to
+    get a bar, or telling your mate "I'm going into the valley, I'll lose you", becomes part of the play.
+  - **When there is no coverage:** quick texts (`STUCK`, `ON MY WAY`, `ROUTE STAKED`, `NEED A WINCH`, `AT THE
+    WASHOUT`) are queued and sent the moment you get a bar. They carry your position, which shows on the receiver's
+    compass as a pip with distance. With no coverage at all, you are on your own, which is the point.
+  - **Up close:** inside 30 m, a call still works but is not needed if face-to-face voice is enabled (§9). Otherwise
+    the phone is the only voice, as in the original design (proximity voice off).
+- **Voice tech** (the M7 voice pipeline, brought forward and simplified):
+  - The microphone is captured with Unity `Microphone` at 16 kHz mono, encoded with **Opus via Concentus** (a pure C# port of Opus,
+    permissive licence, works in IL2CPP) in 20 ms frames at 12 kbps (phone quality is the goal, which keeps bandwidth tiny).
+  - Frames are sent over the existing `NetSession` link on the unreliable channel, so they work on EOS, Steam and
+    direct UDP alike. A 60 ms jitter buffer on the receiver.
+  - **Open mic while in a call**, with voice-activity detection and a mute key (`M`). Push-to-talk is an option in
+    Settings.
+  - **Signal applies on the receiver**, from both players' bars (sent with the frames): frame drops (packet-loss
+    concealment gives the authentic "underwater" garble), bit-crush, and the mobile band-pass + codec filter
+    (`RadioDsp`). The `SignalModel` is pure C# and gets EditMode tests (same input, same bars on both machines).
+  - Settings ▸ Audio: input device, input level meter, mic test (hear yourself through the phone filter).
 - The host's game drives the story calls and texts (cue id + start time over the existing `NetSession` messages).
   Each player's signal, and so their audio breakup, is computed on their own machine.
 
@@ -271,7 +343,7 @@ The **cab CB** stays for later (M7) and for convoy chatter. It is not needed for
 - The notice boards stay for lore and deeper how-to.
 
 #### Voice production (cheap and doable solo)
-- About **25 voice lines** for the demo: the first call ≈ 12 lines (including the "ask again" version), the
+- About **30 voice lines** for the demo: the radio weather report in the hut ≈ 3, the first call ≈ 12 lines (including the "ask again" version), the
   voicemail ≈ 2, short stage and help calls ≈ 6, the village ending ≈ 5. Texts are written, not voiced (≈ 20).
 - Record real people: a friend or a voice actor from Casting Call Club or Fiverr (≈ $100–300 for this length). Record
   in one session with the script, then clean it up and run it through the mobile filter **at runtime**, so dry takes
@@ -355,7 +427,7 @@ scripted modelling (it is the strength of the pipeline) and add a **scripted tex
    - **Output:** HDRP Lit maps: base colour, normal (panel lines + bevel bake), and mask map (metal, AO, detail,
      smoothness). Two 4K sets per truck (body, chassis+wheels) plus one 2K set for the interior.
 4. **Detail and decals:** a tileable detail normal map (paint orange-peel, rubber), HDRP decal projectors for
-   numbers, company livery ("BREAKER HAULAGE" door logo), warning stickers and plates. The tyres get a sidewall
+   numbers, company livery (the "HALVORSEN HAULAGE · EST. 1994" door logo with its fir-tree mark), warning stickers and plates. The tyres get a sidewall
    lettering normal map and a tread texture.
 5. **Glass:** dirt and wiper-arc masks on the windscreen (the wipers already move; make them clear the rain and dirt
    in the arc).
@@ -392,10 +464,10 @@ reference the scripted bake has to match for GROG and BANZ.
 | 1 | Phase 0 build hygiene, demo profile, butler CI | Lock and commit the map + prefabs |
 | 2 | Dev-control removal, input actions + rebinding | Terrain layer set, height blending |
 | 3 | Menu flow, lobby, roles | Mud outlines + edge feathering |
-| 4 | Role spawns, flash-your-truck, EOS transport | Water, puddles, track decals |
+| 4 | Hut opening (sit, sip, clink, phone rings), key board + fob flash, EOS transport | Water, puddles, track decals; hut interior + mug/kettle/stove props |
 | 5 | Contract stages, stakes, mobile phone (calls, texts, notes, phone filter, subtitles, signal from the mast) | Blender UV + bake pipeline; write the call script and texts |
-| 6 | Results card, money uses, solo vehicle switching | FORILLA hero textures |
-| 7 | First-time tips, Recover vehicle | GROG + BANZ textures, interior; record the voice lines |
+| 6 | Player-to-player calls (mic, Opus, jitter buffer, signal break-up), results card, money uses, solo vehicle switching | FORILLA hero textures |
+| 7 | First-time tips, Recover vehicle, cold start (glow plugs, coolant temperature, frosted glass) | GROG + BANZ textures, interior; record the voice lines; company logo + livery |
 | 8 | Two-PC network test week (three-way call, texts, quick texts, player-to-player calls) | Cargo props, driver textures; phone model + hand pose |
 | 9 | Bug fixing | Set dressing, lighting pass |
 | 10 | Performance + presets | Screenshots, trailer capture |
@@ -410,3 +482,5 @@ reference the scripted bake has to match for GROG and BANZ.
 4. **Texturing:** fully scripted bake, or buy Substance Painter (~$20/month) for the hero pass?
 5. **Price:** a free demo, then a paid early access later?
 6. **Voice:** record friends, hire a voice actor (≈ $100–300), or start with subtitles and placeholder sound only?
+7. **Face-to-face voice:** allow normal voice chat within a few metres (in the hut and when standing together), or
+   keep the original rule of no proximity voice, so the phone (and later the walkie-talkie) is the only voice?
