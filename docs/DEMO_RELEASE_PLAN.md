@@ -210,7 +210,7 @@ The game does not start with a call. It starts with a quiet minute:
    explain all of it later. `GameIntro`'s title card plays over this.
 2. **Fade up inside the hut, 06:50.** It's a small timber room: the stove glowing, frost ferns on the window, the
    yard outside blue with frost, three trucks and the scout car white with rime. You are **sitting at the table with
-   a steaming mug of tea in your hand** (first-person hand pose, with steam particles from the mug). There is no HUD.
+   a steaming mug of tea in your hand** (it tops up thirst and warmth, §4.7) (first-person hand pose, with steam particles from the mug). There is no HUD.
 3. **What you can do:** look around, **sip the tea** (LMB: raise, sip, a contented exhale, the steam blows across the
    view), put the mug down or pick it up, get up and look at things. The wall holds the company calendar, photos of the
    trucks in better days, the notice board (the existing notes, now in the hut), the key board, and a map of the
@@ -322,7 +322,7 @@ Follow** buttons (itch follow link now, Steam wishlist later), a feedback link, 
 ### 4.3 Money that means something
 
 Spend contract pay on: fuel at the pumps, *Recover vehicle*, repairing damaged parts (`VehicleParts`), tyre
-repair kits and a better winch strap. **Nothing is locked:** all three vehicles are usable from the first minute,
+repair kits, a better winch strap, and **food for the road** (§4.7). **Nothing is locked:** all three vehicles are usable from the first minute,
 and GROG (the heavy 8×8) is simply the strongest and slowest choice for the bridge section. Keep it small, three to
 five things to buy, so it stays a demo. Over 2+ hours it still has to matter: prices are set so that a careless crew
 (many recoveries, damaged cargo) feels the pinch by day 3.
@@ -440,7 +440,7 @@ in the village; once you are within walkie range of the village near the end, sh
 - The notice boards stay for lore and deeper how-to.
 
 #### Voice production (cheap and doable solo)
-- About **120 voice lines** with the anomalies (§4.6); **90** for the 3-day story (≈ 38 for day 1 as listed here, ≈ 25 each for days 2 and 3, the
+- About **130 voice lines** with the anomalies (§4.6) and the needs (§4.7); **90** for the 3-day story (≈ 38 for day 1 as listed here, ≈ 25 each for days 2 and 3, the
   ending ≈ 5). Day 1: the driver's "can't go alone" lines ≈ 8, the radio weather report in the hut ≈ 3, the first call ≈ 12 lines (including the "ask again" version), the
   voicemail ≈ 2, short stage and help calls ≈ 6, the village ending ≈ 5. Texts are written, not voiced (≈ 20).
 - **Cast (decided: you + AI):** **you** record the driver's own lines ("I can't go alone…") and the sawmill foreman,
@@ -579,6 +579,77 @@ An **`AnomalyDirector`** paces them with a tension budget, so they feel random b
 - **Dev build only:** an anomaly console to trigger and preview any event (part of the dev tools removed from
   release, §2).
 - About **30 more voice lines** (whispers, the lineman's absence, the name list).
+
+### 4.7 Hunger, thirst and warmth
+
+A long, cold working day should be felt in the body, as a reason to stop, share a thermos and plan the run, never as
+a survival chore. Needs **never kill you or fail a mission**; they only make you slower, shakier and colder until you
+eat and drink.
+
+#### The three needs
+| Need | Drains | Full → empty (Normal) | Refilled by |
+|---|---|---|---|
+| **Thirst** | always; faster when working on foot | ≈ 70 real minutes | water, tea, coffee, soup |
+| **Hunger** | always; faster on foot and in the cold | ≈ 110 real minutes | sandwiches, hot soup, a stew in the hut, chocolate (small) |
+| **Warmth** | outside, on foot, wet, wind; stops in a heated cab or the hut | ≈ 25 minutes outside in rain | the cab heater (once the engine is warm), the hut stove, **hot drinks and hot food** |
+
+Morning tea in the hut tops up thirst and warmth every day, and the hut stove has a pot of stew for hunger: the
+morning ritual (§4.0) now also matters.
+
+#### What you feel instead of a bar
+The world is the interface (no permanent meters):
+- **Thirsty:** your driver mutters *"Mouth's like sandpaper."*, a slight headache vignette pulses now and then, and
+  at empty you walk a little slower and the view swims briefly when you stand up.
+- **Hungry:** the **stomach growls** (other players nearby hear it through proximity audio), your **hands tremble a
+  little on the wheel** (`WheelHands` + the animation stream), and switches and cargo straps take about 20 % longer to
+  work. At empty you also walk slower.
+- **Cold:** visible **shivering** (the cold idle from §6A.5), breath puffs grow, fingers fumble interactions (slower,
+  occasionally a dropped stake), and the phone's battery drains faster in the cold (realistic for old phones).
+- Small icons (cup, bread, snowflake) appear in the HUD corner **only when a need is low**, and the phone's Notes
+  show your state on request ("HUNGRY · THIRSTY · COLD").
+
+#### Food and water you can carry (optional)
+Physical items, picked up, carried and handed over like tools (the animation stream does the holding):
+| Item | Where to get it | Effect | Note |
+|---|---|---|---|
+| **Thermos flask** (tea or soup) | fill at the hut kettle / stove | thirst + warmth (tea), hunger + thirst + warmth (soup); 6 cups | stays **hot for about 6 in-game hours**, then lukewarm (less warmth) |
+| **Water bottle** | hut tap, village pump, pumps at fuelled yards | thirst | can be refilled; freezes slowly if left in an unheated cab overnight |
+| **Sandwiches** (pack of 2) | hut, village shop | hunger | cheap |
+| **Hot pie / pasty** | village shop | hunger + warmth | **cools in about 40 in-game minutes** unless kept in the cab near the heater |
+| **Chocolate bar** | village shop, glovebox | a little hunger, quick | the emergency snack |
+
+- **Carrying:** two jacket pockets (small items: chocolate, a bottle, a sandwich pack), one item in the hands (the
+  thermos, a pie), and **cab storage** in every vehicle (door pockets, the glovebox, a crate behind the seat: 6
+  slots) that keeps things for whoever drives.
+- **Eating and drinking take time** and both hands for some things: unscrew the thermos, pour a cup, drink. The cup
+  steams and warms the hands. You can **sip water or a hot drink while driving slowly** (one hand off the wheel), but
+  a meal means stopping, which creates natural rest beats on a long haul.
+- **Sharing in co-op:** pour a cup from your thermos and **hand it to your mate**, or toss them a chocolate bar.
+  Sharing a thermos at the side of a muddy track at night is exactly the moment the game is about.
+- Food costs a little money (§4.3). Water from taps and pumps is free.
+- **Optional:** players who don't want to manage it can just eat at the hut every morning, which covers most of a day
+  on Normal.
+
+#### Difficulty
+**Settings ▸ Gameplay ▸ Needs:** `Off` / `Relaxed` (half drain, no slowdowns, only the muttering and icons) /
+`Normal` / `Hardy` (faster drain, cold matters more). The host's setting applies in co-op.
+
+#### Ties to the rest of the game
+- **Anomalies (§4.6):** some whispers use it. A sandwich left in the cab is gone when you return, with the wrapper
+  folded neatly on the seat. The thermos is still hot hours after it should be cold. Footprints lead to the
+  glovebox.
+- **Day pacing (§4.1):** the needs are tuned so a crew stops to eat about **once per day** in the field. Day 2's
+  long on-foot line walk is where carrying a thermos and food first really pays off; Marta suggests it on the phone
+  ("Take a flask, it's a long walk along that line").
+
+#### Implementation
+- `BodyNeeds` (pure C#, EditMode tests): three values 0..1, drain rates from activity (seated, driving, walking,
+  working, wet, outside temperature from `Weather`, wind), effect curves (tremble amplitude, interaction-time
+  multiplier, walk-speed multiplier, shiver level), difficulty presets. Saved with the stage autosave.
+- `Consumable` ScriptableObjects (hunger, thirst, warmth, uses, hot duration, eat time, price) and a small
+  `Inventory` (pockets, hands, cab storage) that reuses the planned pick-up / hand-over interactions.
+- Per-player and local. Only the visible bits (eating animation, the held item, the growl) are sent as events.
+- About **10 more driver lines** (hunger, thirst, cold, pleasure at a hot drink).
 
 ---
 
@@ -768,7 +839,8 @@ Claude authors motion the way a technical animator would write it, using known p
 
 | Where | Motions |
 |---|---|
-| **Hut** | sit down / stand up from the bench; hold mug (idle); **sip**; blow on hot tea; put down / pick up; walk to the stove; **refill from the kettle** (two hands: lift, pour with steam, set back); **clink mugs**; warm hands at the stove; look at the photos and map; take keys from the hook; door open with shoulder against the wind |
+| **Food and drink** | unscrew a thermos, pour a cup, drink; sip a water bottle (also one-handed while driving slowly); eat a sandwich, a hot pie, a chocolate bar; hand a cup or bar to another player; stomach growl reaction; shivering, rubbing hands, blowing into cupped hands |
+| **Hut** | sit down / stand up from the bench; eat stew from a bowl; hold mug (idle); **sip**; blow on hot tea; put down / pick up; walk to the stove; **refill from the kettle** (two hands: lift, pour with steam, set back); **clink mugs**; warm hands at the stove; look at the photos and map; take keys from the hook; door open with shoulder against the wind |
 | **Phone** | take out of jacket pocket; look at the screen; thumb key presses (synced to UI input); raise to ear; talking gestures with the free hand; put away; one-handed phone while seated at the wheel |
 | **Outside** | walk / jog / turn / start / stop on slopes, frost and mud; slip and catch; stumble; full fall and get-up; breath puffs timed with breathing; shiver and rub hands when standing still in the cold; fob press with the arm half-raised toward the truck |
 | **Vehicle** | open door; climb in with grab handle and steps (rework of the current climb); sit and settle; hands on wheel (`WheelHands`), gear lever, parking brake lever, switches reached by IK; look over shoulder when reversing; climb out and close door |
@@ -855,8 +927,8 @@ never waits on days 2 and 3 being perfect.
 | 4 | Hut opening (sit, sip, refill, clink, phone rings), crew waiting counter + door arrivals, drive lock + driver lines, key board + fob flash, EOS transport | Water, puddles, track decals; hut interior + mug/kettle/stove props |
 | 5 | Contract stages, stakes, mobile phone (calls, texts, notes, phone filter, subtitles, signal from the mast) | Blender UV + bake pipeline; write the call script and texts |
 | 6 | Voice pipeline: proximity chat, walkie-talkies (handheld + cab set, channels, half-duplex), player-to-player phone calls; `SignalModel` + `RadioDsp`; results card, money uses, solo vehicle switching | FORILLA hero textures |
-| 7 | First-time tips, Recover vehicle, cold start (glow plugs, coolant temperature, frosted glass) | GROG + BANZ textures, interior; record your lines, generate the AI lines; company logo + livery |
-| 8 | Two-PC (ideally four-PC) network test week over EOS: join codes, relay, three-way call, walkie range and doubling, proximity occlusion | Cargo props, driver textures; phone model + hand pose |
+| 7 | First-time tips, Recover vehicle, cold start (glow plugs, coolant temperature, frosted glass); `BodyNeeds` (hunger, thirst, warmth), consumables, pockets + cab storage | GROG + BANZ textures, interior; record your lines, generate the AI lines; company logo + livery |
+| 8 | Two-PC (ideally four-PC) network test week over EOS: join codes, relay, three-way call, walkie range and doubling, proximity occlusion | Cargo props, driver textures; phone model + hand pose; thermos, cup, bottle, sandwich, pie, chocolate, stew pot props |
 | 9 | `AnomalyDirector`, event library (whispers + events), out-of-sight spawning, settings, dev console; bug fixing | Set dressing, lighting pass |
 | 10 | Performance + presets | Screenshots, trailer capture |
 | 11 | Day-1 closed playtest + fixes; day 2 contract code (line walk, long loads, ford anchor) | Store page, press kit; poles, cable drum, transformer props |
