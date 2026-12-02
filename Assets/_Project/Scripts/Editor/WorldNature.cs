@@ -83,7 +83,7 @@ namespace Breaker.EditorTools
         /// </summary>
         private static Texture2D Cutout(string name, string colourPath, string alphaPath)
         {
-            string outPath = $"{NatureDir}/Textures/{name}.png";
+            string outPath = $"{NatureDir}/Textures/{name}_cut.png";
             if (File.Exists(outPath)) return AssetDatabase.LoadAssetAtPath<Texture2D>(outPath);
             Texture2D colour = Decode(colourPath);
             if (colour == null) return null;
@@ -104,6 +104,17 @@ namespace Breaker.EditorTools
             }
             if (alpha != null) Object.DestroyImmediate(alpha);
             Object.DestroyImmediate(colour);
+            // What is cut away is black in these sheets, and at any distance the black bleeds into thin blades and
+            // needles and turns them to soot. Give the cut-away part the colour of what is kept.
+            double r = 0, g = 0, bl = 0, count = 0;
+            for (int i = 0; i < px.Length; i++)
+                if (px[i].a > 0.6f) { r += px[i].r; g += px[i].g; bl += px[i].b; count++; }
+            if (count > 0)
+            {
+                var mean = new Color((float)(r / count), (float)(g / count), (float)(bl / count));
+                for (int i = 0; i < px.Length; i++)
+                    if (px[i].a < 0.6f) { float keep = px[i].a / 0.6f; px[i] = new Color(Mathf.Lerp(mean.r, px[i].r, keep), Mathf.Lerp(mean.g, px[i].g, keep), Mathf.Lerp(mean.b, px[i].b, keep), px[i].a); }
+            }
             return WritePng(outPath, px, w, h, true, true);
         }
 
@@ -133,7 +144,10 @@ namespace Breaker.EditorTools
                 m.SetFloat("_AlphaCutoffEnable", 1f);
                 m.SetFloat("_AlphaCutoff", 0.35f);
                 m.SetFloat("_DoubleSidedEnable", 1f);
-                m.SetFloat("_DoubleSidedNormalMode", 1f);          // mirrored: the back of a leaf is lit like its front
+                // Neither mirrored nor flipped: these cards carry normals of their own (up for grass, outward from the
+                // crown for boughs), and seen from behind a mirrored one points into the ground and the card goes black.
+                m.SetFloat("_DoubleSidedNormalMode", 2f);
+                m.SetVector("_DoubleSidedConstants", new Vector4(1f, 1f, 1f, 0f));
                 m.SetFloat("_CullMode", 0f);
                 m.SetFloat("_CullModeForward", 0f);
             }
@@ -179,6 +193,10 @@ namespace Breaker.EditorTools
             layer.normalScale = 1f;
             layer.metallic = 0f;
             layer.smoothness = 0.2f;
+            // The photographs of wet ground are as smooth as glass in places; looking toward a low sun a whole yard
+            // of it flares white. Ground is never that smooth for long.
+            layer.maskMapRemapMin = new Vector4(0f, 0f, 0f, 0f);
+            layer.maskMapRemapMax = new Vector4(1f, 1f, 1f, id == "brown_mud_03" ? 0.55f : 0.38f);
             EditorUtility.SetDirty(layer);
             return layer;
         }
@@ -284,7 +302,7 @@ namespace Breaker.EditorTools
             for (int j = 0; j <= rings; j++) { float u = j / (float)rings; pts.Add(new Vector3(0f, height * u - (j == 0 ? 0.3f : 0f), 0f)); rad.Add(Mathf.Lerp(baseR * (j == 0 ? 1.5f : 1f), 0.015f, u)); }
             Tube(b, pts, rad, sides, 0.45f);
 
-            float step = lod == 0 ? 1f : lod == 1 ? 2.1f : 5.5f, size = lod == 0 ? 1f : lod == 1 ? 1.3f : 2.1f;
+            float step = lod == 0 ? 1f : lod == 1 ? 1.45f : 5.5f, size = lod == 0 ? 1f : lod == 1 ? 1.55f : 2.1f;
             float y = height * 0.13f, turn = R() * 6.28f;
             while (y < height * 0.985f)
             {
@@ -326,8 +344,8 @@ namespace Breaker.EditorTools
             for (int j = 0; j <= rings; j++) { float u = j / (float)rings; pts.Add(Trunk(u) - (j == 0 ? Vector3.up * 0.3f : Vector3.zero)); rad.Add(Mathf.Lerp(baseR * (j == 0 ? 1.5f : 1f), 0.03f, u)); }
             Tube(b, pts, rad, sides, 0.4f);
 
-            int limbs = lod == 0 ? 16 : lod == 1 ? 11 : 6;
-            float size = lod == 0 ? 1f : lod == 1 ? 1.35f : 2.2f;
+            int limbs = lod == 0 ? 16 : lod == 1 ? 13 : 6;
+            float size = lod == 0 ? 1f : lod == 1 ? 1.5f : 2.2f;
             for (int i = 0; i < limbs; i++)
             {
                 float u = Mathf.Lerp(0.52f, 0.98f, (i + R()) / limbs), a = R() * 6.28f, rise = Mathf.Lerp(10f, 55f, u) * Mathf.Deg2Rad;
@@ -336,14 +354,14 @@ namespace Breaker.EditorTools
                 float len = height * Mathf.Lerp(0.20f, 0.07f, (u - 0.5f) * 2f) * (0.8f + 0.5f * R());
                 Vector3 root = Trunk(u), tip = root + dir * len + Vector3.up * (len * 0.12f);
                 if (lod < 2) Tube(b, new[] { root, root + dir * (len * 0.5f) + Vector3.up * (len * 0.03f), tip }, new[] { baseR * 0.22f * (1.2f - u), baseR * 0.13f, 0.012f }, lod == 0 ? 5 : 3, 0.6f);
-                int tufts = lod == 0 ? 7 : lod == 1 ? 4 : 2;
+                int tufts = lod == 0 ? 11 : lod == 1 ? 7 : 3;
                 for (int k = 0; k < tufts; k++)
                 {
-                    Vector3 at = Vector3.Lerp(root, tip, 0.55f + 0.45f * (k / (float)tufts)) + Jitter(rng) * 0.15f;
+                    Vector3 at = Vector3.Lerp(root, tip, 0.35f + 0.65f * (k / (float)tufts)) + Jitter(rng) * (0.3f * size);
                     Vector3 d = (dir + Jitter(rng) * 0.9f + Vector3.up * 0.25f).normalized;
                     Vector3 face = Vector3.Cross(d, Jitter(rng)).normalized;
-                    float l = (0.75f + 0.5f * R()) * size * (height / 18f);
-                    Card(b, at, d, face, l, l * 0.5f, PineTwig, ((at - Trunk(0.8f)).normalized * 0.7f + Vector3.up * 0.6f).normalized, 1, 0.05f);
+                    float l = (1.25f + 0.7f * R()) * size * (height / 18f);
+                    Card(b, at, d, face, l, l * 0.72f, PineTwig, ((at - Trunk(0.8f)).normalized * 0.7f + Vector3.up * 0.6f).normalized, 1, 0.05f);
                 }
             }
             return b.Build($"Pine_{seed}_L{lod}");
@@ -366,8 +384,8 @@ namespace Breaker.EditorTools
             for (int j = 0; j <= rings; j++) { float u = j / (float)rings; pts.Add(Trunk(u) - (j == 0 ? Vector3.up * 0.3f : Vector3.zero)); rad.Add(Mathf.Lerp(baseR * (j == 0 ? 1.4f : 1f), 0.03f, u)); }
             Tube(b, pts, rad, sides, 0.5f);
 
-            int limbs = lod == 0 ? 11 : lod == 1 ? 8 : 5;
-            float size = lod == 0 ? 1f : lod == 1 ? 1.4f : 2.3f;
+            int limbs = lod == 0 ? 11 : lod == 1 ? 10 : 5;
+            float size = lod == 0 ? 1f : lod == 1 ? 1.5f : 2.3f;
             Vector3 heart = Trunk(0.85f);
             for (int i = 0; i < limbs; i++)
             {
@@ -631,9 +649,9 @@ namespace Breaker.EditorTools
             // Ground, in WorldPlan's layer order. The size is how many metres one copy of the photograph covers.
             n.Layers = new[]
             {
-                GroundLayer("forrest_ground_01", 5f, Color.white), GroundLayer("forest_ground_04", 5f, Color.white), GroundLayer("leafy_grass", 4f, Color.white),
-                GroundLayer("brown_mud_dry", 4f, Color.white), GroundLayer("brown_mud_03", 3f, new Color(0.62f, 0.56f, 0.50f)), GroundLayer("rock_face_03", 9f, Color.white),
-                GroundLayer("gravelly_sand", 3.5f, Color.white), GroundLayer("asphalt_02", 5f, new Color(0.85f, 0.85f, 0.85f)),
+                GroundLayer("forrest_ground_01", 5f, new Color(0.50f, 0.54f, 0.40f)), GroundLayer("forest_ground_04", 5f, new Color(0.46f, 0.50f, 0.40f)), GroundLayer("leafy_grass", 4f, new Color(0.52f, 0.70f, 0.40f)),
+                GroundLayer("brown_mud_dry", 4f, new Color(0.66f, 0.60f, 0.52f)), GroundLayer("brown_mud_03", 3f, new Color(0.62f, 0.56f, 0.50f)), GroundLayer("rock_face_03", 9f, Color.white),
+                GroundLayer("gravelly_sand", 3.5f, new Color(0.62f, 0.62f, 0.62f)), GroundLayer("asphalt_02", 5f, new Color(0.85f, 0.85f, 0.85f)),
             };
             string terrainPath = NatureDir + "/Materials/M_Terrain.mat";
             n.Terrain = AssetDatabase.LoadAssetAtPath<Material>(terrainPath);
@@ -683,17 +701,18 @@ namespace Breaker.EditorTools
             Material birchBark = NatureMaterial("M_Bark_Birch", PhColour("bark_willow"), PhNormal("bark_willow"), MaskFromArm("bark_willow"), new Color(1.25f, 1.25f, 1.22f), 0.1f, false);
             string fol = PhDir + "/Foliage";
             Material firTwig = NatureMaterial("M_Twig_Fir", Cutout("fir_twig", $"{fol}/fir_tree_01/fir_tree_01_twig_diff_1k.png", $"{fol}/fir_tree_01/fir_tree_01_twig_alpha_1k.png"),
-                                              NormalMap($"{fol}/fir_tree_01/fir_tree_01_twig_nor_gl_1k.png"), null, new Color(0.80f, 0.92f, 0.80f), 0.25f, true);
+                                              NormalMap($"{fol}/fir_tree_01/fir_tree_01_twig_nor_gl_1k.png"), null, new Color(0.80f, 0.92f, 0.80f), 0.06f, true);
             Material pineTwig = NatureMaterial("M_Twig_Pine", Cutout("pine_twig", $"{fol}/pine_tree_01/pine_tree_01_twig_diff_1k.png", null),
-                                               NormalMap($"{fol}/pine_tree_01/pine_tree_01_twig_nor_gl_1k.png"), null, Color.white, 0.25f, true);
+                                               NormalMap($"{fol}/pine_tree_01/pine_tree_01_twig_nor_gl_1k.png"), null, Color.white, 0.06f, true);
             Material leaves = NatureMaterial("M_Leaves", Cutout("leaf_sprig", $"{fol}/tree_small_02/tree_small_02_leaves_diff_1k.png", $"{fol}/tree_small_02/tree_small_02_leaves_alpha_1k.png"),
-                                             NormalMap($"{fol}/tree_small_02/tree_small_02_leaves_nor_gl_1k.png"), null, new Color(0.85f, 0.95f, 0.75f), 0.3f, true);
+                                             NormalMap($"{fol}/tree_small_02/tree_small_02_leaves_nor_gl_1k.png"), null, new Color(0.85f, 0.95f, 0.75f), 0.08f, true);
             Material grass = NatureMaterial("M_Grass", Cutout("grass_tufts", $"{fol}/grass_medium_01/grass_medium_01_diff_1k.jpg", $"{fol}/grass_medium_01/grass_medium_01_alpha_1k.png"),
-                                            null, null, new Color(0.85f, 0.95f, 0.70f), 0.15f, true);
+                                            null, null, new Color(1.0f, 1.08f, 0.82f), 0.05f, true);
 
             // Each tree: the full mesh close to, a lighter one further off, and beyond that two cards carrying its picture.
             // The same cards are what ForestImpostors draws out to the horizon.
-            float[] far = { 0.32f, 0.11f, 0.012f };
+            // The full tree to about seventy metres, the lighter one to the edge of the real trees; the card is for the far forest.
+            float[] far = { 0.20f, 0.03f, 0.012f };
             n.Trees = new GameObject[8];
             n.Cards = new Mesh[8];
             n.CardMaterials = new Material[8];
@@ -701,7 +720,7 @@ namespace Breaker.EditorTools
             void Species(int slot, string name, System.Func<int, int, Mesh> make, int seed, Material bark, Material foliage, string sheet, Color barkColour, Color leafTint, float trunk, float trunkHeight)
             {
                 Mesh pictured = make(seed, 1);
-                Texture2D picture = BakeImpostor(name, pictured, $"{made}/{sheet}.png", barkColour, leafTint);
+                Texture2D picture = BakeImpostor(name, pictured, $"{made}/{sheet}_cut.png", barkColour, leafTint);
                 Material farMat = picture != null ? NatureMaterial($"M_{name}_Far", picture, null, null, Color.white, 0.08f, true) : foliage;
                 for (int solid = 0; solid < 2; solid++)
                 {

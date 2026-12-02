@@ -84,7 +84,10 @@ namespace Breaker.EditorTools
                 var grade = Add<ColorAdjustments>(p);
                 grade.saturation.Override(-16f);
                 grade.contrast.Override(9f);
-                grade.colorFilter.Override(new Color(0.95f, 0.98f, 1f));
+                grade.colorFilter.Override(new Color(0.93f, 0.98f, 1f));
+                // A cold morning: the low sun is not allowed to turn the whole country orange.
+                var balance = Add<WhiteBalance>(p);
+                balance.temperature.Override(-24f);
                 Add<Vignette>(p).intensity.Override(0.2f);
             }
 
