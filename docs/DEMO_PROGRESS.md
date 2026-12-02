@@ -91,3 +91,23 @@ Items marked *needs you* cannot be done from code alone.
   In a developer build F9 and F10 play the next whisper and event.
 - Not done: the three night set pieces, anything that needs sound (voices in static, the breathing), handprints
   in frost, footprints in mud, per-player events sent by the host, flicker reduction.
+
+## Week 10 — fainting and death
+- Written and tested: `Condition` (pure, unit-tested): fine, unconscious (light, serious, critical) or dead; a body
+  left in the cold worsens to death in about thirteen minutes, sooner wet or at night; in the warm a light case
+  wakes in four to six minutes; water gives a minute; treatment helps a step at a time; nobody dies on Forgiving.
+- Written: `PlayerCondition`: a need left at empty for one to four minutes, a hard blow from a vehicle, or water over
+  the head puts the player out. A hard cut to black with `YOU'RE NOT CONSCIOUS`, the world muffled, the body lying
+  where it fell. Alone, the hours pass: `YOU COME TO. 14:20`, weak and cold, or `YOU DID NOT WAKE UP.` and the next
+  morning in the hut as the replacement driver, with the bill. Deaths show on the day's card. Settings ▸ Consequences.
+- Not done: everything that needs the other player — finding the body, checking it, warming, bandaging, carrying,
+  dragging, loading, the clinic and its doctor, the funeral, the photo on the hut wall. Falls from a height do not
+  count yet. In a two-player session each player's faint resolves as if they were alone.
+
+## What has to happen before more is worth writing
+1. **Rebuild the demo map** (`Breaker ▸ Maps ▸ Demo 3 km`): the hut, the key board, the tea and stew, the broken
+   bridge and the washout only exist after a rebuild. Then `perl tools/assets/pack_demo.pl`.
+2. **Play day 1 once**, start to finish. Weeks 2 to 10 were written without the game being run; the pure parts are
+   unit-tested (27 tests), the rest only compiles.
+3. **Two PCs** for the network test week, and your Epic Developer Portal setup if the plan's backend is to be used.
+4. Art and sound the plan lists (vehicle textures, the handset, props, recorded and generated voices) are not code.

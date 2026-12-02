@@ -77,7 +77,7 @@ namespace Breaker.Vehicle
         private Breaker.Vehicle.PlayerBody _shape;
         private bool HasBody { get { if (_shape == null) _shape = GetComponent<Breaker.Vehicle.PlayerBody>(); return _shape != null && _shape.enabled; } }
         /// <summary>Climbing in or out, or knocked off their feet: the player is not in charge of where they go.</summary>
-        public bool Busy => HasBody && _shape.Busy;
+        public bool Busy => (HasBody && _shape.Busy) || (Breaker.Vehicle.PlayerCondition.Instance != null && Breaker.Vehicle.PlayerCondition.Instance.Out);
         private float _yaw, _pitch, _vertical, _seatYaw, _seatPitch;
         [Tooltip("How much the head of the driver is thrown about by the truck (0 = bolted to the seat, 1 = as written).")]
         [Range(0f, 2f)] public float HeadSway = 1f;
@@ -201,7 +201,7 @@ namespace Breaker.Vehicle
             Prompt = Seated ? (stopped ? $"{Breaker.Vehicle.Controls.Use.Key}  get out" : "") : _candidate != null ? $"{Breaker.Vehicle.Controls.Use.Key}  {(_candidateSeat == 0 ? "drive" : "ride in")} {_candidate.DisplayName}" : "";
 
             bool use = (kb != null && Breaker.Vehicle.Controls.Use.Pressed) || (gp != null && gp.buttonNorth.wasPressedThisFrame && !Driving);
-            if (use)
+            if (use && !Busy)
             {
                 if (Seated) Take(Current, CurrentSeat, false);
                 else if (_candidate != null) Take(_candidate, _candidateSeat, true);

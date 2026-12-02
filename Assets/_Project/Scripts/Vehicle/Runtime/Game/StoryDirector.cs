@@ -136,6 +136,7 @@ namespace Breaker.Vehicle
                 $"TIME ON THE JOB      {Mathf.FloorToInt(hours)} H {Mathf.FloorToInt((hours % 1f) * 60f):00} M",
                 $"RECOVERIES PAID FOR      {recoveries}",
                 $"EARNED      {earned:N0}",
+                PlayerCondition.Instance != null && PlayerCondition.Instance.Deaths > 0 ? $"DRIVERS LOST      {PlayerCondition.Instance.Deaths}" : "NOBODY LOST",
             }, stars);
         }
 

@@ -27,7 +27,7 @@ namespace Breaker.Vehicle
             ["menu.paused"] = "PAUSED", ["menu.start_without"] = "START WITHOUT THE OTHERS",
             ["menu.new_game"] = "NEW GAME", ["menu.together"] = "PLAY TOGETHER", ["menu.host"] = "HOST", ["menu.join"] = "JOIN", ["menu.crew"] = "CREW", ["menu.start"] = "START",
             ["menu.address"] = "ADDRESS", ["menu.connect"] = "CONNECT", ["menu.join.how"] = "TYPE THE ADDRESS THE HOST SEES UNDER THEIR COMPASS.",
-            ["menu.host.how"] = "THE GAME STARTS AT ONCE. YOUR CREW JOINS YOU THERE.", ["set.controls"] = "CONTROLS", ["set.anomalies"] = "STRANGE THINGS", ["set.needs"] = "HUNGER, THIRST, COLD", ["set.controls.how"] = "CHOOSE A CONTROL, THEN PRESS ITS NEW KEY. ESC LEAVES IT AS IT IS.",
+            ["menu.host.how"] = "THE GAME STARTS AT ONCE. YOUR CREW JOINS YOU THERE.", ["set.controls"] = "CONTROLS", ["set.consequences"] = "CONSEQUENCES", ["set.anomalies"] = "STRANGE THINGS", ["set.needs"] = "HUNGER, THIRST, COLD", ["set.controls.how"] = "CHOOSE A CONTROL, THEN PRESS ITS NEW KEY. ESC LEAVES IT AS IT IS.",
             ["set.controls.next"] = "NEXT PAGE", ["set.controls.reset"] = "ALL BACK TO DEFAULT", ["menu.recover"] = "RECOVER VEHICLE", ["menu.resume"] = "RESUME", ["menu.main_menu"] = "MAIN MENU", ["menu.online"] = "THE GAME GOES ON: YOU ARE PLAYING WITH SOMEONE",
             ["menu.hint"] = "UP / DOWN  SELECT      LEFT / RIGHT  CHANGE      ENTER  CHOOSE      ESC  BACK",
             ["set.volume"] = "MASTER VOLUME", ["set.quality"] = "GRAPHICS", ["set.fullscreen"] = "FULL SCREEN", ["set.vsync"] = "VSYNC",
@@ -158,6 +158,9 @@ namespace Breaker.Vehicle
             string[] needs = { "OFF", "RELAXED", "NORMAL", "HARDY" };
             s.AddValue(T("set.needs"), () => needs[Mathf.Clamp(PlayerPrefs.GetInt("settings.needs", 2), 0, 3)],
                 d => { PlayerPrefs.SetInt("settings.needs", (PlayerPrefs.GetInt("settings.needs", 2) + d + 4) % 4); PlayerPrefs.Save(); });
+            string[] mercy = { "FORGIVING", "NORMAL", "HARSH" };
+            s.AddValue(T("set.consequences"), () => mercy[Mathf.Clamp(PlayerPrefs.GetInt("settings.consequences", 1), 0, 2)],
+                d => { PlayerPrefs.SetInt("settings.consequences", (PlayerPrefs.GetInt("settings.consequences", 1) + d + 3) % 3); PlayerPrefs.Save(); });
             string[] odd = { "OFF", "SUBTLE", "NORMAL", "UNSETTLING" };
             s.AddValue(T("set.anomalies"), () => odd[Mathf.Clamp(PlayerPrefs.GetInt("settings.anomalies", 2), 0, 3)],
                 d => { PlayerPrefs.SetInt("settings.anomalies", (PlayerPrefs.GetInt("settings.anomalies", 2) + d + 4) % 4); PlayerPrefs.Save(); });

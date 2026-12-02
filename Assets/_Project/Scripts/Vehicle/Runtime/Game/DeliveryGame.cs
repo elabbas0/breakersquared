@@ -168,6 +168,7 @@ namespace Breaker.Vehicle
                 if (GetComponent<StoryDirector>() == null) gameObject.AddComponent<StoryDirector>();
                 if (GetComponent<AnomalyDirector>() == null) gameObject.AddComponent<AnomalyDirector>();
                 if (Player != null && Player.GetComponent<PlayerNeeds>() == null) Player.gameObject.AddComponent<PlayerNeeds>();
+                if (Player != null && Player.GetComponent<PlayerCondition>() == null) Player.gameObject.AddComponent<PlayerCondition>();
             }
         }
 

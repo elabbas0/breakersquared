@@ -38,6 +38,25 @@ namespace Breaker.Vehicle
         /// <summary>Getting in or out, or knocked down: the player is not walking or looking about freely.</summary>
         public bool Busy => _climb > 0f || _down;
         public bool Down => _down;
+        /// <summary>Lying where it fell and not to get up by itself (unconscious).</summary>
+        [System.NonSerialized] public bool HoldDown;
+
+        /// <summary>Go down where standing, and stay down.</summary>
+        public void Collapse()
+        {
+            if (!_built || Remote) return;
+            HoldDown = true;
+            _climb = 0f;            // whatever it was doing, it is not doing it now
+            if (!_down) Fall(Vector3.zero);
+        }
+
+        /// <summary>Come round: get up from where the body lies.</summary>
+        public void StandUp()
+        {
+            HoldDown = false;
+            if (_built && _down) GetUp();
+        }
+
         /// <summary>A foot came down: where, and how hard (0..1).</summary>
         public event System.Action<Vector3, float> Stepped;
 
@@ -535,6 +554,7 @@ namespace Breaker.Vehicle
                     Vector3 from = chest - Near[i].ClosestPoint(chest);
                     if (v.magnitude < KnockSpeed || Vector3.Dot(v, from) <= 0f) continue;
                     Fall(v * 0.8f + Vector3.up * 1.2f);
+                    if (PlayerCondition.Instance != null) PlayerCondition.Instance.Struck(v.magnitude);
                     return;
                 }
             }
@@ -563,7 +583,7 @@ namespace Breaker.Vehicle
                 _downFor += dt;
                 _stillFor = _rb[Hips].linearVelocity.magnitude < 0.35f ? _stillFor + dt : 0f;
                 transform.position = _show[Hips].position;         // the player is where the body has been thrown
-                if (_stillFor > 1.3f || _downFor > 7f) GetUp();
+                if (!HoldDown && (_stillFor > 1.3f || _downFor > 7f)) GetUp();
                 ShowHead();
                 return;
             }
