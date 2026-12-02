@@ -141,6 +141,7 @@ namespace Breaker.EditorTools
                 PlayerSettings.SetScriptingDefineSymbols(target, definesBefore);
                 PlayerSettings.SetScriptingBackend(target, backendBefore);
                 PlayerSettings.bundleVersion = versionBefore;
+                AssetDatabase.SaveAssets();          // or the settings file on disk keeps the demo switch until someone saves the project
             }
         }
 
