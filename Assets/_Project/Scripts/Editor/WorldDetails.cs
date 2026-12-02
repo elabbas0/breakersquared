@@ -62,6 +62,72 @@ namespace Breaker.EditorTools
                 T.Add(first); T.Add(first + 1); T.Add(first + 2); T.Add(first); T.Add(first + 2); T.Add(first + 3);
             }
 
+            /// <summary>
+            /// A round thing standing on its own Y axis: <paramref name="low"/> and <paramref name="high"/> are the radii
+            /// at its two ends (different for a cone or a taper). The flat ends go into <paramref name="ends"/> if given
+            /// (the cut face of a log is not bark), else into this mesh.
+            /// </summary>
+            public void Cyl(Vector3 centre, Quaternion turn, float low, float high, float height, int sides = 12, BoxMesh ends = null)
+            {
+                ends ??= this;
+                float half = height * 0.5f, lean = Mathf.Atan2(low - high, height);
+                int first = V.Count;
+                for (int i = 0; i <= sides; i++)
+                {
+                    float a = i * Mathf.PI * 2f / sides, c = Mathf.Cos(a), sn = Mathf.Sin(a);
+                    Vector3 n = turn * new Vector3(c * Mathf.Cos(lean), Mathf.Sin(lean), sn * Mathf.Cos(lean));
+                    V.Add(centre + turn * new Vector3(c * low, -half, sn * low));
+                    V.Add(centre + turn * new Vector3(c * high, half, sn * high));
+                    N.Add(n); N.Add(n);
+                    float along = i * Mathf.PI * 2f * Mathf.Max(low, high) / sides;
+                    Uv.Add(new Vector2(along, -half) * Tile); Uv.Add(new Vector2(along, half) * Tile);
+                }
+                for (int i = 0; i < sides; i++)
+                {
+                    int b0 = first + i * 2, t0 = b0 + 1, b1 = b0 + 2, t1 = b0 + 3;
+                    T.Add(b0); T.Add(t0); T.Add(t1); T.Add(b0); T.Add(t1); T.Add(b1);
+                }
+                for (int end = 0; end < 2; end++)
+                {
+                    float r = end == 0 ? low : high, y = end == 0 ? -half : half;
+                    if (r < 0.0005f) continue;
+                    int mid = ends.V.Count;
+                    Vector3 n = turn * (end == 0 ? Vector3.down : Vector3.up);
+                    ends.V.Add(centre + turn * new Vector3(0f, y, 0f)); ends.N.Add(n); ends.Uv.Add(Vector2.zero);
+                    for (int i = 0; i <= sides; i++)
+                    {
+                        float a = i * Mathf.PI * 2f / sides;
+                        ends.V.Add(centre + turn * new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r)); ends.N.Add(n);
+                        ends.Uv.Add(new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r) * ends.Tile);
+                    }
+                    for (int i = 0; i < sides; i++)
+                    {
+                        ends.T.Add(mid);
+                        if (end == 0) { ends.T.Add(mid + 1 + i); ends.T.Add(mid + 2 + i); }
+                        else { ends.T.Add(mid + 2 + i); ends.T.Add(mid + 1 + i); }
+                    }
+                }
+            }
+
+            /// <summary>A flat shape with corners in order round its edge (a gable end), seen from the side <paramref name="normal"/> points to.</summary>
+            public void Poly(Vector3[] corners, Vector3 normal)
+            {
+                int first = V.Count;
+                Vector3 u = Vector3.Cross(Mathf.Abs(normal.y) > 0.9f ? Vector3.forward : Vector3.up, normal).normalized, v = Vector3.Cross(normal, u);
+                foreach (Vector3 p in corners)
+                {
+                    V.Add(p); N.Add(normal);
+                    Uv.Add(new Vector2(Vector3.Dot(p, u), Vector3.Dot(p, v)) * Tile);
+                }
+                bool flip = Vector3.Dot(Vector3.Cross(corners[1] - corners[0], corners[2] - corners[0]), normal) < 0f;
+                for (int i = 1; i + 1 < corners.Length; i++)
+                {
+                    T.Add(first);
+                    if (flip) { T.Add(first + i + 1); T.Add(first + i); }
+                    else { T.Add(first + i); T.Add(first + i + 1); }
+                }
+            }
+
             public Mesh Build(string name)
             {
                 var m = new Mesh { name = name, indexFormat = V.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
