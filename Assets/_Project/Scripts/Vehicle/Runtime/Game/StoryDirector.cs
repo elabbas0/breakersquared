@@ -142,6 +142,28 @@ namespace Breaker.Vehicle
         private float _dayStartHours;
         private int _dayStartRecoveries, _dayStartMoney;
 
+        private float _stuckFor;
+        private bool _toldStuck, _toldDusk;
+
+        /// <summary>Marta's texts for the moments a new driver gets wrong: sunk in mud with the wheels turning, and dusk without lamps.</summary>
+        private void Help()
+        {
+            VehicleController truck = _game.Truck;
+            if (!_toldStuck && truck != null && truck.Sim != null)
+            {
+                bool inMud = false;
+                foreach (WheelRuntime w in truck.Wheels) if (w.Surface != null && w.Surface.Mud > 0.5f) inMud = true;
+                bool trying = truck.LastControls.Throttle > 0.4f && Mathf.Abs(truck.ForwardSpeed) < 0.4f;
+                _stuckFor = inMud && trying ? _stuckFor + Time.deltaTime : 0f;
+                if (_stuckFor > 20f) { _toldStuck = true; _phone.Text(DialogueLines.Text("help.stuck")); }
+            }
+            if (!_toldDusk)
+            {
+                TimeOfDay clock = FindFirstObjectByType<TimeOfDay>();
+                if (clock != null && clock.Hours > 17.5f && clock.Hours < 20f) { _toldDusk = true; _phone.Text(DialogueLines.Text("help.dusk")); }
+            }
+        }
+
         private void Save()
         {
             PlayerPrefs.SetInt(Key, (int)Now);
@@ -234,6 +256,8 @@ namespace Breaker.Vehicle
                     }
                     break;
             }
+
+            Help();
 
             // The scout's stakes: from the scout car, beside the track, while there are any left.
             if (Controls.Stake.Pressed && _game.Truck != null && _game.TruckName.ToUpperInvariant().Contains("BANZ"))

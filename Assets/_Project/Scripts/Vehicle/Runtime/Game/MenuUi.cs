@@ -27,7 +27,7 @@ namespace Breaker.Vehicle
             ["menu.paused"] = "PAUSED", ["menu.start_without"] = "START WITHOUT THE OTHERS",
             ["menu.new_game"] = "NEW GAME", ["menu.together"] = "PLAY TOGETHER", ["menu.host"] = "HOST", ["menu.join"] = "JOIN", ["menu.crew"] = "CREW", ["menu.start"] = "START",
             ["menu.address"] = "ADDRESS", ["menu.connect"] = "CONNECT", ["menu.join.how"] = "TYPE THE ADDRESS THE HOST SEES UNDER THEIR COMPASS.",
-            ["menu.host.how"] = "THE GAME STARTS AT ONCE. YOUR CREW JOINS YOU THERE.", ["set.controls"] = "CONTROLS", ["set.controls.how"] = "CHOOSE A CONTROL, THEN PRESS ITS NEW KEY. ESC LEAVES IT AS IT IS.",
+            ["menu.host.how"] = "THE GAME STARTS AT ONCE. YOUR CREW JOINS YOU THERE.", ["set.controls"] = "CONTROLS", ["set.needs"] = "HUNGER, THIRST, COLD", ["set.controls.how"] = "CHOOSE A CONTROL, THEN PRESS ITS NEW KEY. ESC LEAVES IT AS IT IS.",
             ["set.controls.next"] = "NEXT PAGE", ["set.controls.reset"] = "ALL BACK TO DEFAULT", ["menu.recover"] = "RECOVER VEHICLE", ["menu.resume"] = "RESUME", ["menu.main_menu"] = "MAIN MENU", ["menu.online"] = "THE GAME GOES ON: YOU ARE PLAYING WITH SOMEONE",
             ["menu.hint"] = "UP / DOWN  SELECT      LEFT / RIGHT  CHANGE      ENTER  CHOOSE      ESC  BACK",
             ["set.volume"] = "MASTER VOLUME", ["set.quality"] = "GRAPHICS", ["set.fullscreen"] = "FULL SCREEN", ["set.vsync"] = "VSYNC",
@@ -154,6 +154,10 @@ namespace Breaker.Vehicle
             s.AddValue(T("set.motion"), () => OnOff(UiTheme.ReducedMotion),
                 d => { UiTheme.ReducedMotion = !UiTheme.ReducedMotion; PlayerPrefs.Save(); });
 
+            // Hunger, thirst and cold: off, gentle, as meant, or harder.
+            string[] needs = { "OFF", "RELAXED", "NORMAL", "HARDY" };
+            s.AddValue(T("set.needs"), () => needs[Mathf.Clamp(PlayerPrefs.GetInt("settings.needs", 2), 0, 3)],
+                d => { PlayerPrefs.SetInt("settings.needs", (PlayerPrefs.GetInt("settings.needs", 2) + d + 4) % 4); PlayerPrefs.Save(); });
             if (controls != null) s.Add(T("set.controls"), controls);
             s.Add(T("menu.back"), back);
             s.Select(0);

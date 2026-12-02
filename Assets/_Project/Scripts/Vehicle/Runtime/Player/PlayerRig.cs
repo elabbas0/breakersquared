@@ -69,6 +69,10 @@ namespace Breaker.Vehicle
             if (Seated) Take(Current, CurrentSeat, false);
         }
 
+        /// <summary>The share of the usual pace the body can manage now (hunger, thirst and cold slow it).</summary>
+        [System.NonSerialized] public float PaceScale = 1f;
+        /// <summary>How fast the player is going on foot (m/s).</summary>
+        public float Moving { get; private set; }
         private CharacterController _body;
         private Breaker.Vehicle.PlayerBody _shape;
         private bool HasBody { get { if (_shape == null) _shape = GetComponent<Breaker.Vehicle.PlayerBody>(); return _shape != null && _shape.enabled; } }
@@ -252,7 +256,8 @@ namespace Breaker.Vehicle
             }
             move = Vector2.ClampMagnitude(move, 1f);
             Quaternion yaw = Quaternion.Euler(0f, Orbit ? OrbitYaw : _yaw, 0f);
-            Vector3 wish = yaw * new Vector3(move.x, 0f, move.y) * (run ? RunSpeed : WalkSpeed);
+            Vector3 wish = yaw * new Vector3(move.x, 0f, move.y) * ((run ? RunSpeed : WalkSpeed) * PaceScale);
+            Moving = _planar.magnitude;
             _planar = Vector3.MoveTowards(_planar, wish, Acceleration * dt);
             // Seen from outside, the player turns to face the way they walk.
             if (Orbit && wish.sqrMagnitude > 0.04f) _yaw = Mathf.MoveTowardsAngle(_yaw, Mathf.Atan2(wish.x, wish.z) * Mathf.Rad2Deg, 420f * dt);

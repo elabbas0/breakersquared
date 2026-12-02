@@ -166,6 +166,7 @@ namespace Breaker.Vehicle
             {
                 if (GetComponent<Phone>() == null) gameObject.AddComponent<Phone>();
                 if (GetComponent<StoryDirector>() == null) gameObject.AddComponent<StoryDirector>();
+                if (Player != null && Player.GetComponent<PlayerNeeds>() == null) Player.gameObject.AddComponent<PlayerNeeds>();
             }
         }
 

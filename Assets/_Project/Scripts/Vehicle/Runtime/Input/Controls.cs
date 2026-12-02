@@ -104,6 +104,8 @@ namespace Breaker.Vehicle
         public static readonly Control PhoneKey = Add(OnFoot, "phone", "PHONE: TAKE OUT / ANSWER", "p");
         public static readonly Control Stake = Add(OnFoot, "stake", "PLACE A ROUTE STAKE", "7");
         public static readonly Control Walkie = Add(OnFoot, "walkie", "WALKIE-TALKIE (HOLD)", "leftCtrl");
+        public static readonly Control Drink = Add(OnFoot, "drink", "DRINK FROM THE FLASK", "8");
+        public static readonly Control Eat = Add(OnFoot, "eat", "EAT A SANDWICH", "9");
 
         static Controls()
         {

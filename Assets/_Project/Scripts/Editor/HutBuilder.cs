@@ -96,6 +96,28 @@ namespace Breaker.EditorTools
             foreach (Vector3 seat in seats) mugs.Box(new Vector3(seat.x, 0.81f, seat.z * 0.3f + table.z * 0.7f), id, new Vector3(0.075f, 0.09f, 0.075f));
             MeshObject(hut, "Mugs", mugs, enamel, false);
 
+            // What the hut has for the crew, as places to reach for (HutComforts makes them usable).
+            void Marker(string name, Vector3 local)
+            {
+                var m = new GameObject(name);
+                m.transform.SetParent(hut, false);
+                m.transform.localPosition = local;
+            }
+            Marker("Tea", table + new Vector3(0f, 0.86f, 0f));
+            Marker("Stove", stove + new Vector3(0f, 0.5f, 0f));
+            Marker("Stew", stove + new Vector3(-0.12f, 0.86f, 0.02f));
+            var shelf = new BoxMesh();
+            Vector3 shelfAt = new Vector3(w * 0.5f - t * 0.5f - 0.13f, 1.25f, -1.35f);
+            shelf.Box(shelfAt, id, new Vector3(0.24f, 0.03f, 0.9f));
+            MeshObject(hut, "Shelf", shelf, planks);
+            var things = new BoxMesh();
+            things.Box(shelfAt + new Vector3(0f, 0.15f, -0.22f), id, new Vector3(0.085f, 0.27f, 0.085f));             // the flask
+            things.Box(shelfAt + new Vector3(0f, 0.05f, 0.2f), id, new Vector3(0.14f, 0.07f, 0.2f));                   // sandwiches in paper
+            MeshObject(hut, "Provisions", things, enamel, false);
+            Marker("Flask", shelfAt + new Vector3(0f, 0.15f, -0.22f));
+            Marker("Sandwiches", shelfAt + new Vector3(0f, 0.06f, 0.2f));
+            hut.gameObject.AddComponent<HutComforts>();
+
             // Solid: walls and furniture (the doorway is open).
             void Solid(Vector3 centre, Vector3 size)
             {

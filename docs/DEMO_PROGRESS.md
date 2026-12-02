@@ -65,3 +65,14 @@ Items marked *needs you* cannot be done from code alone.
 - Never run: voice has not been tried with a microphone or over a link. It needs the two-PC test of week 8.
 - Not done: phone calls between players, walkie channels and the cab set, half-duplex, per-player colours,
   solo vehicle switching beyond walking between vehicles.
+
+## Week 7 — the body: hunger, thirst and warmth
+- Written and tested: `BodyNeeds` (pure, with unit tests): thirst, hunger and warmth run down with time, effort,
+  cold and rain, and come back with drink, food, a heated cab or the stove; low needs slow the walk and shake the
+  hands; four difficulty levels (Settings ▸ Hunger, thirst, cold).
+- Written: `PlayerNeeds` on the player: tea at the hut table, stew on the stove, a six-cup flask and sandwiches to
+  carry (keys 8 and 9), the driver muttering when something runs low, and the vitals panel (heart rate, body
+  temperature, food and water) top right, shown when something is low or the pointer key is held. Saved per map.
+- Written: Marta's help texts when a truck sits spinning in mud for twenty seconds, and at dusk.
+- Not done: fainting at empty (week 10), trembling hands on the wheel, shivering, the cold start and frosted
+  glass, the village shop and food that costs money, cab storage, sharing between players, first-time tips.
