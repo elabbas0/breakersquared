@@ -440,7 +440,7 @@ in the village; once you are within walkie range of the village near the end, sh
 - The notice boards stay for lore and deeper how-to.
 
 #### Voice production (cheap and doable solo)
-- About **130 voice lines** with the anomalies (§4.6) and the needs (§4.7); **90** for the 3-day story (≈ 38 for day 1 as listed here, ≈ 25 each for days 2 and 3, the
+- About **145 voice lines** with the anomalies (§4.6), the needs (§4.7) and rescue (§4.8); **90** for the 3-day story (≈ 38 for day 1 as listed here, ≈ 25 each for days 2 and 3, the
   ending ≈ 5). Day 1: the driver's "can't go alone" lines ≈ 8, the radio weather report in the hut ≈ 3, the first call ≈ 12 lines (including the "ask again" version), the
   voicemail ≈ 2, short stage and help calls ≈ 6, the village ending ≈ 5. Texts are written, not voiced (≈ 20).
 - **Cast (decided: you + AI):** **you** record the driver's own lines ("I can't go alone…") and the sawmill foreman,
@@ -504,8 +504,9 @@ This pulls most of M7 (walkie-talkie) into the demo, which is right for a game n
 
 The trucking stays the game. Under it runs a thread of **unexplained things**: often enough that every session has
 some, never so often that it becomes routine. The tone is ambiguous rather than gory: *"did you see that?"* The
-player is never killed or chased, and missions are never failed by it. Fear comes from being alone, at night, in the
-mud, far from help, with a radio that crackles.
+player is never chased, and an anomaly **never kills directly**. The worst it can do is make someone faint (§4.8),
+which in this game is frightening enough. Fear comes from being alone, at night, in the mud, far from help, with a
+radio that crackles.
 
 **Lore thread (never fully explained):** the storm was not quite a storm. The mast went quiet the same night.
 Marta knows more than she says: *"Don't stop on the long bridge after dark. Just… don't."* The hidden company photos
@@ -583,8 +584,8 @@ An **`AnomalyDirector`** paces them with a tension budget, so they feel random b
 ### 4.7 Hunger, thirst and warmth
 
 A long, cold working day should be felt in the body, as a reason to stop, share a thermos and plan the run, never as
-a survival chore. Needs **never kill you or fail a mission**; they only make you slower, shakier and colder until you
-eat and drink.
+a survival chore. Low needs make you slower, shakier and colder; **empty ones make you faint**, and fainting in the
+wrong place can kill you (§4.8). Nobody gets a warning on screen: only the body cues below.
 
 #### The three needs
 | Need | Drains | Full → empty (Normal) | Refilled by |
@@ -650,6 +651,130 @@ Physical items, picked up, carried and handed over like tools (the animation str
   `Inventory` (pockets, hands, cab storage) that reuses the planned pick-up / hand-over interactions.
 - Per-player and local. Only the visible bits (eating animation, the held item, the growl) are sent as events.
 - About **10 more driver lines** (hunger, thirst, cold, pleasure at a hot drink).
+
+### 4.8 Fainting, death and rescue
+
+Players **can faint and can die**. Nobody is told what happened. The player who goes down just sees black, and the
+others have to notice, find them and **get help**. This is where the crew really becomes a crew, and it sets up the
+full game's rescue roles (ambulance truck, rescue helicopter).
+
+#### What the downed player experiences
+- **No warning, no cause, no countdown.** Out of nowhere the screen goes black (a hard cut, no fade) and one line
+  appears in the middle, in the HUD's white capitals:
+
+  `YOU'RE NOT CONSCIOUS`
+
+- **Nothing else:** no health bar, no reason, no timer, no "press to respawn". Their microphone is cut (they cannot
+  call for help, not even by proximity), and their phone keeps ringing in their pocket if someone calls it. The
+  callers hear it ring out.
+- **What they hear:** after a few seconds, the world comes back **faintly and muffled**, as if under water: their own
+  slow heartbeat, wind, an engine idling somewhere, and the voices of crewmates once they are close. They hear being
+  found, being lifted, the cab door, the heater. They cannot see any of it. If they are dying, the heartbeat slows and
+  the sound thins.
+- **The ending of it:**
+  - **Revived / woke up:** the black lifts into blurry, swimming vision (2–3 s) wherever the body is now: on the
+    clinic bed, in the passenger seat, on the hut floor by the stove. They are weak for a few minutes: slower, shaky
+    hands, the needs only partly restored.
+  - **Died:** the line changes to `YOU DID NOT WAKE UP.`, then holds for a moment of silence (see *After a death*
+    below).
+
+#### What causes it
+| Cause | Faint | Can it kill? |
+|---|---|---|
+| **Hunger or thirst at empty** (§4.7) | yes, a few minutes after reaching empty, at an unpredictable moment | only through what follows (lying in the cold, lying in water) |
+| **Cold:** warmth empty (wet, on foot, at night) | yes | **yes**: unconscious and still cold is how most deaths happen |
+| **Exhaustion:** long work on foot with low needs | yes | no |
+| **A hard fall or blow** (the ragdoll's knockdown, §6A.4): falls over ≈ 3 m, a door or a load swinging into you, a tree you winched | yes, above a force threshold | **yes**, above a higher threshold (a fall over ≈ 8 m, crushed by a vehicle) |
+| **Hit or run over by a vehicle** | yes | **yes** at speed |
+| **Water:** swept off your feet at a ford, falling through ice on the lake | yes | **yes**: drowning if not pulled out within ≈ 1 real minute |
+| **Anomalies** (rare, §4.6) | yes, a few scripted moments (for example the lights under the bridge) | **never directly** |
+
+Behind the scenes each player has a hidden **`Condition`**: `Fine` → `Unconscious` (with a *severity*: light,
+serious, critical) → `Dead`. Untreated, severity **worsens over time** depending on where the body is:
+- lying **in a warm cab or the hut**: light cases wake up on their own after ≈ 4–6 real minutes;
+- **outside in the cold**: serious after ≈ 3 minutes, critical after ≈ 8, death after ≈ 12–15 (faster when wet, at
+  night or in the rain);
+- **in water**: about one minute;
+- **trauma** (a fall, a vehicle): starts serious or critical, with bleeding that runs the clock faster until it is
+  bandaged.
+
+The timings are hidden from everyone: the rescuers don't know how long they have, which is the point.
+
+#### What the other players experience
+- **Nothing tells them.** No icon, no message, no compass alert. They find out the way real crews do: the walkie
+  goes quiet, the phone rings out, the scout's lights are not moving on the ridge, the truck has stopped in the mud.
+  (Their compass pips stay where they are, so finding the body is possible but not instant.)
+- **Finding them:** the body is a full ragdoll where it fell: in the mud next to a truck, half in a ford, slumped
+  over a steering wheel.
+- **Checking:** kneel and *check* (an interaction point on the body, callout like the cab switches). After 2–3 s you
+  learn only what a person kneeling there would learn: `BREATHING · COLD · BLEEDING` / `BREATHING · WARM` /
+  `NOT BREATHING`. No percentages.
+
+#### Getting help
+Rescuers choose what to do, and the right choice depends on what they saw:
+1. **First aid on the spot:**
+   - **Warm them:** drag them into a cab with the engine running and the heater on, or to the hut stove.
+   - **Give a drink or food** (a sip from the thermos works even when unconscious-but-breathing: it is a hot sugary
+     tea, and it fixes hunger/thirst faints once they are warm).
+   - **Bandage bleeding** with the **first-aid kit**. One kit is carried in the scout car and one hangs in the hut,
+     which makes the scout matter in another way.
+   - **Pull them out of the water** first, always.
+   
+   Light cases wake up once the cause is treated.
+2. **Call for help (if there is coverage):** phone the **village clinic**. **Dr. Ilves** (AI voice) asks what you see
+   and tells you what to do ("Is he breathing? Get him out of the wind, keep him warm, sugar if he can swallow. If
+   he's bleeding, press on it and bring him to me."). Without coverage, the walkie reaches the clinic's base set only
+   within range of the village.
+3. **Bring them to the clinic:**
+   - **Carry** them over the shoulder (slow, and needs are drained faster), or **drag** them by the jacket.
+   - **Load** them into a passenger seat or **onto a truck bed** (the body is real physics: it slides if you drive
+     like a fool).
+   - **Drive to the village clinic.** Arriving with someone still alive, even critical, means the doctor saves them:
+     the downed player wakes on the clinic bed.
+   - Before the long bridge is repaired on day 1, the clinic cannot be reached by road. Until then help means the hut
+     and the first-aid kits, which makes the first morning tense in a good way.
+
+Carrying and loading are physical and awkward on purpose (the animation stream, §6A.5); four players make it much
+easier than two.
+
+#### After a death
+- **In co-op:** the dead player's screen stays black with `YOU DID NOT WAKE UP.` until the crew brings the body to the
+  clinic, or after 5 real minutes. Then they **wake up the next in-game morning in the hut**, with tea, as the
+  **replacement driver Marta sent**, under the same name.
+- **The cost:** the crew pays a **funeral and replacement fee**, any cargo the dead player carried is damaged, and
+  the story does not move on until the crew is together again.
+- **Remembered:** a **photo of the dead driver goes up on the hut wall** next to the old company photos, and the
+  day 3 mast voice reads their name with the others (§4.6), which hits hard.
+- **Solo:**
+  - **A faint** that you survive ends with you coming to **wherever you fell, hours later** (`YOU COME TO. 14:20`):
+    cold, weak, the vehicle's battery maybe flat from the lamps. If you woke somewhere other than where you fell,
+    that is an anomaly whisper.
+  - **A death** in solo: Marta found you. You wake up the next morning in the hut, with the same costs and the photo
+    on the wall.
+- **Not a game over:** the run always continues, but deaths show on the day's results card and in the story's
+  closing credits ("In memory of…").
+
+#### Settings
+**Settings ▸ Gameplay ▸ Consequences:**
+- `Forgiving`: faint only, no deaths, shorter unconsciousness.
+- `Normal`: the default, as above.
+- `Harsh`: faster worsening, one death costs the whole day.
+
+Plus an accessibility option to **show a small hint** to the downed player ("Your crew can still reach you") for
+players who find the silent black screen distressing. It is off by default.
+
+#### Implementation
+- `Condition` (pure C#, EditMode tests): the state machine, severity, worsening rate from the environment (temperature,
+  wet, wind, in water, inside a cab or the hut, bleeding), treatment effects, and the needs and trauma triggers. The
+  **host owns every player's condition** and replicates only the state the client needs (conscious or not; the
+  severity stays on the host).
+- **Trauma triggers** from the physics the game already has: ragdoll impact impulses (`PlayerBody` knockdown), fall
+  height, vehicle contact speed, water depth from `MudField` and the river and lakes.
+- **The downed player:** a full-screen black UI layer, mic gate closed, a muffled audio mix (low-pass + volume duck +
+  heartbeat). The body becomes a host-owned ragdoll that others can carry and drag (joints to the carrier's hands and
+  shoulder) and that can be placed in seats and on beds (seat and bed anchor points).
+- The clinic gains Dr. Ilves (phone contact, clinic bed anchor) and the hut a first-aid kit. **About 15 more lines**
+  (Dr. Ilves, Marta's reaction to a death, the replacement-driver morning).
 
 ---
 
@@ -845,6 +970,7 @@ Claude authors motion the way a technical animator would write it, using known p
 | **Outside** | walk / jog / turn / start / stop on slopes, frost and mud; slip and catch; stumble; full fall and get-up; breath puffs timed with breathing; shiver and rub hands when standing still in the cold; fob press with the arm half-raised toward the truck |
 | **Vehicle** | open door; climb in with grab handle and steps (rework of the current climb); sit and settle; hands on wheel (`WheelHands`), gear lever, parking brake lever, switches reached by IK; look over shoulder when reversing; climb out and close door |
 | **Work** | carry a stake on the shoulder; **drive it in with a mallet** (physical swings, the stake sinks per hit); pull the winch cable; hook it to an anchor; signal a driver (wave, "come on" beckon) |
+| **Rescue** | collapse (needs faint: knees go, then full ragdoll; trauma: straight to ragdoll); lie unconscious (breathing motion); kneel and check breathing; bandage; give a drink to a lying person; **fireman's carry** and **drag by the jacket** (body jointed to the carrier, still physical); lift into a passenger seat or onto a truck bed; set down by a stove; wake up groggy (unsteady stand, hand to head) |
 | **Co-op** | wave hello on arrival at the hut; nod; point; head and mouth movement while talking on voice (jaw bone driven by microphone amplitude) |
 
 The driver model gets three additions in `build_driver.py`: a **jaw bone**, **eyelid** shape keys, and **finger
@@ -930,7 +1056,7 @@ never waits on days 2 and 3 being perfect.
 | 7 | First-time tips, Recover vehicle, cold start (glow plugs, coolant temperature, frosted glass); `BodyNeeds` (hunger, thirst, warmth), consumables, pockets + cab storage | GROG + BANZ textures, interior; record your lines, generate the AI lines; company logo + livery |
 | 8 | Two-PC (ideally four-PC) network test week over EOS: join codes, relay, three-way call, walkie range and doubling, proximity occlusion | Cargo props, driver textures; phone model + hand pose; thermos, cup, bottle, sandwich, pie, chocolate, stew pot props |
 | 9 | `AnomalyDirector`, event library (whispers + events), out-of-sight spawning, settings, dev console; bug fixing | Set dressing, lighting pass |
-| 10 | Performance + presets | Screenshots, trailer capture |
+| 10 | `Condition` (faint/death, severity, worsening), downed-player black screen + muffled mix, check/bandage/carry/drag/load, clinic + Dr. Ilves, death costs + hut photo; performance + presets | Screenshots, trailer capture |
 | 11 | Day-1 closed playtest + fixes; day 2 contract code (line walk, long loads, ford anchor) | Store page, press kit; poles, cable drum, transformer props |
 | 12 | Day 3 contract code (tree winching, double pull, rain softening, coverage switch); the three anomaly set pieces; side jobs | Generator + fallen tree props; company photos; record days 2–3 lines |
 | 13 | Full-story closed playtest (time every day), balancing, save/continue across days | Ending scene, credits, final screenshots and trailer cut |
