@@ -317,7 +317,7 @@ At the end of **each day**: a results card (time, fuel used, recoveries, cargo c
 over a slow shot of the yard at night.
 At the end of the **story**: the village scene and credits (§4.1), then *Thanks for playing* with **Wishlist /
 Follow** buttons (itch follow link now, Steam wishlist later), a feedback link, and a teaser for the full game
-("The 10 km maps, the winter, the rescue helicopter… breaker², $5"). Then free roam continues.
+("The 10 km maps, the winter, the rescue helicopter, and whatever came through the mast… breaker², $5"). Then free roam continues.
 
 ### 4.3 Money that means something
 
@@ -440,7 +440,7 @@ in the village; once you are within walkie range of the village near the end, sh
 - The notice boards stay for lore and deeper how-to.
 
 #### Voice production (cheap and doable solo)
-- About **90 voice lines** for the 3-day story (≈ 38 for day 1 as listed here, ≈ 25 each for days 2 and 3, the
+- About **120 voice lines** with the anomalies (§4.6); **90** for the 3-day story (≈ 38 for day 1 as listed here, ≈ 25 each for days 2 and 3, the
   ending ≈ 5). Day 1: the driver's "can't go alone" lines ≈ 8, the radio weather report in the hut ≈ 3, the first call ≈ 12 lines (including the "ask again" version), the
   voicemail ≈ 2, short stage and help calls ≈ 6, the village ending ≈ 5. Texts are written, not voiced (≈ 20).
 - **Cast (decided: you + AI):** **you** record the driver's own lines ("I can't go alone…") and the sawmill foreman,
@@ -499,6 +499,86 @@ point; the handheld channel is on its top knob.
 - **Bandwidth:** about 2 kB/s per talking player, fine for 4 players over the EOS relay.
 
 This pulls most of M7 (walkie-talkie) into the demo, which is right for a game named after a radio call.
+
+### 4.6 Anomalies and horror: something is wrong in the lake country
+
+The trucking stays the game. Under it runs a thread of **unexplained things**: often enough that every session has
+some, never so often that it becomes routine. The tone is ambiguous rather than gory: *"did you see that?"* The
+player is never killed or chased, and missions are never failed by it. Fear comes from being alone, at night, in the
+mud, far from help, with a radio that crackles.
+
+**Lore thread (never fully explained):** the storm was not quite a storm. The mast went quiet the same night.
+Marta knows more than she says: *"Don't stop on the long bridge after dark. Just… don't."* The hidden company photos
+(§4.1) show the same figure in the background of pictures thirty years apart. Restarting the mast on day 3 brings
+the signal back, and **something else comes through with it**: the ending stays open, and the full game continues
+it.
+
+#### What happens (built on systems we already have)
+| Kind | Examples |
+|---|---|
+| **Radio and phone** (the core of the game, so the core of the horror) | A voice on an empty walkie channel saying your name, or the name of a driver who isn't in the session. **Your own words played back** from the radio a few seconds later. A call from `MARTA` while you are *already on the phone with Marta*. A text from `0000`: *"DON'T STOP ON THE BRIDGE"*. Static that almost forms words. Breathing on channel 9 when no one is keyed. Morse code in the squelch. |
+| **The vehicle** (the sim makes it physical) | **Something heavy lands on the roof**: a thud, and the suspension really compresses, then lifts as "it" leaves. Knocking on the door while you are seated alone. **Handprints forming in the frost** on the outside of the windscreen. The cab radio switching on to an old song. Lamps flickering, the wipers starting by themselves, a stall in one particular spot with the starter refusing for five long seconds. The mirror showing a passenger seat that isn't empty. |
+| **The land** | A figure at the treeline that is gone when you look straight at it. **Footprints appearing in the mud** beside the truck, keeping pace. Lights moving deep in the forest or under the lake. A fog bank rolling across a track with nothing behind it. Birds and wind cutting out all at once. A light on in an abandoned yard, and the door open when you get there. |
+| **Wrongness** | **The compass needle spins** near certain places. A signpost that now points somewhere else. A track that loops back on itself once. The clock jumping forward twelve minutes. A yard name on the notice board that no one has heard of. |
+
+#### How often (the spice level)
+An **`AnomalyDirector`** paces them with a tension budget, so they feel random but are never too rare or spammy:
+
+| Tier | What | Average frequency | Example |
+|---|---|---|---|
+| **Whisper** | small, easy to miss | every **6–10 min** of play | radio static words, birds going silent, a flicker |
+| **Event** | clearly happened, you will talk about it | every **20–30 min** | the roof thud, handprints, the figure at the treeline |
+| **Set piece** | scripted, once per day, at night | **3 in the story** | below |
+
+- Across a 2–2.5 hour story that adds up to roughly **15–20 whispers, 5–7 events and 3 set pieces**.
+- **Rules:** at least 4 minutes between any two anomalies. Never during the tutorial's first 20 minutes. Never twice
+  the same event in one session. Loud stingers at most **once per day** (the rest is quiet dread).
+- **Eligibility, so they hit when they work best:** night, fog or rain; the player alone (no crew member within
+  150 m); no phone coverage; moving slowly or stopped; in forest or near water. The director prefers events that fit
+  the moment (roof thud: parked and alone; footprints: crawling through mud).
+- **It escalates over the days:** day 1 is a couple of whispers and one late event, day 2 is more frequent and
+  stranger, and day 3 is the most intense, building to the mast.
+
+#### Set pieces (one per day, at night)
+1. **Day 1, the long bridge:** driving back over the repaired bridge in the dark, the lamps flicker, lights appear
+   *under* the water and follow the truck, and every radio plays a slow breathing until you reach the far bank.
+   Then normal, and Marta asks why you all went quiet.
+2. **Day 2, the lineman:** while walking the power line on foot, a lineman in an old orange coat stands by a pole
+   ahead, back turned. He does not answer the radio. At 30 m he walks into the trees. At the pole: his footprints
+   in the frost, no prints leaving, and the pole is humming although the line is dead.
+3. **Day 3, the mast:** when the generator starts, every phone in the session rings at once with the same unknown
+   number. Answering gives a voice reading out the company's drivers' names, thirty years of them, ending with yours.
+   Then silence, the signal is full, and Marta calls: "I can hear you properly for the first time all week." The
+   credits roll. **Post-credits:** one last text from `0000`.
+
+#### Co-op makes it better
+- **Per-player events:** many whispers and some events happen to **only one player**. The other sees and hears
+  nothing, and the proximity chat and walkie do the rest ("there's someone at the treeline" / "where? there's
+  nothing"). Shared events (the bridge, the mast) happen to everyone at once.
+- **Network:** the host's director decides, and sends *event id + seed + target players + anchor*. Each target's game
+  plays it locally, so it costs almost nothing in bandwidth and stays in sync for shared events.
+
+#### Comfort and settings
+- **Settings ▸ Gameplay ▸ Anomalies:** `Off` / `Subtle` (whispers only) / `Normal` (default) / `Unsettling` (more
+  often, more events). Separate **jump-scare sound** toggle and a **flicker reduction** option (photosensitivity).
+- Store pages say "mild psychological horror" so nobody is surprised. This doubles as marketing: **trucking sim + odd
+  happenings is a strong streamer hook** (§7).
+
+#### Implementation
+- `AnomalyDirector` (host): tension budget, cooldowns, eligibility queries, a seeded RNG (saved, so a reload does
+  not re-roll a moment you just had), per-day escalation curve.
+- `AnomalyEvent` ScriptableObjects (one per event): tier, conditions, duration, which players, and the component that
+  plays it. Most events drive **existing systems**: `VehicleElectrics` (flicker, wipers, radio), the rigidbody
+  (roof thud), the frost/wetness system (handprints), `MudField` decals (footprints), `Weather` (fog bank), the
+  `SignalModel`/`RadioDsp` (voices in static), the phone UI (calls, texts), the compass.
+- **Out-of-sight spawning:** figures and lights only appear outside the camera frustum or behind cover (frustum +
+  occlusion ray check), and vanish when looked at for more than a moment or when the view is blocked.
+- **Audio:** whisper and voice lines by the AI voices plus a heavily processed take of your own voice (the "your
+  own words played back" effect uses the live mic buffer in co-op, which is genuinely unsettling). Ambience from
+  CC0 sources (freesound.org CC0 only), all through the existing radio filters.
+- **Dev build only:** an anomaly console to trigger and preview any event (part of the dev tools removed from
+  release, §2).
+- About **30 more voice lines** (whispers, the lineman's absence, the name list).
 
 ---
 
@@ -748,6 +828,10 @@ Claude cannot open Unity, so quality is checked in four ways:
 - **Store assets:** capsule and cover art (630×500 for itch, 920×430 for Steam), 6–8 screenshots from the dressed
   spots (add a dev-only photo mode: free camera + hidden HUD), a **60–90 s trailer** (mud, the scout on the ridge,
   the bridge going in, two trucks at night with lamps), GIFs for social media, and a press kit.
+- **Genre tags:** simulation, driving, co-op, **atmospheric, mild psychological horror**. Trailer: 80 % trucking,
+  then the last 10 seconds for the handprints on the frost and the voice on channel 9.
+- **Streamers:** send keys or links to small horror and sim YouTubers/Twitch streamers; per-player anomalies in
+  co-op produce exactly the "did you see that?" moments that clip well.
 - **Platforms:** itch.io (main), Game Jolt, IndieDB (with a devlog), then a Steam page plus demo for Next Fest. Post
   the devlog on r/simracing, r/trucksim, r/IndieGaming and the MudRunner community.
 - **Launch checklist:** a clean Windows machine test (no Unity, no Steam), a controller-only playthrough, Alt-Tab and
@@ -773,10 +857,10 @@ never waits on days 2 and 3 being perfect.
 | 6 | Voice pipeline: proximity chat, walkie-talkies (handheld + cab set, channels, half-duplex), player-to-player phone calls; `SignalModel` + `RadioDsp`; results card, money uses, solo vehicle switching | FORILLA hero textures |
 | 7 | First-time tips, Recover vehicle, cold start (glow plugs, coolant temperature, frosted glass) | GROG + BANZ textures, interior; record your lines, generate the AI lines; company logo + livery |
 | 8 | Two-PC (ideally four-PC) network test week over EOS: join codes, relay, three-way call, walkie range and doubling, proximity occlusion | Cargo props, driver textures; phone model + hand pose |
-| 9 | Bug fixing | Set dressing, lighting pass |
+| 9 | `AnomalyDirector`, event library (whispers + events), out-of-sight spawning, settings, dev console; bug fixing | Set dressing, lighting pass |
 | 10 | Performance + presets | Screenshots, trailer capture |
 | 11 | Day-1 closed playtest + fixes; day 2 contract code (line walk, long loads, ford anchor) | Store page, press kit; poles, cable drum, transformer props |
-| 12 | Day 3 contract code (tree winching, double pull, rain softening, coverage switch); side jobs | Generator + fallen tree props; company photos; record days 2–3 lines |
+| 12 | Day 3 contract code (tree winching, double pull, rain softening, coverage switch); the three anomaly set pieces; side jobs | Generator + fallen tree props; company photos; record days 2–3 lines |
 | 13 | Full-story closed playtest (time every day), balancing, save/continue across days | Ending scene, credits, final screenshots and trailer cut |
 | 14 | Release candidate → itch.io | Launch posts |
 
