@@ -58,6 +58,9 @@ namespace Breaker.Vehicle
         public float HandlingTime = 4f;
         [Tooltip("Fuel pump (L/s).")]
         public float PumpRate = 9f;
+        [Tooltip("What a litre of diesel costs.")]
+        public float FuelPrice = 1.4f;
+        private float _fuelBill;
 
         /// <summary>A load on offer in a yard.</summary>
         public sealed class Offer
@@ -360,6 +363,13 @@ namespace Breaker.Vehicle
             {
                 Fuel.Fill(PumpRate * Time.deltaTime);
                 Refuelling = true;
+                _fuelBill += PumpRate * Time.deltaTime * FuelPrice;
+            }
+            else if (_fuelBill >= 1f)
+            {
+                // The pump has stopped: the bill for what went in.
+                Charge(Mathf.RoundToInt(_fuelBill), "DIESEL");
+                _fuelBill = 0f;
             }
             if (Cargo == null) return;
 

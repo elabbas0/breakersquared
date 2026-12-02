@@ -103,6 +103,7 @@ namespace Breaker.Vehicle
         public static readonly Control Fob = Add(OnFoot, "fob", "FIND MY VEHICLE", "0");
         public static readonly Control PhoneKey = Add(OnFoot, "phone", "PHONE: TAKE OUT / ANSWER", "p");
         public static readonly Control Stake = Add(OnFoot, "stake", "PLACE A ROUTE STAKE", "7");
+        public static readonly Control Walkie = Add(OnFoot, "walkie", "WALKIE-TALKIE (HOLD)", "leftCtrl");
 
         static Controls()
         {

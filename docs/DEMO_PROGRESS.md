@@ -54,3 +54,14 @@ Items marked *needs you* cannot be done from code alone.
   there is no voice yet (subtitles only, a ringtone and a text beep); answering late does not join mid-call.
 - Not done: voicemail, the reply softkeys, help texts when stuck or at dusk, calls between players, quick texts,
   stakes on the compass and sent to the other player, the story on the guest's machine, the results card, days 2–3.
+
+## Week 6 — talking, results, money
+- Written and tested: one signal model for mast coverage and walkie range (`SignalModel`), and the radio filter
+  (`RadioDsp`: 300–3400 Hz, coarsened, dropping out and hissing as the signal fails), with unit tests that run in CI.
+- Written: voice between the two players (`VoiceChat`): spoken voice within about 18 m heard from where the other
+  player stands, and a walkie-talkie on a held key that reaches about 2.6 km in the open and breaks up behind hills.
+- Written: the day's results card (time, recoveries, earnings, one to three stars); diesel is charged per litre
+  when the pump stops; recoveries are counted.
+- Never run: voice has not been tried with a microphone or over a link. It needs the two-PC test of week 8.
+- Not done: phone calls between players, walkie channels and the cab set, half-duplex, per-player colours,
+  solo vehicle switching beyond walking between vehicles.

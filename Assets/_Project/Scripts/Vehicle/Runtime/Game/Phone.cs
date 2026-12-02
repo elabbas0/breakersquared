@@ -27,11 +27,9 @@ namespace Breaker.Vehicle
             if (!HasMast) { Bars = 4; return; }
             Vector3 top = Mast + Vector3.up * 34f, from = phone + Vector3.up * 1.6f;
             float reach = FullPower ? 4200f : 1900f;
-            float strength = 1f - Vector3.Distance(from, top) / reach;
             // Land in the way takes most of it: the ray stops at terrain and buildings, not at trees.
-            if (Physics.Linecast(from, top, out RaycastHit hit, ~(1 << 2), QueryTriggerInteraction.Ignore) && (hit.point - top).sqrMagnitude > 30f * 30f)
-                strength *= FullPower ? 0.7f : 0.4f;
-            Bars = strength <= 0.04f ? 0 : Mathf.Clamp(Mathf.CeilToInt(strength * 4.6f), 1, 4);
+            bool blocked = Physics.Linecast(from, top, out RaycastHit hit, ~(1 << 2), QueryTriggerInteraction.Ignore) && (hit.point - top).sqrMagnitude > 30f * 30f;
+            Bars = Breaker.Core.SignalModel.Bars(Breaker.Core.SignalModel.Strength(Vector3.Distance(from, top), reach, blocked, FullPower ? 0.7f : 0.4f));
         }
     }
 

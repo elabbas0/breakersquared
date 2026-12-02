@@ -75,6 +75,20 @@ namespace Breaker.Net
             if (Vehicles.Length == 0) Vehicles = FindObjectsByType<NetVehicle>(FindObjectsSortMode.None);
             System.Array.Sort(Vehicles, (a, b) => a.Id.CompareTo(b.Id));
             if (Player == null) Player = FindFirstObjectByType<PlayerRig>();
+            if (GetComponent<VoiceChat>() == null) _voice = gameObject.AddComponent<VoiceChat>();
+        }
+
+        private VoiceChat _voice;
+        /// <summary>Where the other player is (their feet), as last heard.</summary>
+        public Vector3 PeerPosition => _avatarPos;
+
+        /// <summary>Send a piece of speech to the other player.</summary>
+        public void SendVoice(byte channel, byte[] coded, int count)
+        {
+            if (_link == null || !_link.Connected || count <= 0) return;
+            _w.Begin(NetMsg.Voice).Byte(channel).UShort(count);
+            for (int i = 0; i < count; i++) _w.Byte(coded[i]);
+            _link.Send(_w.Buffer, _w.Length, false);
         }
 
         private void Start()
@@ -271,6 +285,9 @@ namespace Breaker.Net
                     _link.Send(_w.Begin(NetMsg.Welcome).Byte((byte)spawn).Text(LocalName()).Buffer, _w.Length, true);
                     SendSeatTable();
                     SendCrew();
+                    break;
+                case NetMsg.Voice:
+                    if (_voice != null) _voice.Receive(ref r);
                     break;
                 case NetMsg.Crew:
                     if (IsHost) break;

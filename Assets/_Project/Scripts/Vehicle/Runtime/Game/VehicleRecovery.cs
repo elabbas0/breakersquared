@@ -22,6 +22,8 @@ namespace Breaker.Vehicle
 
         /// <summary>A recovery is under way (the screen is dark or darkening).</summary>
         public static bool Busy { get; private set; }
+        /// <summary>How many recoveries have been paid for since the game started.</summary>
+        public static int Count { get; private set; }
 
         private VehicleController _vehicle;
         private Vector3 _safeAt;
@@ -101,6 +103,7 @@ namespace Breaker.Vehicle
             _vehicle.Sim.Reset(_vehicle.Sim.Engine.Running);
             for (int i = 0; i < _vehicle.Wheels.Length; i++) _vehicle.Wheels[i].PrevStrutTopVelocity = Vector3.zero;
             if (game != null) game.Charge(Cost, "RECOVERY");
+            Count++;
             TimeOfDay clock = FindFirstObjectByType<TimeOfDay>();
             if (clock != null) { clock.Hours = Mathf.Repeat(clock.Hours + Hours, 24f); clock.Apply(); }
             yield return new WaitForSecondsRealtime(0.7f);

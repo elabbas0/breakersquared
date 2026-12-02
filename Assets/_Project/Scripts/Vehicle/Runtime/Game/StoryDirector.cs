@@ -111,6 +111,10 @@ namespace Breaker.Vehicle
             _game.StoryOffer = Offer;
             _game.Delivered += Delivered;
             _started = Time.time;
+            TimeOfDay clockAtStart = FindFirstObjectByType<TimeOfDay>();
+            _dayStartHours = clockAtStart != null ? clockAtStart.Hours : 0f;
+            _dayStartRecoveries = VehicleRecovery.Count;
+            _dayStartMoney = _game.Money;
 
             int saved = Mathf.Clamp(PlayerPrefs.GetInt(Key, 0), 0, (int)Stage.DayDone);
             Now = (Stage)saved;
@@ -119,6 +123,24 @@ namespace Breaker.Vehicle
             if (_bridge != null) { if (Now > Stage.Section) _bridge.Repair(); else _bridge.Break(); }
             if (Now > Stage.Hut) { Notes(); Tell(); }
         }
+
+        /// <summary>The card at the end of a day: how long it took, what it cost, what it paid, and one to three stars.</summary>
+        private void Results()
+        {
+            TimeOfDay clock = FindFirstObjectByType<TimeOfDay>();
+            float hours = clock != null ? Mathf.Repeat(clock.Hours - _dayStartHours, 24f) : 0f;
+            int recoveries = VehicleRecovery.Count - _dayStartRecoveries, earned = _game.Money - _dayStartMoney;
+            int stars = recoveries == 0 && hours < 11f ? 3 : recoveries <= 1 ? 2 : 1;
+            DayResults.Show("DAY ONE  ·  THE VILLAGE IS CUT OFF", new[]
+            {
+                $"TIME ON THE JOB      {Mathf.FloorToInt(hours)} H {Mathf.FloorToInt((hours % 1f) * 60f):00} M",
+                $"RECOVERIES PAID FOR      {recoveries}",
+                $"EARNED      {earned:N0}",
+            }, stars);
+        }
+
+        private float _dayStartHours;
+        private int _dayStartRecoveries, _dayStartMoney;
 
         private void Save()
         {
@@ -181,7 +203,7 @@ namespace Breaker.Vehicle
                 if (_drums && _box)
                 {
                     Go(Stage.DayDone);
-                    _phone.Call("day1.end", "MARTA", () => _phone.Text(DialogueLines.Text("day1.done")));
+                    _phone.Call("day1.end", "MARTA", () => { _phone.Text(DialogueLines.Text("day1.done")); Results(); });
                 }
             }
         }
