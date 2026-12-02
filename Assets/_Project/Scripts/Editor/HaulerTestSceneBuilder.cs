@@ -695,6 +695,7 @@ namespace Breaker.EditorTools
             model.transform.SetParent(root.transform, false);
             HaulerGlassMaterials.Apply(model, GenDir + "/Materials");
             HaulerInteriorMaterials.Apply(model, T.TextureDir, GenDir + "/Materials" + (T == Grog ? "/Grog" : T == Banz ? "/Banz" : ""));
+            CarWeathering.ApplyTo(model, root.name);          // worn paint, rust, grained dash (design/quick-specs/vehicle-weathering-2026-12-03.md)
 
             // The rig is posed by VehicleRig, never by an Animator.
             foreach (Animator an in model.GetComponentsInChildren<Animator>(true)) an.enabled = false;

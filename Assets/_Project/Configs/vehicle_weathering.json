@@ -1,0 +1,16 @@
+{
+    "seed": 1977,
+    "size": 1024,
+    "tileMetres": 2.4,
+    "normalStrength": 1.0,
+    "paintFade": 0.25,
+    "paintChips": 0.25,
+    "paintRust": 0.2,
+    "paintStreaks": 0.35,
+    "paintGrime": 0.4,
+    "frameChips": 0.7,
+    "frameRust": 0.55,
+    "frameGrime": 0.7,
+    "steelRust": 0.6,
+    "dashWear": 0.45
+}

@@ -133,3 +133,17 @@ What came back from play, in order, and what was settled:
 - [x] From the side, standing and walking: held in front of the chest, forearm up, elbow down.
 - [x] The last few centimetres lower: looked at again, from above and from the side.
 - [ ] In the cab: where it sits against the wheel and the dashboard has not been looked at.
+
+## 11. Mouse on the phone, and the monitor as live traces (2026-12-03)
+
+- **Mouse:** while the phone is out it owns the mouse. One wheel notch moves one line, whatever size the platform
+  reports a notch as; a touchpad moves at most one line every 0.08 s. Left button opens, right button goes back,
+  and from home the right button puts the phone away. While the phone is out, those buttons don't also act on
+  world callouts, and the wheel doesn't zoom the outside camera.
+- **Vitals:** replaced by `design/quick-specs/vitals-trace-monitor-2026-12-03.md`, a dark monitor with three glowing
+  traces into a scan bar. Each trace is a chart of a real value: HEART is the beat at the real rate, TEMP is body
+  °C over the last 2½ minutes (dashed mark at 36°), and the bottom row is FOOD and WATER over the same minutes. The
+  heart icon pumps itself. The status sticker and the accent edge are gone.
+
+- [x] Monitor seen full, cold and low, and after a refill (the lines step up). No random wiggle on any trace.
+- [ ] The phone's wheel and buttons tried by hand with a real mouse (the code paths compile; not pressed yet).

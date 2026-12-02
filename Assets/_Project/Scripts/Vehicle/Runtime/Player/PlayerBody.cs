@@ -111,50 +111,52 @@ namespace Breaker.Vehicle
             // The reach was to where the wrist was before the forearm turned: put the wrist back on its mark.
             Reach(_show[UpArmR], _show[ForeR], _show[HandR], HoldWrist, HoldElbow);
             _show[HandR].rotation = Quaternion.RotateTowards(_show[HandR].rotation, want, 90f);
-            Wrap();
+            _lastHold = _show[HandR].position;
+            Wrap(1, HoldThing, HoldHalf);
         }
 
         private static readonly float[] FingerMost = { 30f, 100f, 80f }, ThumbMost = { 34f, 46f, 55f };
 
-        /// <summary>Close the right hand on the held box: each finger from the knuckle out, each joint until what is beyond it touches.</summary>
-        private void Wrap()
+        /// <summary>Close a hand (0 left, 1 right) on a box: each finger from the knuckle out, each joint until what is beyond it touches.</summary>
+        private void Wrap(int side, Transform thing, Vector3 halfSize, float knuckleMost = 30f)
         {
-            Transform[] bones = _fingersShow[1];
+            Transform[] bones = _fingersShow[side];
             if (bones == null || bones.Length < 15) return;
-            bool box = HoldThing != null;
-            float thick = box ? 0.0085f / Mathf.Max(0.01f, HoldThing.lossyScale.x) : 0f;
+            bool box = thing != null;
+            float thick = box ? 0.0085f / Mathf.Max(0.01f, thing.lossyScale.x) : 0f;
             for (int f = 0; f < 5; f++)
             {
                 float[] most = f == 0 ? ThumbMost : FingerMost;
-                for (int j = 0; j < 3; j++) bones[f * 3 + j].localRotation = _fingersRest[1][f * 3 + j];
+                float first = f == 0 ? most[0] : knuckleMost;
+                for (int j = 0; j < 3; j++) bones[f * 3 + j].localRotation = _fingersRest[side][f * 3 + j];
                 for (int j = 0; j < 3; j++)
                 {
                     int i = f * 3 + j;
                     float kept = 0f;
                     if (!box) kept = most[j] * 0.6f;
                     else
-                        for (float angle = 5f; angle <= most[j]; angle += 5f)
+                        for (float angle = 5f; angle <= (j == 0 ? first : most[j]); angle += 5f)
                         {
-                            bones[i].localRotation = _fingersRest[1][i] * Quaternion.AngleAxis(angle, _fingerAxis[1][i]);
-                            if (Touches(bones, f, j, thick)) break;
+                            bones[i].localRotation = _fingersRest[side][i] * Quaternion.AngleAxis(angle, _fingerAxis[side][i]);
+                            if (Touches(bones, f, j, thick, thing, halfSize)) break;
                             kept = angle;
                         }
-                    bones[i].localRotation = _fingersRest[1][i] * Quaternion.AngleAxis(kept, _fingerAxis[1][i]);
+                    bones[i].localRotation = _fingersRest[side][i] * Quaternion.AngleAxis(kept, _fingerAxis[side][i]);
                 }
             }
         }
 
         /// <summary>Is any part of finger <paramref name="f"/> beyond joint <paramref name="from"/> inside the held box (grown by the finger's own thickness)?</summary>
-        private bool Touches(Transform[] bones, int f, int from, float thick)
+        private bool Touches(Transform[] bones, int f, int from, float thick, Transform thing, Vector3 halfSize)
         {
-            Vector3 half = HoldHalf + Vector3.one * thick;
+            Vector3 half = halfSize + Vector3.one * thick;
             for (int j = from; j < 3; j++)
             {
                 Vector3 a = bones[f * 3 + j].position;
                 Vector3 b = j < 2 ? bones[f * 3 + j + 1].position : a + (a - bones[f * 3 + 1].position).normalized * (0.022f * _scale);
                 for (int s = 1; s <= 4; s++)
                 {
-                    Vector3 p = HoldThing.InverseTransformPoint(Vector3.Lerp(a, b, s / 4f));
+                    Vector3 p = thing.InverseTransformPoint(Vector3.Lerp(a, b, s / 4f));
                     if (Mathf.Abs(p.x) < half.x && Mathf.Abs(p.y) < half.y && Mathf.Abs(p.z) < half.z) return true;
                 }
             }
@@ -195,6 +197,8 @@ namespace Breaker.Vehicle
         private readonly Quaternion[] _jointStart = new Quaternion[Count];
         private readonly List<Collider> _own = new List<Collider>();
         private Transform[][] _fingersShow = new Transform[2][];
+        private readonly float[] _palmLen = { 0.09f, 0.09f };
+        private readonly Transform[] _rimBox = new Transform[2];
         private Quaternion[][] _fingersRest = new Quaternion[2][];
         private Vector3[][] _fingerAxis = new Vector3[2][];
         private float _hipHeight, _legUp, _legLow, _ankle, _eyeAboveHips, _scale = 1f;
@@ -211,6 +215,16 @@ namespace Breaker.Vehicle
         private float _phase, _idleStep, _speed, _lean, _breath;
         private Vector3 _lastRoot, _vel, _rootPos;
         private float _rootYaw;
+
+        // Life: the lean on a spring, the weight moving now and then, the hand coming off what it held, fingers drumming.
+        private Lively.Spring _leanSpring;
+        private Lively.Spring3 _shift;
+        private Vector3 _shiftTo, _lastHold;
+        private float _shiftIn = 3f, _letGo, _drumIn = 8f, _drum = -1f;
+        private const float LetGo = 0.38f;
+        private float _benchFloor;
+        private bool _flatGround;
+        private static readonly Lively.Feel LeanFeel = new Lively.Feel(2.2f, 0.45f, -0.4f), ShiftFeel = new Lively.Feel(0.7f, 0.6f, 0f);
         private static readonly RaycastHit[] Hits = new RaycastHit[8];
 
         // Climbing in and out.
@@ -316,6 +330,7 @@ namespace Breaker.Vehicle
                 _fingerAxis[side] = axes.ToArray();
                 _fingersRest[side] = new Quaternion[bones.Count];
                 for (int i = 0; i < bones.Count; i++) _fingersRest[side][i] = bones[i].localRotation;
+                if (bones.Count >= 9) _palmLen[side] = Vector3.Distance(_show[side == 0 ? HandL : HandR].position, bones[6].position);
             }
 
             // For the player\x27s own eyes: the same mesh with the head bone swapped for a speck beside it, and the whole
@@ -437,6 +452,8 @@ namespace Breaker.Vehicle
         /// <summary>The ground under a point (not the player's own body, not a trigger).</summary>
         private Vector3 Ground(Vector3 p)
         {
+            // Getting up from a bench the feet are on the hut floor, never on the bench or the table they are next to.
+            if (_flatGround) return new Vector3(p.x, _benchFloor, p.z);
             int n = Physics.RaycastNonAlloc(p + Vector3.up * 0.7f, Vector3.down, Hits, 2.2f, ~(1 << 2), QueryTriggerInteraction.Ignore);
             float best = float.MaxValue;
             Vector3 at = new Vector3(p.x, _rootPos.y, p.z);
@@ -502,7 +519,7 @@ namespace Breaker.Vehicle
             smr.sharedMaterials = mats;
         }
 
-        private static float Ease(float t) => t <= 0f ? 0f : t >= 1f ? 1f : t * t * (3f - 2f * t);
+        private static float Ease(float t) => Lively.MinJerk(t);
         private static float Span(float a, float b, float t) => Ease(Mathf.InverseLerp(a, b, t));
 
         // ------------------------------------------------------------------ getting in and out
@@ -748,12 +765,19 @@ namespace Breaker.Vehicle
         {
             for (int i = 0; i < Count; i++) if (_plan[i] != null) _plan[i].localRotation = _restLocal[i];
             _plan[Hips].localPosition = _hipsRestLocal;
+            _letGo = Holding ? LetGo : Mathf.Max(0f, _letGo - dt);
 
             float sit = seated ? 1f : 0f;
             Vector3 eye = Feet + Vector3.up * EyeUp;
             Quaternion facing = Quaternion.Euler(0f, Facing, 0f);
             if (climbing) ClimbPath(EyeUp, out eye, out facing, out sit);
             else if (seated) { Transform seat = SeatNow; eye = seat.position; facing = seat.rotation; }
+            // On the bench the seat stays where it is while the eyes may be on their way up out of it (getting up).
+            Vector3 seatEye = eye;
+            float riseLean = 0f, push = 0f;
+            if (OnBench) { eye = _rig.BenchEye; sit = _rig.BenchSit; riseLean = _rig.RiseLean; push = _rig.RisePush; }
+            _flatGround = OnBench;
+            if (OnBench) _benchFloor = seatEye.y - _rig.PerchHeight;
 
             Vector3 flatFwd = facing * Vector3.forward;
             flatFwd.y = 0f;
@@ -790,20 +814,31 @@ namespace Breaker.Vehicle
             // ---- hips
             float cadence = _speed > 0.15f ? _speed / (0.62f + 0.22f * _speed) * 0.5f : 0f;
             float bob = (0.026f * gait + 0.02f * go) * _scale * Mathf.Cos(_phase * 4f * Mathf.PI);
-            _lean = Mathf.Lerp(_lean, Mathf.Clamp(Vector3.Dot(flat, fwd) * 1.6f, -4f, 9f), 1f - Mathf.Exp(-dt * 5f));
+            // The lean follows the pace on a spring that starts the wrong way: setting off the chest is left behind a
+            // moment before it tips into the walk; stopping, it pitches on and comes back past upright.
+            _lean = _leanSpring.Step(Mathf.Clamp(Vector3.Dot(flat, fwd) * 1.6f, -4f, 9f), dt, LeanFeel);
+
+            // Life in stillness: now and then the weight moves (hips over, spine and head after), settled by a spring.
+            float calm = (1f - gait) * (climbing || _down ? 0f : 1f) * (1f - riseLean);
+            _shiftIn -= dt;
+            if (_shiftIn <= 0f) { _shiftIn = Random.Range(4f, 9f); _shiftTo = new Vector3(Random.Range(-1f, 1f), Random.Range(-1f, 1f), Random.Range(-1f, 1f)); }
+            Vector3 shift = _shift.Step(_shiftTo * calm, dt, ShiftFeel);
+
             Vector3 standHips = _rootPos + up * (_hipHeight - (0.035f + 0.04f * gait + 0.035f * go) * _scale + bob) + right * (0.018f * _scale * Mathf.Sin(_phase * 2f * Mathf.PI) * (0.4f + go));
-            Vector3 seatHips = eye - up * (_eyeAboveHips - 0.04f * _scale) - (seated || climbing ? facing * Vector3.forward : fwd) * (0.10f * _scale);
-            Vector3 hips = Vector3.Lerp(standHips, seatHips, sit);
+            Vector3 seatHips = (OnBench ? seatEye : eye) - up * (_eyeAboveHips - 0.04f * _scale) - (seated || climbing ? facing * Vector3.forward : fwd) * (0.10f * _scale);
+            Vector3 hips = Vector3.Lerp(standHips, seatHips, sit) + right * (shift.x * 0.016f * _scale);
             float twist = (5f * gait + 5f * go) * Mathf.Sin(_phase * 2f * Mathf.PI);
-            Quaternion body = turn * Quaternion.Euler(Mathf.Lerp(_lean, -8f, sit), twist * (1f - sit), 0f);
+            // The hip drops on the side of the swinging leg; the shoulders roll against it and the head stays level.
+            float roll = 4f * gait * (1f - sit) * Mathf.Sin(_phase * 2f * Mathf.PI) + 2.5f * shift.x;
+            Quaternion body = turn * Quaternion.Euler(Mathf.Lerp(_lean, -8f, sit) + 20f * riseLean, twist * (1f - sit), roll);
             _plan[Hips].SetPositionAndRotation(hips, body * _restWorld[Hips]);
 
-            // ---- spine: leaning into the walk, the chest turning against the hips, breathing
-            float breathe = 0.7f * Mathf.Sin(_breath * 1.7f);
-            _plan[Spine].rotation = body * Quaternion.Euler(2f + breathe * 0.4f + 3f * sit, -twist * 0.6f + _look * 0.18f, 0f) * _restWorld[Spine];
-            _plan[Chest].rotation = body * Quaternion.Euler(3f + breathe + 4f * sit, -twist * 1.3f + _look * 0.45f, 0f) * _restWorld[Chest];
-            if (_plan[Neck] != null) _plan[Neck].rotation = body * Quaternion.Euler(2f, _look * 0.72f, 0f) * _restWorld[Neck];
-            _plan[Head].rotation = body * Quaternion.Euler(0f, _look, 0f) * _restWorld[Head];
+            // ---- spine: leaning into the walk, the chest turning against the hips, breathing (slower and deeper sitting)
+            float breathe = Mathf.Lerp(0.7f, 1.5f, sit) * Mathf.Sin(_breath * Mathf.Lerp(1.7f, 1.45f, sit));
+            _plan[Spine].rotation = body * Quaternion.Euler(2f + breathe * 0.4f + 3f * sit + 16f * riseLean, -twist * 0.6f + _look * 0.18f, -roll * 0.5f + 2f * shift.y) * _restWorld[Spine];
+            _plan[Chest].rotation = body * Quaternion.Euler(3f + breathe + 4f * sit + 14f * riseLean, -twist * 1.3f + _look * 0.45f, -roll * 0.7f + 1.5f * shift.y) * _restWorld[Chest];
+            if (_plan[Neck] != null) _plan[Neck].rotation = body * Quaternion.Euler(2f - 10f * riseLean, _look * 0.72f, -roll * 0.6f) * _restWorld[Neck];
+            _plan[Head].rotation = body * Quaternion.Euler(-breathe * 0.3f - 14f * riseLean, _look, -roll * 0.9f - 3.5f * shift.y + 4f * shift.z * calm) * _restWorld[Head];
 
             // ---- legs
             Vector3 legFwd = seated || climbing ? Vector3.Slerp(fwd, facing * Vector3.forward, sit) : fwd;
@@ -812,10 +847,19 @@ namespace Breaker.Vehicle
                 int thigh = f == 0 ? ThighL : ThighR, shin = f == 0 ? ShinL : ShinR, foot = f == 0 ? FootL : FootR;
                 float side = f == 0 ? -1f : 1f;
                 // In the seat: feet on the floor ahead, knees up.
-                Vector3 floor = eye + facing * new Vector3(side * 0.15f * _scale, OnBench ? -_rig.PerchHeight + 0.02f : -1.12f * _scale, (OnBench ? 0.40f : 0.52f) * _scale);
+                Vector3 floor = seatEye + facing * new Vector3(side * 0.15f * _scale, OnBench ? -_rig.PerchHeight + 0.02f : -1.12f * _scale, (OnBench ? 0.40f : 0.52f) * _scale);
                 // The near foot goes up first, then the far one: one is always carrying the weight.
                 float mine = climbing ? Span(f == (_seat == 0 ? 1 : 0) ? 0.05f : 0.45f, f == (_seat == 0 ? 1 : 0) ? 0.5f : 0.95f, sit) : sit;
                 Vector3 at = Vector3.Lerp(_footAt[f], floor, mine) + up * (0.16f * _scale * Mathf.Sin(mine * Mathf.PI));
+                if (OnBench && sit < 1f)
+                {
+                    // Up from the bench: the feet push from under the table, then step back over the bench one at a time.
+                    Vector3 exit = _rig.PerchExit - fwd * SetBack + right * (side * 0.105f * _scale);
+                    exit.y = _benchFloor;
+                    float from = f == 1 ? 0.0f : 0.3f, k = Lively.Span(from, from + 0.5f, 1f - sit);
+                    at = Vector3.Lerp(floor, exit, k) + up * (0.62f * _scale * Mathf.Sin(Mathf.Pow(k, 0.8f) * Mathf.PI));
+                    mine = 1f - k;
+                }
                 Reach(_plan[thigh], _plan[shin], _plan[foot], at + up * _ankle, legFwd + up * 0.25f * sit);
                 // A foot on the ground points the way it was put down: the body turns over it, and it is lifted round when the turn has gone far enough.
                 Vector3 toe = Vector3.Slerp(Quaternion.Euler(0f, _footYaw[f], 0f) * Vector3.forward, facing * Vector3.forward, mine);
@@ -837,9 +881,18 @@ namespace Breaker.Vehicle
                 {
                     // The hand nearer the truck takes the door frame as the body goes up; both come to rest ahead of the driver.
                     Vector3 frame = eye + facing * new Vector3(side * 0.30f * _scale, -0.05f * _scale, 0.42f * _scale);
-                    Vector3 lap = eye + facing * new Vector3(side * 0.20f * _scale, -0.42f * _scale, 0.38f * _scale);
-                    wrist = Vector3.Lerp(Vector3.Lerp(wrist, frame, Span(0.05f, 0.5f, sit)), lap, Span(0.7f, 1f, sit));
+                    Vector3 lap = (OnBench ? seatEye : eye) + facing * new Vector3(side * 0.20f * _scale, -0.42f * _scale, 0.38f * _scale);
+                    if (OnBench && !climbing)
+                    {
+                        // At the table the hands lie on it and breathe with the body; getting up, they go to its edge and push.
+                        lap += up * (0.004f * breathe) + facing * new Vector3(0f, 0f, 0.01f * shift.z);
+                        Vector3 edge = seatEye + facing * new Vector3(side * 0.24f * _scale, -(_rig.PerchHeight - 0.7675f) + 0.035f, 0.30f * _scale);
+                        wrist = Vector3.Lerp(Vector3.Lerp(wrist, lap, Span(0.25f, 1f, sit)), edge, push);
+                    }
+                    else wrist = Vector3.Lerp(Vector3.Lerp(wrist, frame, Span(0.05f, 0.5f, sit)), lap, Span(0.7f, 1f, sit));
                 }
+                // The hand that has just let go of something (the mug set down, the phone put away) goes from there, not from nowhere.
+                if (a == 1 && !Holding && _letGo > 0f) wrist = Vector3.Lerp(wrist, _lastHold, Lively.MinJerk(_letGo / LetGo));
                 Reach(_plan[upper], _plan[fore], _plan[hand], wrist, -fwd * 0.75f + right * side * (0.16f + 0.3f * sit) - up * 0.65f);          // elbows hang back and in, not out like wings
                 Vector3 fingers = (_plan[hand].position - _plan[fore].position).normalized;
                 Aim(hand, new Vector3(side, 0f, 0f), Vector3.up, fingers, right * side + fwd * 0.2f);          // the back of a hanging hand faces outward
@@ -849,7 +902,7 @@ namespace Breaker.Vehicle
         /// <summary>The walk: which foot is in the air and where it is coming down. A foot on the ground does not move.</summary>
         private void Step(float dt, float go, Vector3 flat, float sit)
         {
-            if (sit >= 1f) { for (int f = 0; f < 2; f++) { _footAt[f] = Home(f); _footYaw[f] = _rootYaw; _swing[f] = -1f; } return; }
+            if (sit >= 1f || OnBench) { for (int f = 0; f < 2; f++) { _footAt[f] = Home(f); _footYaw[f] = _rootYaw; _swing[f] = -1f; } return; }
             float stride = (0.47f + 0.15f * _speed) * _scale, cadence = _speed > 0.15f ? _speed / stride * 0.5f : 0f;       // strides (two steps) a second
             float swingTime = cadence > 0f ? 0.4f / cadence : 0.32f;
             _phase += cadence * dt;
@@ -883,7 +936,7 @@ namespace Breaker.Vehicle
                 _swing[f] += dt / Mathf.Max(0.12f, swingTime);
                 float t = Mathf.Min(1f, _swing[f]);
                 _footYaw[f] = Mathf.LerpAngle(_footYawFrom[f], _rootYaw, Ease(t));
-                _footAt[f] = Vector3.Lerp(_footFrom[f], _footTo[f], Ease(t)) + Vector3.up * ((0.085f + 0.035f * Mathf.Clamp01(_speed / 1.5f) + 0.06f * go) * _scale * Mathf.Sin(t * Mathf.PI));
+                _footAt[f] = Vector3.Lerp(_footFrom[f], _footTo[f], Ease(t)) + Vector3.up * ((0.085f + 0.035f * Mathf.Clamp01(_speed / 1.5f) + 0.06f * go) * _scale * Mathf.Sin(Mathf.Pow(t, 0.75f) * Mathf.PI));          // lifted early, the toe clearing first, and let down softly
                 if (_swing[f] < 1f) continue;
                 _swing[f] = -1f;
                 _footAt[f] = _footTo[f];
@@ -908,6 +961,15 @@ namespace Breaker.Vehicle
                 _show[i].localRotation = _rise > 0f ? Quaternion.Slerp(_fallen[i], _plan[i].localRotation, back) : _plan[i].localRotation;
             }
 
+            // At the table the free hand drums on it now and then: four fingers, little to thumb side, twice over.
+            bool drumming = false;
+            if (OnBench && !_rig.Rising && !UiTheme.ReducedMotion)
+            {
+                if (_drum < 0f) { _drumIn -= dt; if (_drumIn <= 0f) { _drum = 0f; _drumIn = Random.Range(7f, 15f); } }
+                else { _drum += dt; drumming = true; if (_drum > 1.3f) _drum = -1f; }
+            }
+            else _drum = -1f;
+
             for (int a = 0; a < 2; a++)
             {
                 float curl = 0.25f;
@@ -922,6 +984,11 @@ namespace Breaker.Vehicle
                     int upper = a == 0 ? UpArmL : UpArmR, fore = a == 0 ? ForeL : ForeR, hand = a == 0 ? HandL : HandR;
                     float side = a == 0 ? -1f : 1f;
                     Transform seat = Who.Seat(WhichSeat);
+                    // Round the rim, the rim lies across the palm just short of the knuckles and the fingers close round
+                    // it, measured on this model's own hand (the wheel's hands are built to other proportions): it is not
+                    // the wrist that rests on the rim.
+                    bool onRim = hands.RimGrip(a == 0 ? -1 : 1, out Vector3 rimAt, out Quaternion rimRot, out bool holdingRim) && holdingRim && grip > 0.5f;
+                    if (onRim) wrist = rimAt - rimRot * Vector3.forward * (_palmLen[a] * 0.84f) + rimRot * Vector3.up * (hands.RimTubeRadius + 0.017f * _scale);
                     Reach(_show[upper], _show[fore], _show[hand], wrist, seat.rotation * new Vector3(side * 0.7f, -0.7f, -0.2f));
                     Quaternion want = rot * Quaternion.Inverse(Quaternion.LookRotation(new Vector3(side, 0f, 0f), Vector3.up)) * _restWorld[hand];
                     // Turning the hand over is done by the forearm, not the wrist: take the part of the turn that is
@@ -933,12 +1000,29 @@ namespace Breaker.Vehicle
                     _show[fore].rotation = Quaternion.AngleAxis(roll * 0.75f, along) * _show[fore].rotation;
                     // What is left is for the wrist, as far as a wrist goes.
                     _show[hand].rotation = Quaternion.RotateTowards(_show[hand].rotation, want, 55f);
+                    // The wrist only goes so far: put it back on its mark after the forearm has turned.
+                    Reach(_show[upper], _show[fore], _show[hand], wrist, seat.rotation * new Vector3(side * 0.7f, -0.7f, -0.2f));
+                    _show[hand].rotation = Quaternion.RotateTowards(_show[hand].rotation, want, 55f);
                     curl = grip;
+                    if (onRim)
+                    {
+                        // The fingers and thumb close on the rim's tube until they touch it.
+                        if (_rimBox[a] == null) { _rimBox[a] = new GameObject("rim_grip") { hideFlags = HideFlags.HideAndDontSave }.transform; }
+                        _rimBox[a].SetPositionAndRotation(rimAt, rimRot);
+                        Wrap(a, _rimBox[a], new Vector3(0.07f, hands.RimTubeRadius, hands.RimTubeRadius), 80f);
+                        round = true;
+                    }
                 }
                 Transform[] bones = _fingersShow[a];
                 if (bones == null || round) continue;          // a holding hand has closed its own fingers
                 for (int i = 0; i < bones.Length; i++)
-                    bones[i].localRotation = _fingersRest[a][i] * Quaternion.AngleAxis((i % 3 == 0 ? 62f : 74f) * curl, _fingerAxis[a][i]);
+                {
+                    float c = curl;
+                    int digit = i / 3;
+                    // A drum: each finger lifts and comes down in turn, the little finger first.
+                    if (drumming && a == 0 && digit > 0) c = Mathf.Max(0f, curl - 0.55f * Mathf.Max(0f, Mathf.Sin(_drum * 15f - (5 - digit) * 0.9f)) * Lively.Bump(0f, 1.3f, _drum) * (i % 3 == 0 ? 1f : 0.3f));
+                    bones[i].localRotation = _fingersRest[a][i] * Quaternion.AngleAxis((i % 3 == 0 ? 62f : 74f) * c, _fingerAxis[a][i]);
+                }
             }
         }
 
@@ -954,6 +1038,7 @@ namespace Breaker.Vehicle
 
         private void OnDestroy()
         {
+            foreach (Transform t in _rimBox) if (t != null) Destroy(t.gameObject);
             if (_showRoot != null) Destroy(_showRoot.gameObject);
             if (_planRoot != null) Destroy(_planRoot.gameObject);
         }

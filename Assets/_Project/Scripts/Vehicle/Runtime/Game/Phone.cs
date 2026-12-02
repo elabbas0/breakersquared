@@ -306,15 +306,47 @@ namespace Breaker.Vehicle
             _devStep = step; _devOpen = open; _devBack = back;
         }
 
+        /// <summary>Turn the real mouse's wheel or press its buttons from outside the game (the editor's remote, while
+        /// developing), through the input system, so the phone's mouse path is what gets tried.</summary>
+        public void DevMouse(string what)
+        {
+            if (!BreakerBuild.Dev) return;
+            StartCoroutine(DevMouseRun(what));
+        }
+
+        private System.Collections.IEnumerator DevMouseRun(string what)
+        {
+            UnityEngine.InputSystem.Mouse mouse = UnityEngine.InputSystem.Mouse.current;
+            if (mouse == null) yield break;
+            UnityEngine.Cursor.lockState = CursorLockMode.Locked;
+            var state = new UnityEngine.InputSystem.LowLevel.MouseState();
+            if (what == "wheelup") state.scroll = new Vector2(0f, 120f);
+            else if (what == "wheeldown") state.scroll = new Vector2(0f, -120f);
+            else if (what == "lmb") state = state.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left);
+            else if (what == "rmb") state = state.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Right);
+            UnityEngine.InputSystem.InputSystem.QueueStateEvent(mouse, state);
+            yield return null;
+            yield return null;
+            UnityEngine.InputSystem.InputSystem.QueueStateEvent(mouse, new UnityEngine.InputSystem.LowLevel.MouseState());
+        }
+
+        private const float WheelGap = 0.08f;
+
+        /// <summary>The phone is out and listening to its keys, so the mouse's wheel and buttons belong to it.</summary>
+        public bool TakesMouse => Out && !Ringing && !InCall && !Dialling;
+
         private void Keys()
         {
             UnityEngine.InputSystem.Mouse mouse = UnityEngine.InputSystem.Mouse.current;
             bool locked = UnityEngine.Cursor.lockState == CursorLockMode.Locked;
             int step = (Controls.PhoneDown.Pressed ? 1 : 0) - (Controls.PhoneUp.Pressed ? 1 : 0) + _devStep;
+            // the wheel: one line per notch, whatever size the platform reports a notch as (1 or 120);
+            // a touchpad's stream of small deltas moves a line at most every WheelGap seconds
+            _wheel = Mathf.Max(0f, _wheel - Time.unscaledDeltaTime);
             if (mouse != null && locked)
             {
-                _wheel += mouse.scroll.ReadValue().y;
-                if (Mathf.Abs(_wheel) >= 60f) { step -= (int)Mathf.Sign(_wheel); _wheel = 0f; }
+                float notch = mouse.scroll.ReadValue().y;
+                if (Mathf.Abs(notch) > 0.01f && _wheel <= 0f) { step -= (int)Mathf.Sign(notch); _wheel = WheelGap; }
             }
             bool open = _devOpen || Controls.PhoneOk.Pressed || (mouse != null && locked && mouse.leftButton.wasPressedThisFrame);
             bool back = _devBack || Controls.PhoneBack.Pressed || (mouse != null && locked && mouse.rightButton.wasPressedThisFrame);

@@ -66,18 +66,68 @@ namespace Breaker.Vehicle
             transform.SetPositionAndRotation(seat.position - Vector3.up * eyesAboveFloor, Quaternion.Euler(0f, seat.eulerAngles.y, 0f));
         }
 
+        /// <summary>
+        /// Getting up from the bench: the mug is set down first, then the hands go to the table's edge, the chest
+        /// tips over the knees and the body pushes up and steps back out (see
+        /// <c>design/quick-specs/demo-polish-stand-up-motion-vitals-2026-12-03.md</c>). It runs by itself once begun.
+        /// </summary>
         public void StandUp()
         {
-            if (!Perched) return;
-            _riseFrom = Perch.position;
-            _rise = 0.55f;
+            if (!Perched || Rising) return;
+            _rising = 0f;
+            _risingWait = 0f;
+            _riseEye.Snap(Perch.position);
+            if (HeldCup.Instance != null) HeldCup.Instance.PutDown();
+        }
+
+        /// <summary>The getting-up sequence is under way (the player is still on the bench until it ends).</summary>
+        public bool Rising => _rising >= 0f && Perched;
+        /// <summary>While perched: how much the body is sitting (1) or standing (0); how far it has tipped forward over the knees, and how hard the hands are on the table (0..1).</summary>
+        public float BenchSit { get; private set; } = 1f;
+        public float RiseLean { get; private set; }
+        public float RisePush { get; private set; }
+        /// <summary>Where the eyes are while perched (the seat, or on the way up out of it).</summary>
+        public Vector3 BenchEye => Rising ? _riseEye.Value : Perch != null ? Perch.position : transform.position + Vector3.up * EyeHeight;
+        private float _rising = -1f, _risingWait;
+        /// <summary>Where the feet will stand once up from the bench.</summary>
+        public Vector3 PerchExit => _perchExit;
+        private Lively.Spring3 _riseEye;
+        private static readonly Lively.Feel RiseFeel = new Lively.Feel(2.6f, 0.7f, 0f);
+        /// <summary>Hands to the edge, tip forward, push up: seconds, once the mug is out of the hand.</summary>
+        private const float RiseTime = 1.45f;
+
+        private void Rise(float dt)
+        {
+            // The mug first: nothing else moves until it has left the hand (or a few seconds have gone, whatever it is doing).
+            HeldCup cup = HeldCup.Instance;
+            if (cup != null && cup.Placing && _risingWait < 3f) { _risingWait += dt; _riseEye.Step(Perch.position, dt, RiseFeel); return; }
+            _rising = Mathf.Min(1f, _rising + dt / RiseTime);
+            float u = _rising;
+            Quaternion facing = Quaternion.Euler(0f, Perch.eulerAngles.y, 0f);
+            Vector3 seat = Perch.position, lean = seat + facing * new Vector3(0f, -0.08f, 0.17f), stand = _perchExit + Vector3.up * EyeHeight;
+            RisePush = Lively.Span(0f, 0.24f, u) * (1f - Lively.Span(0.82f, 1f, u));
+            RiseLean = Lively.Span(0.18f, 0.55f, u) * (1f - Lively.Span(0.66f, 1f, u));
+            BenchSit = 1f - Lively.Span(0.48f, 1f, u);
+            // Forward over the knees, then up before back: the head goes up out of the seat and only then steps back from the bench.
+            Vector3 at = Vector3.Lerp(seat, lean, Lively.Span(0.2f, 0.5f, u));
+            float up = Lively.Span(0.48f, 0.94f, u), back = Lively.Span(0.6f, 1f, u);
+            at = new Vector3(Mathf.Lerp(at.x, stand.x, back), Mathf.Lerp(at.y, stand.y, up), Mathf.Lerp(at.z, stand.z, back));
+            _riseEye.Step(at, dt, RiseFeel);
+            if (u < 1f) return;
+            // Up: the eyes carry on from where the spring has them, so nothing jumps.
+            _riseFrom = _riseEye.Value;
+            _rise = 0.3f;
+            _riseTime = 0.3f;
             _yaw = Perch.eulerAngles.y + _seatYaw;
             _pitch = _seatPitch;
             Perch = null;
+            _rising = -1f;
+            BenchSit = 1f; RiseLean = 0f; RisePush = 0f;
             transform.position = _perchExit;
             _vertical = 0f;
             _body.enabled = true;
         }
+        private float _riseTime = 0.55f;
         /// <summary>The truck in use, or the one the player is standing next to.</summary>
         public VehicleController Vehicle => Current != null ? Current.Vehicle : _candidate != null ? _candidate.Vehicle : null;
         /// <summary>The controls of the truck being driven, or null when walking or riding.</summary>
@@ -256,7 +306,7 @@ namespace Breaker.Vehicle
             {
                 OrbitYaw += look.x;
                 OrbitPitch = Mathf.Clamp(OrbitPitch - look.y, -8f, 80f);
-                if (mouse != null)
+                if (mouse != null && (Phone.Instance == null || !Phone.Instance.TakesMouse))   // the wheel scrolls the phone while it is out
                 {
                     float scroll = mouse.scroll.ReadValue().y;
                     if (Mathf.Abs(scroll) > 0.01f) OrbitDistance = Mathf.Clamp(OrbitDistance * (scroll > 0f ? 0.9f : 1.1f), 2.5f, 40f);
@@ -276,8 +326,9 @@ namespace Breaker.Vehicle
             if (Seated) transform.position = Current.Seat(CurrentSeat).position;
             else if (Perched)
             {
-                Prompt = $"{Breaker.Vehicle.Controls.Forward.Key}  stand up";
                 Moving = 0f;
+                if (Rising) { Prompt = ""; Rise(dt); return; }
+                Prompt = $"{Breaker.Vehicle.Controls.Forward.Key}  stand up";
                 bool rise = Breaker.Vehicle.Controls.Forward.Pressed || Breaker.Vehicle.Controls.Back.Pressed || Breaker.Vehicle.Controls.Left.Pressed || Breaker.Vehicle.Controls.Right.Pressed || Breaker.Vehicle.Controls.Jump.Pressed
                             || (gp != null && gp.leftStick.ReadValue().sqrMagnitude > 0.5f) || (BreakerBuild.Dev && DevMove.sqrMagnitude > 0f);
                 if (rise && !Busy) StandUp();
@@ -379,7 +430,7 @@ namespace Breaker.Vehicle
                 Quaternion nod = Quaternion.Euler(Mathf.Clamp(-_headAcc.z * 0.35f, -3f, 3f) * HeadSway, 0f, Mathf.Clamp(_headAcc.x * 0.3f, -2.5f, 2.5f) * HeadSway);
                 View.transform.SetPositionAndRotation(seatAt + seat.rotation * _headOff, seat.rotation * nod * Quaternion.Euler(_seatPitch, _seatYaw, 0f));
             }
-            else if (Perched) View.transform.SetPositionAndRotation(Perch.position, Perch.rotation * Quaternion.Euler(_seatPitch, _seatYaw, 0f));
+            else if (Perched) View.transform.SetPositionAndRotation(BenchEye, Perch.rotation * Quaternion.Euler(_seatPitch, _seatYaw, 0f));
             else
             {
                 // Getting up from a bench, the eyes rise to standing height; they do not jump there.
@@ -387,11 +438,32 @@ namespace Breaker.Vehicle
                 if (_rise > 0f)
                 {
                     _rise -= Time.deltaTime;
-                    float t = 1f - Mathf.Clamp01(_rise / 0.55f);
-                    eyes = Vector3.Lerp(_riseFrom, eyes, t * t * (3f - 2f * t));
+                    float t = 1f - Mathf.Clamp01(_rise / _riseTime);
+                    eyes = Vector3.Lerp(_riseFrom, eyes, Lively.MinJerk(t));
                 }
-                View.transform.SetPositionAndRotation(eyes, Quaternion.Euler(_pitch, _yaw, 0f));
+                // The eyes ride the steps a little: a dip at each heel strike, a touch of roll, settled by a spring.
+                float dt = Time.deltaTime;
+                if (HasBody && !_stepsHeard) { _shape.Stepped += Heel; _stepsHeard = true; }
+                _bob.Step(0f, dt, BobFeel);
+                _roll.Step(0f, dt, BobFeel);
+                bool still = UiTheme.ReducedMotion || Busy;
+                if (still) { _bob.Snap(0f); _roll.Snap(0f); }
+                View.transform.SetPositionAndRotation(eyes + Vector3.up * _bob.Value, Quaternion.Euler(_pitch, _yaw, _roll.Value));
             }
+        }
+
+        private Lively.Spring _bob, _roll;
+        private bool _stepsHeard;
+        private int _heelSide = 1;
+        private static readonly Lively.Feel BobFeel = new Lively.Feel(3.4f, 0.55f, 0f);
+
+        /// <summary>A foot came down: give the eyes a small push down and to that side.</summary>
+        private void Heel(Vector3 at, float hard)
+        {
+            if (Seated || Perched || Orbit) return;
+            _bob.Speed -= 0.11f + 0.12f * hard;
+            _heelSide = -_heelSide;
+            _roll.Speed += _heelSide * (1.6f + 2f * hard);
         }
     }
 }

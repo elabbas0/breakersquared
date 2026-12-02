@@ -77,6 +77,22 @@ namespace Breaker.Vehicle
             return true;
         }
 
+        /// <summary>
+        /// Where the rim runs through a hand (side −1 left, +1 right): the centre line of the tube at the grip, turned as
+        /// <see cref="HandPose"/> (+X along the tube, +Z the way the fingers go, +Y out of the back of the hand), and
+        /// whether the hand is round the rim now (not off it on a move or on the gear lever).
+        /// </summary>
+        public bool RimGrip(int side, out Vector3 at, out Quaternion rot, out bool holding)
+        {
+            at = Vector3.zero; rot = Quaternion.identity; holding = false;
+            if (!_built || !_shown) return false;
+            Arm arm = side < 0 ? _left : _right;
+            at = arm.Hand.position;
+            rot = arm.Hand.rotation;
+            holding = arm.Mode == Mode.Grip && arm.Blend < 0.05f;
+            return true;
+        }
+
         private enum Mode { Grip, Move, Lever }
 
         private sealed class Arm

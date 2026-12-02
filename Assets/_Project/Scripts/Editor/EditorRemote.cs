@@ -137,6 +137,39 @@ namespace Breaker.EditorTools
                     _burstTaken = 0;
                     _burstNext = 0;
                     return "ok";
+                case "drive":
+                    // game drive [n]: take the keys of the n-th vehicle (by name) and climb into its driver's seat
+                    {
+                        if (rig == null) return "failed: no player";
+                        var all = new System.Collections.Generic.List<Breaker.Net.NetVehicle>(UnityEngine.Object.FindObjectsByType<Breaker.Net.NetVehicle>(FindObjectsSortMode.None));
+                        all.Sort((x, y) => string.CompareOrdinal(x.name, y.name));
+                        int pick = a.Length > 2 ? int.Parse(a[2]) : 0;
+                        if (pick < 0 || pick >= all.Count) return $"failed: {all.Count} vehicles";
+                        Breaker.Net.NetVehicle v = all[pick];
+                        if (v.Seat(0) == null) return "failed: no driver's seat";
+                        if (rig.Perched) return "failed: stand up from the bench first (game stand)";
+                        if (rig.Seated) return "failed: already in a seat (game leave first)";
+                        Breaker.Vehicle.CrewKeys.Take(v);
+                        rig.DevPlace(v.Seat(0).position - v.transform.right * 1.9f - Vector3.up * 1.2f);
+                        rig.Enter(v, 0);
+                        return "ok " + v.DisplayName;
+                    }
+                case "leave":
+                    // game leave: get out of the seat
+                    if (rig == null || !rig.Seated) return "failed: not in a seat";
+                    rig.Leave();
+                    return "ok";
+                case "stand":
+                    // game stand <file> <count> <seconds apart>: get up from the bench now, and take pictures of it
+                    if (rig == null || !rig.Perched) return "failed: not sitting on a bench";
+                    rig.StandUp();
+                    Directory.CreateDirectory("Library/BreakerShots");
+                    _burstName = a.Length > 2 ? a[2] : "stand";
+                    _burstLeft = a.Length > 3 ? int.Parse(a[3]) : 24;
+                    _burstEvery = a.Length > 4 ? F(4) : 0.1f;
+                    _burstTaken = 0;
+                    _burstNext = 0;
+                    return "ok";
                 case "aim":
                     if (rig == null) return "failed: no player";
                     rig.DevAim(F(2), F(3));
@@ -157,7 +190,8 @@ namespace Breaker.EditorTools
                     else if (what == "down") phone.DevPress(1, false);
                     else if (what == "open") phone.DevPress(0, true);
                     else if (what == "back") phone.DevPress(0, false, true);
-                    else return "failed: game phone out|in|call|text|down|open|back|torch";
+                    else if (what == "wheelup" || what == "wheeldown" || what == "lmb" || what == "rmb") phone.DevMouse(what);
+                    else return "failed: game phone out|in|call|text|down|open|back|torch|wheelup|wheeldown|lmb|rmb";
                     return "ok";
                 case "sip":
                     Breaker.Vehicle.HeldCup.Ensure().Sip();
@@ -242,6 +276,13 @@ namespace Breaker.EditorTools
                         break;
                     case "rebuild-demo":
                         result = HaulerTestSceneBuilder.BuildWorld("Demo", 44, false, true) ? "ok" : "failed: the demo map could not be built (see the Console)";
+                        break;
+                    case "car-materials":
+                        // Which materials the vehicles wear, and on what, into Library/BreakerCarMaterials.txt.
+                        result = CarWeathering.Survey("Library/BreakerCarMaterials.txt");
+                        break;
+                    case "weather-cars":
+                        result = CarWeathering.Run();
                         break;
                     case "rebuild-menu":
                         MenuSceneBuilder.Build();

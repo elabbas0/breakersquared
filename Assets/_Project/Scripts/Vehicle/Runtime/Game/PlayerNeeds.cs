@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Breaker.Core;
 using Breaker.Net;
 using UnityEngine;
@@ -10,7 +11,7 @@ namespace Breaker.Vehicle
     /// where: sitting in a cab with the engine running or near the hut stove is shelter; outside it is as cold as
     /// the hour and as wet as the rain. Low needs slow the walk and are muttered about; nothing is announced.
     /// <para>What is carried: a flask of tea (six cups, filled at the hut) and a pack of sandwiches, taken with
-    /// their keys. The <b>vitals panel</b>, top right, shows heart rate, body temperature and food and water; it
+    /// their keys. The <b>vitals monitor</b>, top right, shows the heart, body temperature, food, water and warmth; it
     /// stays out of the way until something is low or the pointer key is held.</para>
     /// Put on the player by <see cref="DeliveryGame"/> where the map has the story.
     /// </summary>
@@ -123,125 +124,168 @@ namespace Breaker.Vehicle
         }
 
         // ------------------------------------------------------------------ the monitor in the corner
+        // A bedside monitor for the body (design/quick-specs/vitals-trace-monitor-2026-12-03.md): three rows of glowing
+        // traces running into a bright scan bar, dim and thin where they are old, hot and blooming where they are written.
+        // Every trace is a chart of a real value, nothing made up: HEART is the beat at the body's heart rate, TEMP the
+        // body's temperature over the last minutes, and the bottom row food and water over the same minutes.
 
-        /// <summary>The heart's trace: a line that runs from right to left, a beat for every beat.</summary>
-        private sealed class Trace : VisualElement
+        private const int Samples = 150;
+        private const float MonW = 270f, MonH = 156f, HeadX = 196f, ReadX = 208f, RowH = 50f, RowTop = 4f;
+        /// <summary>The slow rows take a sample every this many seconds: 150 of them show the last two and a half minutes.</summary>
+        private const float SlowEvery = 1f;
+        /// <summary>The temperature row spans these degrees, bottom to top (the body runs 34 to 36.8 °C).</summary>
+        private const float TempLow = 33.8f, TempHigh = 37.2f, TempMark = 36f;
+        private static readonly Color Ecg = new Color(0.3f, 1f, 0.55f), EmberCold = new Color(0.62f, 0.1f, 0.07f), EmberHot = new Color(1f, 0.6f, 0.15f),
+            Food = new Color(0.98f, 0.78f, 0.42f), Water = new Color(0.4f, 0.85f, 1f), Scan = new Color(1f, 0.93f, 0.76f),
+            Face = new Color(0.008f, 0.012f, 0.016f, 0.94f);
+
+        /// <summary>Everything the monitor draws, worked out in <see cref="Panel"/> and painted here.</summary>
+        private sealed class Monitor : VisualElement
         {
-            public readonly float[] Line = new float[96];
-            public int Head;
-            public Color Ink = Color.white;
+            /// <summary>The channels: 0 the beat, 1 body temperature, 2 food, 3 water. Each value is −1 (row bottom) .. 1 (row top).</summary>
+            public readonly float[][] Line = { new float[Samples], new float[Samples], new float[Samples], new float[Samples] };
+            /// <summary>Where each channel's next sample goes; the newest is the one before it.</summary>
+            public readonly int[] Head = new int[4];
+            public readonly Color[] New = new Color[4];
+            public readonly float[] Glow = { 1f, 1f, 1f, 1f };
+            public Color HeartInk = Ecg;
+            public float HeartPump, Frost;
+            private static readonly int[] RowOf = { 0, 1, 2, 2 };
 
-            public Trace()
+            public Monitor()
             {
                 pickingMode = PickingMode.Ignore;
+                style.width = MonW; style.height = MonH;
                 generateVisualContent += Draw;
             }
 
+            private static Color A(Color c, float a) => new Color(c.r, c.g, c.b, c.a * a);
+            private static float Mid(int row) => RowTop + RowH * (row + 0.5f);
+            private const float Amp = RowH * 0.42f;
+
             private void Draw(MeshGenerationContext ctx)
             {
-                Rect r = contentRect;
-                if (r.width < 4f) return;
                 Painter2D p = ctx.painter2D;
-                p.lineWidth = 1.6f;
                 p.lineJoin = LineJoin.Round;
-                p.strokeColor = Ink;
-                p.BeginPath();
-                for (int i = 0; i < Line.Length; i++)
+                p.lineCap = LineCap.Round;
+
+                // ---- the face: a faint grid and the row edges
+                p.lineWidth = 1f;
+                p.strokeColor = new Color(0.5f, 1f, 0.8f, 0.03f);
+                for (float x = 0f; x <= HeadX; x += 14f) { p.BeginPath(); p.MoveTo(new Vector2(x, RowTop)); p.LineTo(new Vector2(x, RowTop + 3f * RowH)); p.Stroke(); }
+                for (int r = 0; r <= 3; r++) { float y = RowTop + RowH * r; p.BeginPath(); p.MoveTo(new Vector2(0f, y)); p.LineTo(new Vector2(HeadX, y)); p.Stroke(); }
+                // the temperature row's mark at 36 °C (below it the body is getting cold), dashed
+                float markY = Mid(1) - Amp * Mathf.Lerp(-1f, 1f, Mathf.InverseLerp(TempLow, TempHigh, TempMark));
+                p.strokeColor = new Color(1f, 1f, 1f, 0.16f);
+                for (float x = 0f; x < HeadX; x += 8f) { p.BeginPath(); p.MoveTo(new Vector2(x, markY)); p.LineTo(new Vector2(x + 4f, markY)); p.Stroke(); }
+
+                for (int c = 0; c < 4; c++) Trace(p, c);
+
+                // ---- the scan bar, writing them all
+                float bx = HeadX + 3f;
+                float[] wide = { 11f, 5f, 1.5f }, alpha = { 0.05f, 0.14f, 0.95f };
+                for (int k = 0; k < 3; k++)
                 {
-                    float v = Line[(Head + i) % Line.Length];
-                    var at = new Vector2(r.width * i / (Line.Length - 1), r.height * (0.68f - 0.6f * v));
-                    if (i == 0) p.MoveTo(at); else p.LineTo(at);
+                    p.lineWidth = wide[k];
+                    p.strokeColor = A(Scan, alpha[k]);
+                    p.BeginPath(); p.MoveTo(new Vector2(bx, 0f)); p.LineTo(new Vector2(bx, MonH)); p.Stroke();
                 }
-                p.Stroke();
-            }
-        }
 
-        /// <summary>A small picture drawn in lines: a heart, a loaf, a drop, a flame.</summary>
-        private sealed class Glyph : VisualElement
-        {
-            public int Kind;
-            public Color Ink = Color.white;
-            public float Size = 1f, Lick;
-
-            public Glyph(int kind)
-            {
-                Kind = kind;
-                pickingMode = PickingMode.Ignore;
-                style.width = 14f; style.height = 14f;
-                generateVisualContent += Draw;
-            }
-
-            private void Draw(MeshGenerationContext ctx)
-            {
-                Painter2D p = ctx.painter2D;
-                p.fillColor = Ink;
-                // Drawn in a box of 12 by 14, grown about its middle (the foot of it for the flame).
-                Vector2 P(float x, float y) => Kind == 3 ? new Vector2(7f + (x - 6f) * Size + Lick * (14f - y) * 0.12f, 14f - (14f - y) * Size) : new Vector2(7f + (x - 6f) * Size, 7f + (y - 7f) * Size);
-                p.BeginPath();
-                switch (Kind)
+                // ---- the heart, pumping itself on the real beat: a lub and a smaller dub
+                Vector2 hc = new Vector2(ReadX + 8f, RowTop + 15f);
+                float pump = HeartPump;
+                float sx = 1.05f * (1f + 0.30f * pump), sy = 1.05f * (1f + 0.16f * pump - 0.07f * pump * pump);
+                Vector2 H(float x, float y) => hc + new Vector2((x - 6f) * sx, (y - 7.5f) * sy);
+                for (int g = 2; g >= 0; g--)
                 {
-                    case 0:         // heart
-                        p.MoveTo(P(6f, 13f));
-                        p.BezierCurveTo(P(-2f, 7f), P(1.5f, -0.5f), P(6f, 4f));
-                        p.BezierCurveTo(P(10.5f, -0.5f), P(14f, 7f), P(6f, 13f));
-                        break;
-                    case 1:         // loaf
-                        p.MoveTo(P(0.5f, 12.5f));
-                        p.LineTo(P(0.5f, 7.5f));
-                        p.BezierCurveTo(P(0.5f, 2f), P(11.5f, 2f), P(11.5f, 7.5f));
-                        p.LineTo(P(11.5f, 12.5f));
-                        break;
-                    case 2:         // drop
-                        p.MoveTo(P(6f, 0.5f));
-                        p.BezierCurveTo(P(8f, 4f), P(11f, 6.5f), P(11f, 9f));
-                        p.BezierCurveTo(P(11f, 14.5f), P(1f, 14.5f), P(1f, 9f));
-                        p.BezierCurveTo(P(1f, 6.5f), P(4f, 4f), P(6f, 0.5f));
-                        break;
-                    default:        // flame
-                        p.MoveTo(P(6.5f, 0f));
-                        p.BezierCurveTo(P(8f, 4f), P(11.5f, 6f), P(11f, 10f));
-                        p.BezierCurveTo(P(10.5f, 14.5f), P(1.5f, 14.5f), P(1f, 10f));
-                        p.BezierCurveTo(P(0.8f, 7.5f), P(3f, 6.5f), P(3.5f, 4.5f));
-                        p.BezierCurveTo(P(5f, 6f), P(5f, 3f), P(6.5f, 0f));
-                        break;
+                    float grow = 1f + g * 0.35f * (0.4f + pump);
+                    Vector2 G(float x, float y) => hc + (H(x, y) - hc) * grow;
+                    p.fillColor = g == 0 ? HeartInk : A(HeartInk, 0.1f + 0.1f * pump);
+                    p.BeginPath();
+                    p.MoveTo(G(6f, 13f));
+                    p.BezierCurveTo(G(-2f, 7f), G(1.5f, -0.5f), G(6f, 4f));
+                    p.BezierCurveTo(G(10.5f, -0.5f), G(14f, 7f), G(6f, 13f));
+                    p.ClosePath(); p.Fill();
                 }
-                p.ClosePath();
-                p.Fill();
-            }
-        }
+                p.fillColor = new Color(1f, 1f, 1f, 0.4f);
+                p.BeginPath(); p.Arc(H(3.4f, 4.6f), 1.2f * sx, 0f, 360f); p.Fill();
 
-        private sealed class Gauge
-        {
-            public VisualElement Row;
-            public Glyph Picture;
-            public readonly VisualElement[] Pips = new VisualElement[10];
-            public float Was = -1f, Pop;
+                // ---- frost growing in from the top-left corner when the body is cold (the right one would cover the readouts)
+                if (Frost > 0.01f)
+                {
+                    p.strokeColor = new Color(0.85f, 0.95f, 1f, 0.5f * Mathf.Clamp01(Frost * 2f));
+                    p.lineWidth = 1f;
+                    for (int b = 0; b < 4; b++)
+                    {
+                        float ang = (12f + b * 22f) * Mathf.Deg2Rad, len = (8f + 6f * ((b * 7) % 4)) * (0.5f + 2f * Frost);
+                        Vector2 dir = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+                        p.BeginPath(); p.MoveTo(Vector2.zero); p.LineTo(dir * len); p.Stroke();
+                        Vector2 side = new Vector2(-dir.y, dir.x) * (len * 0.22f);
+                        for (int s = 1; s <= 2; s++)
+                        {
+                            Vector2 at = dir * (len * s / 3f);
+                            p.BeginPath(); p.MoveTo(at); p.LineTo(at + side + dir * len * 0.12f); p.Stroke();
+                            p.BeginPath(); p.MoveTo(at); p.LineTo(at - side + dir * len * 0.12f); p.Stroke();
+                        }
+                    }
+                }
+            }
+
+            /// <summary>One channel: the line old-to-new (thin and dim to thick and bright), a glow on the fresh part, the bloom at the head.</summary>
+            private void Trace(Painter2D p, int ch)
+            {
+                float mid = Mid(RowOf[ch]);
+                float[] line = Line[ch];
+                int head = Head[ch];
+                Color fresh = New[ch], old = new Color(fresh.r * 0.5f, fresh.g * 0.5f, fresh.b * 0.5f, fresh.a);
+                float glow = Glow[ch];
+                Vector2 Pt(int i) => new Vector2(HeadX * i / (Samples - 1f), mid - Amp * line[(head + i) % Samples]);
+
+                int from = Mathf.FloorToInt(Samples * 0.55f);
+                for (int i = from; i < Samples; i++)
+                {
+                    float k = Mathf.InverseLerp(0.55f, 1f, (float)i / (Samples - 1));
+                    p.lineWidth = 2f + 5f * k;
+                    p.strokeColor = A(fresh, 0.13f * k * k * glow);
+                    p.BeginPath(); p.MoveTo(Pt(i - 1)); p.LineTo(Pt(i)); p.Stroke();
+                }
+                for (int i = 1; i < Samples; i++)
+                {
+                    float age = (float)i / (Samples - 1);
+                    p.lineWidth = 0.8f + 1.8f * age * age * age;
+                    p.strokeColor = A(Color.Lerp(old, fresh, Mathf.Pow(age, 1.5f)), 0.12f + 0.88f * age * age);
+                    p.BeginPath(); p.MoveTo(Pt(i - 1)); p.LineTo(Pt(i)); p.Stroke();
+                }
+                Vector2 tip = Pt(Samples - 1);
+                for (int b = 0; b < 5; b++)
+                {
+                    p.fillColor = A(fresh, 0.06f * glow);
+                    p.BeginPath(); p.Arc(tip, 4f + b * 4.5f * (0.6f + 0.4f * glow), 0f, 360f); p.Fill();
+                }
+                p.fillColor = fresh; p.BeginPath(); p.Arc(tip, 3f, 0f, 360f); p.Fill();
+                p.fillColor = Color.white; p.BeginPath(); p.Arc(tip, 1.6f, 0f, 360f); p.Fill();
+            }
+
+            /// <summary>Writes one sample to a channel.</summary>
+            public void Write(int ch, float v)
+            {
+                Line[ch][Head[ch]] = v;
+                Head[ch] = (Head[ch] + 1) % Samples;
+            }
+
+            /// <summary>Fills a channel's whole history with one value (what is known when the monitor starts).</summary>
+            public void Fill(int ch, float v)
+            {
+                for (int i = 0; i < Samples; i++) Line[ch][i] = v;
+            }
         }
 
         private VisualElement _panel;
-        private Trace _trace;
-        private Glyph _heartMark;
-        private Label _heart, _temp, _state, _carry;
-        private readonly Gauge[] _gauges = new Gauge[3];
-        private float _beat, _sample;
-
-        private static Gauge MakeGauge(int kind)
-        {
-            var g = new Gauge { Row = new VisualElement { pickingMode = PickingMode.Ignore }, Picture = new Glyph(kind) };
-            g.Row.style.flexDirection = FlexDirection.Row;
-            g.Row.style.alignItems = Align.Center;
-            g.Row.style.marginTop = 5f;
-            g.Picture.style.marginRight = 8f;
-            g.Row.Add(g.Picture);
-            for (int i = 0; i < g.Pips.Length; i++)
-            {
-                var pip = new VisualElement { pickingMode = PickingMode.Ignore };
-                pip.style.width = 9f; pip.style.height = 9f; pip.style.marginRight = 2f;
-                g.Pips[i] = pip;
-                g.Row.Add(pip);
-            }
-            return g;
-        }
+        private Monitor _mon;
+        private Label _bpm, _temp, _food, _water, _carry;
+        private float _beat, _sample, _slow, _beatAmp = 1f, _beatRate = 1f;
+        private int _beatCount = -1;
+        private bool _filled;
 
         /// <summary>One heartbeat as a doctor's paper shows it: a small rise, the spike, the dip after, the slow hump.</summary>
         private static float Beat(float t)
@@ -250,7 +294,21 @@ namespace Breaker.Vehicle
             return G(0.12f, 0.035f, 0.14f) - G(0.215f, 0.012f, 0.16f) + G(0.245f, 0.014f, 1f) - G(0.28f, 0.014f, 0.26f) + G(0.47f, 0.06f, 0.26f);
         }
 
-        /// <summary>The vitals monitor: a heart trace, pulse and temperature, and a gauge each for food, water and warmth. Always in the corner while needs are on.</summary>
+        private static Label Put(VisualElement into, string text, float size, Color colour, float left, float top, float spacing = 1.2f)
+        {
+            Label l = MenuUi.Text(text, size, colour, true);
+            l.style.position = Position.Absolute;
+            l.style.left = left; l.style.top = top;
+            l.style.letterSpacing = spacing;
+            into.Add(l);
+            return l;
+        }
+
+        private static float TempRow(float celsius) => Mathf.Lerp(-1f, 1f, Mathf.InverseLerp(TempLow, TempHigh, celsius));
+        private static float LevelRow(float level) => Mathf.Lerp(-0.9f, 0.9f, Mathf.Clamp01(level));
+        private static Color NeedInk(float level, Color ok) => level < 0.15f ? UiTheme.Alert : level < 0.3f ? UiTheme.Warn : ok;
+
+        /// <summary>The vitals monitor, top right while needs are on.</summary>
         private void Panel(float effort, float dt)
         {
             if (_hud == null) _hud = FindFirstObjectByType<BreakerHud>();
@@ -262,115 +320,118 @@ namespace Breaker.Vehicle
                 _panel = new VisualElement { pickingMode = PickingMode.Ignore };
                 _panel.style.position = Position.Absolute;
                 _panel.style.right = 44f; _panel.style.top = 44f;
-                _panel.style.width = 168f;
-                _panel.style.backgroundColor = UiTheme.Panel;
-                _panel.style.borderRightWidth = 5f;
-                _panel.style.borderRightColor = UiTheme.Accent;
-                _panel.style.paddingLeft = 12f; _panel.style.paddingRight = 12f; _panel.style.paddingTop = 8f; _panel.style.paddingBottom = 10f;
-                _trace = new Trace();
-                _trace.style.height = 30f;
-                _trace.style.marginBottom = 2f;
-                _panel.Add(_trace);
-                var top = new VisualElement { pickingMode = PickingMode.Ignore };
-                top.style.flexDirection = FlexDirection.Row;
-                top.style.alignItems = Align.Center;
-                _heartMark = new Glyph(0);
-                _heartMark.style.marginRight = 6f;
-                top.Add(_heartMark);
-                _heart = MenuUi.Text("", 15f, UiTheme.Ink, true);
-                _heart.style.letterSpacing = 1.5f;
-                _heart.style.flexGrow = 1f;
-                top.Add(_heart);
-                _temp = MenuUi.Text("", 15f, UiTheme.Ink, true);
-                _temp.style.letterSpacing = 1.5f;
-                top.Add(_temp);
-                _panel.Add(top);
-                for (int k = 0; k < 3; k++) { _gauges[k] = MakeGauge(k + 1); _panel.Add(_gauges[k].Row); }
-                _state = MenuUi.Text("", 10f, UiTheme.Warn, true);
-                _state.style.letterSpacing = 1.5f;
-                _state.style.marginTop = 6f;
-                _state.style.whiteSpace = WhiteSpace.Normal;
-                _panel.Add(_state);
+                _panel.style.width = MonW + 13f;
+                _panel.style.backgroundColor = Face;
+                _panel.style.paddingLeft = 8f; _panel.style.paddingRight = 5f; _panel.style.paddingTop = 6f; _panel.style.paddingBottom = 8f;
+                _panel.style.transformOrigin = new TransformOrigin(Length.Percent(100f), Length.Percent(0f));
+                _mon = new Monitor();
+                _panel.Add(_mon);
+                Put(_mon, "HEART", 8f, UiTheme.Dim, 2f, RowTop + 2f, 1.6f);
+                Put(_mon, "TEMP  2 MIN", 8f, UiTheme.Dim, 2f, RowTop + RowH + 2f, 1.6f);
+                Put(_mon, "FOOD", 8f, Food, 2f, RowTop + 2f * RowH + 2f, 1.6f);
+                Put(_mon, "WATER", 8f, Water, 34f, RowTop + 2f * RowH + 2f, 1.6f);
+                Put(_mon, "2 MIN", 8f, UiTheme.Dim, 74f, RowTop + 2f * RowH + 2f, 1.6f);
+                Put(_mon, "36°", 7f, UiTheme.Dim, HeadX - 20f, RowTop + RowH + 3f, 0.5f).style.top =
+                    TempMarkY() - 12f;
+                _bpm = Put(_mon, "", 19f, UiTheme.Ink, ReadX + 22f, RowTop + 4f, 0f);
+                Put(_mon, "BPM", 8f, UiTheme.Dim, ReadX + 23f, RowTop + 28f, 1.6f);
+                _temp = Put(_mon, "", 17f, UiTheme.Ink, ReadX, RowTop + RowH + 6f, 0f);
+                Put(_mon, "BODY °C", 8f, UiTheme.Dim, ReadX + 1f, RowTop + RowH + 28f, 1.6f);
+                _food = Put(_mon, "", 10f, Food, ReadX, RowTop + 2f * RowH + 8f, 0.6f);
+                _water = Put(_mon, "", 10f, Water, ReadX, RowTop + 2f * RowH + 24f, 0.6f);
                 _carry = MenuUi.Text("", 10f, UiTheme.Dim, true);
                 _carry.style.letterSpacing = 1.5f;
-                _carry.style.marginTop = 4f;
+                _carry.style.marginTop = 6f;
                 _panel.Add(_carry);
             }
             if (_panel.parent != root) root.Add(_panel);
 
             NetSession net = NetSession.Instance;
-            string status = Body.Status();
             bool show = Body.Difficulty != BodyNeeds.Level.Off && _hud.enabled && !(net != null && net.MenuOpen);
             _panel.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
             if (!show) return;
+            bool calm = UiTheme.ReducedMotion;
+            float now = Time.time;
+            float celsius = Body.BodyCelsius, food = Body.Hunger, water = Body.Thirst;
 
-            // The heart: its rate, the mark that swells on each beat, and the trace, which is the same beat drawn out.
+            // What is known when the monitor first shows: the slow rows start flat at today's values.
+            if (!_filled)
+            {
+                _filled = true;
+                _mon.Fill(0, -0.45f);
+                _mon.Fill(1, TempRow(celsius));
+                _mon.Fill(2, LevelRow(food));
+                _mon.Fill(3, LevelRow(water));
+            }
+
+            // ---- HEART: the beat at the body's real rate. With a need run out (Spent) it misses beats and stumbles.
             float rate = Body.HeartRate(effort);
-            _beat += dt * rate / 60f;
-            float inBeat = _beat % 1f;
-            Color pulse = rate > 125f ? UiTheme.Alert : rate > 100f ? UiTheme.Warn : UiTheme.Accent;
-            float weak = 1f - 0.45f * Body.Shiver;          // a cold heart beats small
+            _beat += dt * rate * _beatRate / 60f;
+            int count = Mathf.FloorToInt(_beat);
+            if (count != _beatCount)
+            {
+                _beatCount = count;
+                bool trouble = Body.Spent;
+                _beatAmp = trouble && Random.value < 0.3f ? 0.12f : 1f;
+                _beatRate = trouble ? Random.Range(0.7f, 1.35f) : 1f;
+            }
+            float inBeat = _beat - count;
+            Color pulse = rate > 125f ? UiTheme.Alert : rate > 100f ? UiTheme.Warn : Ecg;
+            float weak = (1f - 0.45f * Body.Shiver) * _beatAmp;          // a cold heart beats small
+            float lub = Mathf.Exp(-inBeat * 9f) * Mathf.Min(1f, inBeat * 30f);
+            float dub = inBeat > 0.2f ? 0.55f * Mathf.Exp(-(inBeat - 0.2f) * 10f) * Mathf.Min(1f, (inBeat - 0.2f) * 30f) : 0f;
+            _mon.HeartPump = _beatAmp * (lub + dub);
+            _mon.HeartInk = pulse;
+            _mon.New[0] = pulse;
+            _mon.Glow[0] = calm ? 0.8f : 0.55f + 0.45f * lub;
+            _bpm.text = Mathf.RoundToInt(rate).ToString();
+            _bpm.style.color = rate > 125f ? UiTheme.Alert : UiTheme.Ink;
             _sample += dt * 60f;
             while (_sample >= 1f)
             {
                 _sample -= 1f;
-                float back = _sample / 60f * rate / 60f;
-                float t = Mathf.Repeat(_beat - back, 1f);
-                _trace.Line[_trace.Head] = Beat(t) * weak * (0.8f + 0.2f * Mathf.Min(2f, effort)) + 0.03f * (Mathf.PerlinNoise(Time.time * 9f, 3f) - 0.5f) * (1f + 4f * Body.Shiver);
-                _trace.Head = (_trace.Head + 1) % _trace.Line.Length;
+                _mon.Write(0, Beat(inBeat) * weak * (1.35f + 0.25f * Mathf.Min(2f, effort)) - 0.45f);
             }
-            _trace.Ink = pulse;
-            _trace.MarkDirtyRepaint();
-            _heartMark.Size = 0.82f + 0.3f * Mathf.Exp(-inBeat * 9f);
-            _heartMark.Ink = pulse;
-            _heartMark.MarkDirtyRepaint();
-            _heart.text = Mathf.RoundToInt(rate).ToString();
-            _heart.style.color = rate > 125f ? UiTheme.Alert : UiTheme.Ink;
-            float celsius = Body.BodyCelsius;
+
+            // ---- TEMP and FOOD / WATER: the real values, one sample a second, the last two and a half minutes
+            _slow += dt;
+            while (_slow >= SlowEvery)
+            {
+                _slow -= SlowEvery;
+                _mon.Write(1, TempRow(celsius));
+                _mon.Write(2, LevelRow(food));
+                _mon.Write(3, LevelRow(water));
+            }
+            // The newest point follows the value between samples, so a drink shows at once.
+            _mon.Line[1][(_mon.Head[1] + Samples - 1) % Samples] = TempRow(celsius);
+            _mon.Line[2][(_mon.Head[2] + Samples - 1) % Samples] = LevelRow(food);
+            _mon.Line[3][(_mon.Head[3] + Samples - 1) % Samples] = LevelRow(water);
+
+            float warm = Body.Warmth;
+            _mon.New[1] = celsius < 35.3f ? UiTheme.Alert : Color.Lerp(EmberCold, EmberHot, warm);
+            _mon.Glow[1] = 0.35f + 0.6f * warm;
             _temp.text = $"{celsius.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}°";
             _temp.style.color = celsius < 35.3f ? UiTheme.Alert : celsius < 36f ? UiTheme.Warn : UiTheme.Ink;
+            _mon.Frost = Mathf.MoveTowards(_mon.Frost, Body.Shiver, dt * 0.3f);
 
-            // The gauges: ten pips each, amber when low, red and blinking when nearly out, a jump when just filled.
-            bool blink = Mathf.Repeat(Time.unscaledTime, 0.7f) < 0.4f;
-            for (int k = 0; k < 3; k++)
-            {
-                Gauge g = _gauges[k];
-                float v = k == 0 ? Body.Hunger : k == 1 ? Body.Thirst : Body.Warmth;
-                if (g.Was >= 0f && v > g.Was + 0.04f) g.Pop = 1f;
-                g.Was = v;
-                g.Pop = Mathf.Max(0f, g.Pop - dt * 2.6f);
-                Color ink = v < 0.15f ? UiTheme.Alert : v < 0.3f ? UiTheme.Warn : UiTheme.Ink;
-                float lit = v * g.Pips.Length;
-                for (int i = 0; i < g.Pips.Length; i++)
-                {
-                    float share = Mathf.Clamp01(lit - i);
-                    Color c = Color.Lerp(new Color(1f, 1f, 1f, 0.14f), ink, share);
-                    if (g.Pop > 0f) c = Color.Lerp(c, UiTheme.Accent, g.Pop * Mathf.Clamp01(share + 0.2f));
-                    g.Pips[i].style.backgroundColor = c;
-                }
-                float bounce = 1f + 0.35f * g.Pop * Mathf.Abs(Mathf.Sin(g.Pop * 9f));
-                g.Row.style.scale = new Scale(new Vector3(1f, bounce, 1f));
-                g.Picture.Ink = v < 0.15f && !blink ? new Color(ink.r, ink.g, ink.b, 0.25f) : ink;
-                g.Picture.Size = 1f;
-                g.Picture.Lick = 0f;
-                if (k == 2)
-                {
-                    // The flame burns as tall as the body is warm, licks about, and gutters in the cold.
-                    float gutter = 1f - v;
-                    g.Picture.Size = 0.55f + 0.5f * v + (0.05f + 0.12f * gutter) * Mathf.Sin(Time.time * (9f + 14f * gutter)) * Mathf.PerlinNoise(Time.time * 3f, 0f);
-                    g.Picture.Lick = (Mathf.PerlinNoise(Time.time * 4.5f, 7f) - 0.5f) * (1.2f + 2.5f * gutter);
-                }
-                g.Picture.MarkDirtyRepaint();
-            }
+            _mon.New[2] = NeedInk(food, Food); _mon.Glow[2] = 0.4f + 0.5f * food;
+            _mon.New[3] = NeedInk(water, Water); _mon.Glow[3] = 0.4f + 0.5f * water;
+            _food.text = $"FOOD {Mathf.RoundToInt(Mathf.Clamp01(food) * 100f)}";
+            _water.text = $"WATER {Mathf.RoundToInt(Mathf.Clamp01(water) * 100f)}";
+            _food.style.color = NeedInk(food, Food);
+            _water.style.color = NeedInk(water, Water);
+            _mon.MarkDirtyRepaint();
 
-            // Cold shakes it.
-            float shake = Body.Shiver * 1.8f;
-            _panel.style.translate = new Translate((Mathf.PerlinNoise(Time.time * 23f, 0f) - 0.5f) * 2f * shake, (Mathf.PerlinNoise(0f, Time.time * 27f) - 0.5f) * 2f * shake);
+            // ---- the whole panel: trembles with the shiver, swells a touch on each beat of a racing heart
+            float shake = calm ? 0f : Body.Shiver * 1.8f;
+            _panel.style.translate = new Translate((Mathf.PerlinNoise(now * 23f, 0f) - 0.5f) * 2f * shake, (Mathf.PerlinNoise(0f, now * 27f) - 0.5f) * 2f * shake);
+            float throb = !calm && rate > 120f ? 0.015f * lub : 0f;
+            _panel.style.scale = new Scale(new Vector3(1f + throb, 1f + throb, 1f));
 
-            _state.text = status;
-            _state.style.display = status.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _carry.text = (Cups >= 0 ? $"{Controls.Drink.Key}  TEA {Cups}" : "") + (Sandwiches > 0 ? $"      {Controls.Eat.Key}  SANDWICH {Sandwiches}" : "");
             _carry.style.display = _carry.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }
+
+        private static float TempMarkY() => RowTop + RowH * 1.5f - RowH * 0.42f * TempRow(TempMark);
     }
 }

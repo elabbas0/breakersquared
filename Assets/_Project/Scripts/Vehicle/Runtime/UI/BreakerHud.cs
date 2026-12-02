@@ -357,7 +357,7 @@ namespace Breaker.Vehicle
                 : new Vector2(w * 0.5f, h * 0.5f);
 
             Gather(menu);
-            Interact(mouse, menu, dt);
+            Interact(mouse, menu || (Phone.Instance != null && Phone.Instance.TakesMouse), dt);   // the phone has the buttons while it is out
             UpdateTag(dt, w, h);
             UpdateCluster(dt);
             UpdateCtis();

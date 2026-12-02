@@ -68,7 +68,7 @@ namespace Breaker.Vehicle
                 return;
             }
             _nextSip -= Time.deltaTime;
-            if (_nextSip <= 0f && HeldCup.Instance != null && HeldCup.Instance.InHand && !HeldCup.Instance.Sipping)
+            if (_nextSip <= 0f && !_rig.Rising && HeldCup.Instance != null && HeldCup.Instance.InHand && !HeldCup.Instance.Sipping)
             {
                 _nextSip = Random.Range(9f, 16f);
                 HeldCup.Instance.Sip();
