@@ -57,7 +57,7 @@ namespace Breaker.Vehicle
                 if (d.panelSettings != null) { panel = d.panelSettings; break; }
             if (panel == null)
             {
-                Debug.Log("[breaker²] No UI panel in this scene: no pause menu.");
+                BreakerLog.Dev("[breaker²] No UI panel in this scene: no pause menu.");
                 return;
             }
             var go = new GameObject("PauseMenu");
@@ -153,6 +153,9 @@ namespace Breaker.Vehicle
         {
             var s = new MenuScreen(MainMenu.ReadableName(SceneManager.GetActiveScene().name), null) { Back = Close };
             s.Add(MenuUi.T("menu.resume"), Close);
+            // In a truck that has a job to answer to, the truck can be fetched back, at a price.
+            VehicleRecovery recovery = _player != null && _player.Driving && _player.Current != null ? _player.Current.GetComponent<VehicleRecovery>() : null;
+            if (recovery != null && !VehicleRecovery.Busy) s.Add($"{MenuUi.T("menu.recover")}   -{recovery.Cost}", () => { Close(); recovery.Recover(_job); });
             s.Add(MenuUi.T("menu.settings"), () => ShowSettings(0));
             if (HasMainMenu) s.Add(MenuUi.T("menu.main_menu"), ToMainMenu);
             s.Add(MenuUi.T("menu.quit"), Quit);

@@ -27,7 +27,7 @@ namespace Breaker.Vehicle
         {
             _vehicle = GetComponent<VehicleController>();
             if (Cabin == null) Cabin = GetComponent<VehicleCabin>();
-            Debug.Log("[CTIS] ready. , or G = less air, . or H = more air (also Page Down / Page Up).", this);
+            BreakerLog.Dev("[CTIS] ready. , or G = less air, . or H = more air (also Page Down / Page Up).", this);
         }
 
         private void EnsureSystem()
@@ -45,7 +45,7 @@ namespace Breaker.Vehicle
             if (System == null) { Debug.LogWarning("[CTIS] No tyre system yet: the vehicle sim has not started.", this); return; }
             System.Step(direction);
             _shownUntil = Time.unscaledTime + 4f;
-            Debug.Log($"[CTIS] mode {System.Mode}, target {System.Target:0.0} bar, tyre 0 at {System.Pressure[0]:0.00} bar.", this);
+            BreakerLog.Dev($"[CTIS] mode {System.Mode}, target {System.Target:0.0} bar, tyre 0 at {System.Pressure[0]:0.00} bar.", this);
         }
 
         public void PunctureWheel(int wheel)

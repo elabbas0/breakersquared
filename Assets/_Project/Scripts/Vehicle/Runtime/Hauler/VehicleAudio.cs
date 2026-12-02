@@ -199,7 +199,7 @@ namespace Breaker.Vehicle
             for (int i = 0; i < n; i++)
                 _eng[i] = Loop("engine_" + i, EngineLoops[i], Vector3.Lerp(EnginePosition, ExhaustPosition, 0.35f), true, 3f, 260f);
             _fmod = new FmodEngineVoice();
-            if (!string.IsNullOrEmpty(FmodEngine) && _fmod.Open(FmodEngine)) Debug.Log($"[breaker²] {name}: engine through FMOD ({FmodEngine}).");
+            if (!string.IsNullOrEmpty(FmodEngine) && _fmod.Open(FmodEngine)) BreakerLog.Dev($"[breaker²] {name}: engine through FMOD ({FmodEngine}).");
             if (n == 0 && !_fmod.Active) Debug.LogWarning($"{name}: VehicleAudio has no engine loops. Run tools/audio/build_hauler_library.py, then rebuild the test scene.", this);
             _starter = Loop("starter", Starter, EnginePosition, true, 2f, 90f);
             _turbo = Loop("turbo", Turbo, EnginePosition, true, 1.5f, 70f);

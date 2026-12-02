@@ -59,8 +59,8 @@ namespace Breaker.Vehicle
                 if (kb.digit1Key.wasPressedThisFrame) input.SelectTransfer = (int)TransferMode.TwoHigh;
                 if (kb.digit2Key.wasPressedThisFrame) input.SelectTransfer = (int)TransferMode.FourHigh;
                 if (kb.digit3Key.wasPressedThisFrame) input.SelectTransfer = (int)TransferMode.FourLow;
-                if (kb.backspaceKey.wasPressedThisFrame) _vehicle.ResetVehicle(true);
-                if (kb.f5Key.wasPressedThisFrame) _vehicle.ResetVehicle(false);
+                if (BreakerBuild.Dev && kb.backspaceKey.wasPressedThisFrame) _vehicle.ResetVehicle(true);
+                if (BreakerBuild.Dev && kb.f5Key.wasPressedThisFrame) _vehicle.ResetVehicle(false);
             }
 
             _throttle = Ramp(_throttle, kThrottle, ThrottleRise, ThrottleFall, dt);

@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main, Development, "claude/**"]
+    tags: ["demo-v*"]
   pull_request:
   workflow_dispatch:
 
@@ -136,3 +137,55 @@ jobs:
           name: breaker2-windows
           path: build/StandaloneWindows64
           retention-days: 14
+
+  # The demo players get: main menu + demo map, built with BREAKER_DEMO, pushed to itch.io with butler.
+  # Runs only for a tag named demo-v<version>. Needs the Unity licence secrets and BUTLER_API_KEY.
+  # The scenes and prefabs are not in Git: they are a zip on a release (tools/assets/pack_demo.pl publishes it,
+  # fetch_demo.pl downloads it). If anything is missing CiBuild.Demo stops with a list instead of shipping half a game.
+  demo-itch:
+    name: Demo build → itch.io
+    needs: unity-gate
+    if: startsWith(github.ref, 'refs/tags/demo-v') && needs.unity-gate.outputs.licensed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 0
+      - name: Fetch the assets kept outside the repository
+        run: |
+          perl tools/assets/fetch_sounds.pl
+          perl tools/assets/fetch_polyhaven.pl
+          perl tools/assets/fetch_demo.pl
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-demo-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/**') }}
+          restore-keys: Library-demo-
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          containerRegistryImageVersion: ${{ env.UNITY_IMAGE_VERSION }}
+          targetPlatform: StandaloneWindows64
+          buildName: breaker2
+          buildMethod: Breaker.EditorTools.CiBuild.Demo
+          customParameters: -customBuildPath build/Demo/breaker2.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: breaker2-demo
+          path: build/Demo
+          retention-days: 30
+      - name: Push to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+        run: |
+          if [ -z "$BUTLER_API_KEY" ]; then echo "::error::BUTLER_API_KEY is not set: the build is in the artifacts but was not published."; exit 1; fi
+          curl -sSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler && chmod +x butler/butler
+          ./butler/butler push build/Demo elabbas0/breaker2:windows-demo --userversion "${GITHUB_REF_NAME#demo-v}"

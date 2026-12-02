@@ -372,7 +372,7 @@ namespace Breaker.Vehicle
             }
             // The keys are named for a few seconds when you get in or out, then the screen is left alone.
             if (Player.Seated != _hintSeated || _hintUntil == 0f) { _hintSeated = Player.Seated; _hintUntil = Time.unscaledTime + 9f; }
-            _hint.text = menu || Player.Orbit || Time.unscaledTime > _hintUntil ? "" : UiStrings.Get(Player.Seated ? "hint.seat" : "hint.foot");
+            _hint.text = menu || Player.Orbit || Time.unscaledTime > _hintUntil ? "" : UiStrings.Get(Player.Seated ? (BreakerBuild.Dev ? "hint.seat" : "hint.seat.play") : "hint.foot");
             if (!UiTheme.ReducedMotion) _spin += dt * 70f;
             _overlay.MarkDirtyRepaint();
         }

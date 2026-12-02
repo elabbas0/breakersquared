@@ -139,7 +139,7 @@ namespace Breaker.Vehicle
             if (_released && !FreeCursor && mouse != null && mouse.leftButton.wasPressedThisFrame) _released = false;
             Cursor.lockState = FreeCursor || _released ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = Cursor.lockState != CursorLockMode.Locked;
-            if (kb != null && kb.tabKey.wasPressedThisFrame) Orbit = !Orbit;
+            if (Breaker.Vehicle.BreakerBuild.Dev && kb != null && kb.tabKey.wasPressedThisFrame) Orbit = !Orbit;       // the game is first-person; the outside camera is for developing
 
             // ---- which seat do I hold? (the session's table is the truth; a request may have been refused)
             NetVehicle held = null;

@@ -31,6 +31,7 @@ namespace Breaker.Vehicle
             // hints
             ["hint.foot"] = "F  GET IN      ALT  POINT      E  READ",
             ["hint.seat"] = "F  GET OUT      ALT  POINT      TAB  LOOK FROM OUTSIDE",
+            ["hint.seat.play"] = "F  GET OUT      ALT  POINT      ESC  MENU",
             // two players
             ["net.title"] = "TWO PLAYERS", ["net.single"] = "SINGLE PLAYER", ["net.host_steam"] = "HOST WITH STEAM", ["net.steam_join"] = "TO JOIN OVER STEAM, ACCEPT YOUR FRIEND'S INVITE",
             ["net.no_steam"] = "STEAM IS NOT BUILT IN", ["net.host_direct"] = "HOST DIRECTLY (LAN)", ["net.join_direct"] = "JOIN", ["net.invite"] = "INVITE A FRIEND", ["net.leave"] = "LEAVE",

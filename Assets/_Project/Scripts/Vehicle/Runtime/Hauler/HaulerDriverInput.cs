@@ -140,8 +140,9 @@ namespace Breaker.Vehicle
                 if (kb.cKey.wasPressedThisFrame) { Mode = (DrivingMode)(((int)Mode + 1) % 3); ModeStamp++; }
                 if (kb.digit1Key.wasPressedThisFrame) input.SelectTransfer = (int)TransferMode.TwoHigh;     // high range
                 if (kb.digit3Key.wasPressedThisFrame) input.SelectTransfer = (int)TransferMode.FourLow;     // low range (only when stopped)
-                if (kb.backspaceKey.wasPressedThisFrame) _vehicle.ResetVehicle(true);
-                if (kb.f5Key.wasPressedThisFrame) _vehicle.ResetVehicle(false);
+                // Developer builds only: players recover a truck from the pause menu, and pay for it (VehicleRecovery).
+                if (BreakerBuild.Dev && kb.backspaceKey.wasPressedThisFrame) _vehicle.ResetVehicle(true);
+                if (BreakerBuild.Dev && kb.f5Key.wasPressedThisFrame) _vehicle.ResetVehicle(false);
                 if (Ctis != null)
                 {
                     if (kb.commaKey.wasPressedThisFrame || kb.gKey.wasPressedThisFrame || kb.pageDownKey.wasPressedThisFrame) Ctis.StepMode(-1);    // less air

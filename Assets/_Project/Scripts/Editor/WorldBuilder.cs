@@ -49,6 +49,9 @@ namespace Breaker.EditorTools
                     "The ground and vegetation photographs are missing.\n\nFrom the repository root run:\n\n    perl tools/assets/fetch_polyhaven.pl\n\n(about 80 MB of CC0 assets from Poly Haven), let Unity import them, then try again.", "OK");
                 return false;
             }
+            // A map that is already built may have been dressed by hand since: building again throws that work away.
+            if (ask && File.Exists(MapScenePath(name)) && !EditorUtility.DisplayDialog("breaker² — world",
+                    "The map " + name + " is already built.\n\nBuilding it again replaces the scene and everything generated for it. Anything placed or changed by hand in that scene is lost.", "Rebuild it", "Keep it")) return false;
             if (ask && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
             MapName = name;
             MapSeed = seed;

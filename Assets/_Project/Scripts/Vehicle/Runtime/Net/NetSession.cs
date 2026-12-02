@@ -150,7 +150,8 @@ namespace Breaker.Net
 
         private void Update()
         {
-            if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.f1Key.wasPressedThisFrame) _menu = !_menu;
+            // The in-game network panel is a developer tool; players host and join from the main menu.
+            if (Breaker.Vehicle.BreakerBuild.Dev && UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.f1Key.wasPressedThisFrame) _menu = !_menu;
 #if BREAKER_STEAM
             if (_link == null) SteamTransport.PumpIdle();
             if (SteamTransport.PendingInviteLobby != 0)                 // accepted an invite in Steam

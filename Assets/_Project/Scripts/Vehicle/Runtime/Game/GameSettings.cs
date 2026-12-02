@@ -63,7 +63,12 @@ namespace Breaker.Vehicle
             _loaded = true;
             // What has never been chosen stays as the machine has it now.
             MasterVolume = Mathf.Clamp01(PlayerPrefs.GetFloat("settings.volume", 1f));
-            Quality = Mathf.Clamp(PlayerPrefs.GetInt("settings.quality", QualitySettings.GetQualityLevel()), 0, Mathf.Max(0, QualitySettings.names.Length - 1));
+            // Never chosen: start at a level this machine can carry (by the memory on its graphics card), not at whatever the build shipped with.
+            int levels = Mathf.Max(1, QualitySettings.names.Length);
+            int fit = !PlayerPrefs.HasKey("settings.quality") && !Application.isEditor
+                ? (SystemInfo.graphicsMemorySize >= 7000 ? levels - 1 : SystemInfo.graphicsMemorySize >= 3500 ? Mathf.Min(levels - 1, levels / 2) : 0)
+                : QualitySettings.GetQualityLevel();
+            Quality = Mathf.Clamp(PlayerPrefs.GetInt("settings.quality", fit), 0, levels - 1);
             Fullscreen = PlayerPrefs.GetInt("settings.fullscreen", Screen.fullScreen ? 1 : 0) == 1;
             VSync = PlayerPrefs.GetInt("settings.vsync", QualitySettings.vSyncCount > 0 ? 1 : 0) == 1;
             MouseSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat("settings.mouse", 0.12f), 0.02f, 0.4f);

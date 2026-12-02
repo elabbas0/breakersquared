@@ -29,6 +29,7 @@ if ($token eq "") {
                  "https://api.github.com/repos/$repo/releases/assets/$id") == 0;
 }
 die "could not download $name from release $tag" . ($token eq "" ? " (if the repository is private, set GH_TOKEN)" : "") . "\n" unless $ok && -s $zip;
-system("tar", "-xf", $zip) == 0 or die "could not unpack $zip\n";
+my $wintar = ($ENV{SystemRoot} // "C:/Windows") . "/System32/tar.exe";      # Windows' own tar reads and writes zip; the tar that comes with Git does not
+(-x $wintar ? system($wintar, "-xf", $zip) : system("unzip", "-o", "-q", $zip)) == 0 or die "could not unpack $zip\n";
 unlink $zip;
 print "Sounds are in place. Let Unity import them, then rebuild the scenes from the Breaker menu.\n";

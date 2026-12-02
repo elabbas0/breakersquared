@@ -13,7 +13,7 @@ namespace Breaker.Vehicle
     /// on the cab roof from inside. The ground gets wet in under a minute and takes several to dry.
     /// <see cref="Wetness"/> is what the rest of the game reads: wet asphalt has a third less grip, wet dirt is
     /// slower and slides sooner, tyres do not howl on a wet road, and no dust rises from wet ground.</para>
-    /// One of these makes itself in any scene with a player in it. F6 starts or stops the rain by hand.
+    /// One of these makes itself in any scene with a player in it. In a developer build F6 starts or stops the rain by hand.
     /// </summary>
     public sealed class Weather : MonoBehaviour
     {
@@ -177,7 +177,7 @@ namespace Breaker.Vehicle
         {
             float dt = Time.deltaTime;
             Keyboard kb = Keyboard.current;
-            bool byHand = kb != null && kb.f6Key.wasPressedThisFrame;
+            bool byHand = BreakerBuild.Dev && kb != null && kb.f6Key.wasPressedThisFrame;
             if (byHand || Time.time >= _until)
             {
                 _raining = !_raining;

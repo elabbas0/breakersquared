@@ -178,18 +178,18 @@ namespace Breaker.Vehicle
         private bool Build()
         {
             _cabin = GetComponent<VehicleCabin>();
-            if (_cabin == null) { Debug.Log("[hands] no cabin on " + name); enabled = false; return false; }
+            if (_cabin == null) { BreakerLog.Dev("[hands] no cabin on " + name); enabled = false; return false; }
             _rig = _cabin.Rig != null ? _cabin.Rig : GetComponent<VehicleRig>();
             _vehicle = _cabin.Vehicle != null ? _cabin.Vehicle : GetComponent<VehicleController>();
             NetVehicle net = GetComponent<NetVehicle>();
             _seat = net != null ? net.DriverSeat : null;
-            if (_rig == null || _vehicle == null || _seat == null || !_rig.enabled) { Debug.Log($"[hands] {name}: off (rig {_rig != null}, vehicle {_vehicle != null}, seat {_seat != null}, rig on {_rig != null && _rig.enabled})"); enabled = false; return false; }
+            if (_rig == null || _vehicle == null || _seat == null || !_rig.enabled) { BreakerLog.Dev($"[hands] {name}: off (rig {_rig != null}, vehicle {_vehicle != null}, seat {_seat != null}, rig on {_rig != null && _rig.enabled})"); enabled = false; return false; }
             if (!_rig.Ready || _vehicle.Sim == null) return false;
             _wheel = _rig.Find("steering_wheel");
             Shader shader = Shader.Find("HDRP/Lit");
             if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
             if (shader == null) shader = Shader.Find("Standard");
-            if (_wheel == null || shader == null) { Debug.Log($"[hands] {name}: off (wheel bone {_wheel != null}, shader {shader != null})"); enabled = false; return false; }
+            if (_wheel == null || shader == null) { BreakerLog.Dev($"[hands] {name}: off (wheel bone {_wheel != null}, shader {shader != null})"); enabled = false; return false; }
 
             // The wheel's own directions, kept in the bone's space so they turn and ride with it. The bone is drawn at
             // cab · turn about the column · rest, so what is fixed in the bone is the cab's direction turned with the wheel.

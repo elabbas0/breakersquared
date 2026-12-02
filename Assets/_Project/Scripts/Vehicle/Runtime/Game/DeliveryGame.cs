@@ -140,6 +140,7 @@ namespace Breaker.Vehicle
                 if (v.GetComponent<VehicleFuel>() == null) v.gameObject.AddComponent<VehicleFuel>();
                 if (v.GetComponent<VehicleCargo>() == null) v.gameObject.AddComponent<VehicleCargo>();
                 if (v.GetComponent<VehicleWinch>() == null) v.gameObject.AddComponent<VehicleWinch>();
+                if (v.GetComponent<VehicleRecovery>() == null) v.gameObject.AddComponent<VehicleRecovery>();
             }
             if (GetComponent<JobHud>() == null) gameObject.AddComponent<JobHud>().Game = this;
         }
@@ -147,6 +148,16 @@ namespace Breaker.Vehicle
         public string SiteName(int i) => i >= 0 && i < _names.Length ? _names[i] : "";
         public Vector3 SiteAt(int i) => i >= 0 && i < _at.Length ? _at[i] : Vector3.zero;
         public bool SiteHasFuel(int i) => i >= 0 && i < _fuel.Length && _fuel[i];
+
+        /// <summary>Take money for something (a recovery, fuel, a repair). The account can go into the red: the work still has to be paid for.</summary>
+        public void Charge(int amount, string what)
+        {
+            if (amount <= 0) return;
+            Money -= amount;
+            PlayerPrefs.SetInt(Key("money"), Money);
+            PlayerPrefs.Save();
+            Say($"{what}   -{amount}", 5f);
+        }
 
         /// <summary>Has this yard been found?</summary>
         public bool Known(int i) => i >= 0 && i < _known.Length && _known[i];

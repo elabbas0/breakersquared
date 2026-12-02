@@ -24,7 +24,7 @@ namespace Breaker.Vehicle
             ["menu.maps"] = "CHOOSE A MAP", ["menu.no_maps"] = "NO MAPS ARE BUILT IN. BUILD ONE FROM BREAKER > MAPS.",
             ["menu.loading"] = "LOADING", ["menu.load_failed"] = "THAT MAP COULD NOT BE LOADED",
             ["menu.not_started"] = "NOT STARTED", ["menu.runs"] = "RUNS", ["menu.paid"] = "PAID", ["menu.test_ground"] = "TEST GROUND",
-            ["menu.paused"] = "PAUSED", ["menu.resume"] = "RESUME", ["menu.main_menu"] = "MAIN MENU", ["menu.online"] = "THE GAME GOES ON: YOU ARE PLAYING WITH SOMEONE",
+            ["menu.paused"] = "PAUSED", ["menu.recover"] = "RECOVER VEHICLE", ["menu.resume"] = "RESUME", ["menu.main_menu"] = "MAIN MENU", ["menu.online"] = "THE GAME GOES ON: YOU ARE PLAYING WITH SOMEONE",
             ["menu.hint"] = "UP / DOWN  SELECT      LEFT / RIGHT  CHANGE      ENTER  CHOOSE      ESC  BACK",
             ["set.volume"] = "MASTER VOLUME", ["set.quality"] = "GRAPHICS", ["set.fullscreen"] = "FULL SCREEN", ["set.vsync"] = "VSYNC",
             ["set.mouse"] = "MOUSE SENSITIVITY", ["set.fov"] = "FIELD OF VIEW", ["set.text"] = "TEXT SIZE", ["set.contrast"] = "HIGH CONTRAST",
@@ -106,6 +106,11 @@ namespace Breaker.Vehicle
             hint.style.left = 96f; hint.style.bottom = 26f;
             hint.style.letterSpacing = 1.5f;
             root.Add(hint);
+            Label version = Text(BreakerBuild.Version.ToUpperInvariant(), 11f, UiTheme.Dim, true);
+            version.style.position = Position.Absolute;
+            version.style.right = 40f; version.style.bottom = 26f;
+            version.style.letterSpacing = 2f;
+            root.Add(version);
             return host;
         }
 
