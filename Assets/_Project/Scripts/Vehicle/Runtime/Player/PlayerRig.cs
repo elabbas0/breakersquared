@@ -123,6 +123,11 @@ namespace Breaker.Vehicle
 
         private void Take(NetVehicle v, int seat, bool enter)
         {
+            if (enter && seat == 0 && !Breaker.Vehicle.CrewKeys.CanDrive(v))
+            {
+                Subtitle.Say(Breaker.Vehicle.CrewKeys.Mine == null ? "No keys. They are on the board in the hut." : "Not my keys.", 3f);
+                return;
+            }
             if (NetSession.Instance != null) NetSession.Instance.RequestSeat(v, seat, enter);
             else v.SetSeat(seat, enter ? 0 : -1);
         }

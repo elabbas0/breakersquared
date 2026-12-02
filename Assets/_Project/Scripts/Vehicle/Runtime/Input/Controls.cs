@@ -100,6 +100,7 @@ namespace Breaker.Vehicle
         public static readonly Control WinchHook = Add(OnFoot, "winch_hook", "WINCH: HOOK / LET GO", "r");
         public static readonly Control WinchIn = Add(OnFoot, "winch_in", "WINCH: WIND IN", "u");
         public static readonly Control WinchOut = Add(OnFoot, "winch_out", "WINCH: PAY OUT", "y");
+        public static readonly Control Fob = Add(OnFoot, "fob", "FIND MY VEHICLE", "0");
 
         static Controls()
         {

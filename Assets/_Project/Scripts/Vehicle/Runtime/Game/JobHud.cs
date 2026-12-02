@@ -25,7 +25,8 @@ namespace Breaker.Vehicle
 
         private BreakerHud _hud;
         private VisualElement _layer, _panel, _offersBox, _offerRows, _progress, _progressFill, _fuelFill, _keys, _toastBox, _tape;
-        private Label _stats, _main, _sub, _fuelText, _offersTitle, _toast, _bearing, _crew, _spoken;
+        private Label _stats, _main, _sub, _fuelText, _offersTitle, _toast, _bearing, _crew, _spoken, _tag;
+        private Camera _camera;
         private readonly List<VisualElement> _marks = new List<VisualElement>();
         private readonly List<float> _markAt = new List<float>();
         private readonly List<VisualElement> _pips = new List<VisualElement>();
@@ -207,6 +208,15 @@ namespace Breaker.Vehicle
             _toast.style.paddingLeft = 16f; _toast.style.paddingRight = 16f; _toast.style.paddingTop = 7f; _toast.style.paddingBottom = 7f;
             _toastBox.Add(_toast);
             _layer.Add(_toastBox);
+
+            // Over the vehicle whose keys you hold, for a while after you take them or press the fob.
+            _tag = MenuUi.Text("", 12f, MenuUi.Dark, true);
+            _tag.style.position = Position.Absolute;
+            _tag.style.letterSpacing = 2f;
+            _tag.style.backgroundColor = UiTheme.Warn;
+            _tag.style.paddingLeft = 8f; _tag.style.paddingRight = 8f; _tag.style.paddingTop = 3f; _tag.style.paddingBottom = 3f;
+            _tag.style.display = DisplayStyle.None;
+            _layer.Add(_tag);
 
             // What is said out loud, written across the bottom.
             _spoken = MenuUi.Text("", 17f, UiTheme.Ink, false);
@@ -394,6 +404,24 @@ namespace Breaker.Vehicle
             }
             _spoken.style.display = Subtitle.Showing ? DisplayStyle.Flex : DisplayStyle.None;
             if (Subtitle.Showing && _spoken.text != Subtitle.Text) _spoken.text = Subtitle.Text;
+
+            if (_camera == null) _camera = Camera.main;
+            NetVehicle mine = CrewKeys.Mine;
+            bool tagged = mine != null && _camera != null && Time.time < CrewKeys.TagUntil && Game.Truck != mine.Vehicle;
+            if (tagged)
+            {
+                Vector3 over = mine.transform.position + Vector3.up * 3.7f;
+                tagged = Vector3.Dot(over - _camera.transform.position, _camera.transform.forward) > 1f;
+                if (tagged)
+                {
+                    Vector2 at = RuntimePanelUtils.CameraTransformWorldToPanel(root.panel, over, _camera);
+                    string words = (CrewKeys.Scout ? "YOUR SCOUT  ·  " : "YOUR TRUCK  ·  ") + mine.DisplayName.ToUpperInvariant();
+                    if (_tag.text != words) _tag.text = words;
+                    _tag.style.left = at.x - 70f;
+                    _tag.style.top = at.y;
+                }
+            }
+            _tag.style.display = tagged ? DisplayStyle.Flex : DisplayStyle.None;
 
             bool news = Time.time < Game.NoteUntil && !string.IsNullOrEmpty(Game.Note);
             _toastBox.style.display = news ? DisplayStyle.Flex : DisplayStyle.None;

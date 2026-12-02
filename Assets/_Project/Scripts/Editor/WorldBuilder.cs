@@ -65,6 +65,7 @@ namespace Breaker.EditorTools
             {
                 if (demo) WorldPlan.ConfigureDemo(); else WorldPlan.ConfigureWorld();
                 _keptMeshes = 0;
+                _hutPlaces = null;
                 Plan = WorldPlan.Generate(seed, (what, done) => EditorUtility.DisplayProgressBar("breaker²", "World: " + what, 0.25f * done));
                 return BuildScene(MapScenePath(MapName), true);
             }
@@ -95,6 +96,18 @@ namespace Breaker.EditorTools
             GameObject spawns = GameObject.Find("SpawnPoints");
             WorldPlan.Site depot = Plan.Sites[0];
             if (spawns != null) spawns.transform.position += new Vector3(depot.X, WorldY(depot.Y), depot.Z);
+            // With a hut at the depot, the day starts inside it: every spawn point is a place by its table.
+            if (spawns != null && _hutPlaces != null)
+            {
+                int k = 0;
+                foreach (Transform point in spawns.transform)
+                {
+                    point.SetPositionAndRotation(_hutPlaces[k % _hutPlaces.Length], _hutFacing[k % _hutPlaces.Length]);
+                    k++;
+                }
+                GameObject player = GameObject.Find("Player");
+                if (player != null) player.transform.SetPositionAndRotation(_hutPlaces[0], _hutFacing[0]);
+            }
             if (Camera.main != null)
             {
                 Camera.main.farClipPlane = Mathf.Min(9000f, WorldPlan.Size * 1.5f);
@@ -393,6 +406,13 @@ namespace Breaker.EditorTools
             Vector3 board = at + plan * new Vector3(-8.5f, 0f, -7f);
             board.y = WorldY(Plan.HeightAt(board.x, board.z));
             NoticeBoard(t, "Board_" + index, board, plan * Vector3.right, sheets);
+            // The depot has the truckers' hut: tea, the stove, and the key board. It stands on the right of the yard, door to the yard.
+            if (index == 0)
+            {
+                Vector3 hut = at + plan * new Vector3(24f, 0f, 7f);
+                hut.y = WorldY(Plan.HeightAt(hut.x, hut.z));
+                BuildHut(t, hut, plan * Quaternion.Euler(0f, 90f, 0f), s);
+            }
         }
     }
 }

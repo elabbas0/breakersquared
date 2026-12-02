@@ -27,3 +27,15 @@ Items marked *needs you* cannot be done from code alone.
   waiting (parking brake held, no gear), with the driver's line as a subtitle; Pause ▸ Start without the others.
 - Limits: the link still carries **two players** (host + one guest). Join codes, invites and relay need the
   network backend of week 4 (your Epic Developer Portal setup). Never tested over a real connection.
+
+## Week 4 — the hut, the keys, whose vehicle is whose
+- Written: a walk-in truckers' hut at the depot (stove, table, benches, mugs, window, key board), built by the map
+  builder; everyone spawns by its table. Keys on the board (`KeyBoard`, `CrewKeys`): the ring you take is your
+  vehicle and your role; only its key holder can drive it, anyone can ride. Taking keys or pressing the fob key
+  flashes the vehicle's hazards and main beam three times and shows `YOUR TRUCK · NAME` over it for 20 s.
+  A general look-and-press-E interaction for things in the world (`WorldUse`).
+- Needs you: rebuild the demo map (`Breaker ▸ Maps ▸ Demo 3 km`) so the hut exists, then `perl tools/assets/pack_demo.pl`.
+- Not done: sitting, sipping and refilling tea, clinking mugs, the stove and radio sounds, arriving through the door,
+  frost and breath, the cold start, keys shown to the other player, the navigator role for a fourth player.
+- **Blocked on you:** the Epic Online Services transport (join codes, relay). It needs your Epic Developer Portal
+  account and product ids, and the EOS SDK, whose licence you have to accept. Until then joining is by address.
