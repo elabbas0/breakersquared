@@ -140,9 +140,11 @@ Everyone starts **inside the truckers' hut at the depot** (§4.0), not next to a
 the story:
 
 1. After Marta's call, each player takes **their keys from the key board** by the hut door. The hooks are labelled
-   `BANZ`, `FORILLA` and `GROG` (a second FORILLA with 3–4 players). Whatever you take is your role: the scout keys
-   make you the scout. A key ring you hold gets a tag in your colour, so everyone can see who took what. One set per
-   player; others can still ride as passengers.
+   `BANZ`, `FORILLA` and `GROG`. **All three vehicles are there from the start.** Whatever you take is your role: the
+   scout keys make you the scout. A key ring you hold gets a tag in your colour, so everyone can see who took what.
+   With **4 players and 3 vehicles**, the fourth player takes no keys and rides along as the **navigator**: phone and
+   walkie in hand, plants stakes, runs the winch and guides a driver over rocks from outside (hand signals and the
+   radio). That role is as useful as a driver's, which is why the crew is capped at 4.
 2. **Taking the keys "unlocks" the vehicle from the remote fob.** Out in the frozen yard, your vehicle flashes its
    indicators and main beam three times and chirps its horn, using `VehicleElectrics`' flasher (already modelled, so
    cheap and right). You see it through the hut window, or you hear it outside.
@@ -157,18 +159,28 @@ vehicle** or anywhere within 150 m. It also helps after a long walk.
 **Late joiners** spawn in the hut with a mug of tea already poured, their keys still on the hook, and a text from the
 host's game: *"YOUR MATE'S OUT ALREADY. KEYS ON THE BOARD. M"*.
 
-### 3.4 Networking backend (decision needed)
+### 3.4 Networking backend (decided: free, Epic Online Services)
 
-Steam P2P needs a real Steam app id, and itch.io players may not have Steam. Options:
+**Epic Online Services (EOS)**: free with no revenue share, works on any store (itch.io, Game Jolt, Steam), and
+needs **no Epic account for players**.
 
-| Option | Join flow | Cost | Note |
-|---|---|---|---|
-| Steam only | invite | $100 app fee | Itch players who do not own the game on Steam cannot use it. Fine later for the Steam demo |
-| **Epic Online Services P2P** (recommended for itch) | 6-letter join code | free | NAT punch-through + relay, no store needed, works for itch and Game Jolt |
-| Direct IP (keep) | IP + port 27777 | free | LAN or with port forwarding: keep as "advanced" |
+| Piece | What it gives us |
+|---|---|
+| **EOS Connect, Device ID login** | An anonymous player identity, made on first launch with no sign-up. The display name is typed once in Settings |
+| **EOS Lobbies** | The host's session is a lobby with a **6-letter join code** attribute (`HAUL42`), max 4 members; friends join by code |
+| **EOS P2P** | NAT punch-through with **free Epic relay fallback**, so it works behind home routers without port forwarding |
+| Direct IP (kept) | LAN or port-forwarded play, the existing `UdpTransport`; also the offline fallback |
 
-Plan: add an EOS transport behind the existing transport interface, next to `UdpTransport` and `SteamTransport`.
-itch builds use EOS + direct; Steam builds use Steam + direct.
+- **Integration:** the official EOS C# SDK, wrapped by an `EosTransport` behind the existing transport interface
+  (next to `UdpTransport` and `SteamTransport`). The free, open-source PlayEveryWare EOS plugin can do the native
+  plumbing if wrapping the SDK by hand turns out to be fiddly.
+- **One backend everywhere:** itch and Steam copies both use EOS, which gives **crossplay between itch and Steam
+  players** for free. On Steam, the Steam overlay "invite" just sends the EOS join code.
+- **Voice** does not use EOS RTC. It runs over our own pipeline on the P2P link (§4.5), because it needs our radio and
+  phone filters.
+- **Your one-time setup:** create a free Epic Developer Portal account, an organisation and the "breaker²"
+  product, then put the product, sandbox, deployment and client ids in a git-ignored `EosConfig` asset (a template is
+  committed). CI gets them as secrets.
 
 ### 3.5 Network correctness before release
 
@@ -206,7 +218,7 @@ The game does not start with a call. It starts with a quiet minute:
 4. **Co-op:** players sit at the same table, facing each other, each with a mug (they arrive one by one while the
    host waits, §3.2). You see each other sip. Bring
    the mugs together for a **clink** (both raise within 0.6 m: a ceramic clink and a small shared moment; Steam
-   achievement later). If the face-to-face voice option is on (§9), you can talk here, or else you text and gesture.
+   achievement later). Proximity chat works here, as you would expect at a table (§4.5).
 5. **The phone rings** on its own clock. Solo: after the player has sipped twice, or after about 45 s, whichever is
    first. Co-op: about 20 s after the last expected player has walked in (§3.2), on every player's phone. Players who
    went out to warm their engines take the call wherever they are. You can answer sitting down, mug in one hand and phone in the other. Marta knows
@@ -263,9 +275,10 @@ continues on the map with repeatable contracts.
 
 ### 4.3 Money that means something
 
-Spend contract pay on: fuel at the pumps, *Recover vehicle*, repairing damaged parts (`VehicleParts`), and
-**unlocking GROG** (the heavy 8×8) for the optional heavy bridge-section run. Keep it small: three to five things
-to buy, so it stays a demo.
+Spend contract pay on: fuel at the pumps, *Recover vehicle*, repairing damaged parts (`VehicleParts`), tyre
+repair kits and a better winch strap. **Nothing is locked:** all three vehicles are usable from the first minute,
+and GROG (the heavy 8×8) is simply the strongest and slowest choice for the bridge section. Keep it small, three to
+five things to buy, so it stays a demo.
 
 ### 4.4 Explaining the goal: a call on your mobile (replaces "only the notice boards say how")
 
@@ -351,19 +364,9 @@ BEFORE DARK. M
   - **When there is no coverage:** quick texts (`STUCK`, `ON MY WAY`, `ROUTE STAKED`, `NEED A WINCH`, `AT THE
     WASHOUT`) are queued and sent the moment you get a bar. They carry your position, which shows on the receiver's
     compass as a pip with distance. With no coverage at all, you are on your own, which is the point.
-  - **Up close:** inside 30 m, a call still works but is not needed if face-to-face voice is enabled (§9). Otherwise
-    the phone is the only voice, as in the original design (proximity voice off).
-- **Voice tech** (the M7 voice pipeline, brought forward and simplified):
-  - The microphone is captured with Unity `Microphone` at 16 kHz mono, encoded with **Opus via Concentus** (a pure C# port of Opus,
-    permissive licence, works in IL2CPP) in 20 ms frames at 12 kbps (phone quality is the goal, which keeps bandwidth tiny).
-  - Frames are sent over the existing `NetSession` link on the unreliable channel, so they work on EOS, Steam and
-    direct UDP alike. A 60 ms jitter buffer on the receiver.
-  - **Open mic while in a call**, with voice-activity detection and a mute key (`M`). Push-to-talk is an option in
-    Settings.
-  - **Signal applies on the receiver**, from both players' bars (sent with the frames): frame drops (packet-loss
-    concealment gives the authentic "underwater" garble), bit-crush, and the mobile band-pass + codec filter
-    (`RadioDsp`). The `SignalModel` is pure C# and gets EditMode tests (same input, same bars on both machines).
-  - Settings ▸ Audio: input device, input level meter, mic test (hear yourself through the phone filter).
+  - **Up close** you would just talk (proximity chat), and for a few kilometres with line of sight the walkie is
+    quicker (§4.5). The phone is for when you are far apart **and** both have coverage.
+- **Voice tech:** one pipeline for proximity chat, the walkie-talkie and phone calls (§4.5).
 - The host's game drives the story calls and texts (cue id + start time over the existing `NetSession` messages).
   Each player's signal, and so their audio breakup, is computed on their own machine.
 
@@ -377,7 +380,8 @@ At key moments Marta (or the sawmill foreman) **rings briefly** (≤ 10 s) or te
 When the phone is put away, calls ring (answer or decline) and texts beep once with the screen-edge icon. Nothing
 interrupts driving.
 
-The **cab CB** stays for later (M7) and for convoy chatter. It is not needed for the demo goal.
+Between players, convoy chatter goes over the **walkie-talkies** (§4.5). Marta is on the phone because she is far away
+in the village; once you are within walkie range of the village near the end, she answers on channel 9 too.
 
 #### What stays on screen
 - **Objective line** under the compass, worded like Marta's text ("STAKE THE TRACKS FROM THE MAST"), shown for a few
@@ -391,13 +395,62 @@ The **cab CB** stays for later (M7) and for convoy chatter. It is not needed for
 #### Voice production (cheap and doable solo)
 - About **38 voice lines** for the demo: the driver's "can't go alone" lines ≈ 8, the radio weather report in the hut ≈ 3, the first call ≈ 12 lines (including the "ask again" version), the
   voicemail ≈ 2, short stage and help calls ≈ 6, the village ending ≈ 5. Texts are written, not voiced (≈ 20).
-- Record real people: a friend or a voice actor from Casting Call Club or Fiverr (≈ $100–300 for this length). Record
-  in one session with the script, then clean it up and run it through the mobile filter **at runtime**, so dry takes
-  can be reused for other channels later.
+- **Cast (decided: you + AI):** **you** record the driver's own lines ("I can't go alone…") and the sawmill foreman,
+  in one session with the script, on any decent USB mic in a quiet, soft room (duvet trick), at 48 kHz/24-bit.
+  **AI voices** play Marta and the radio weather announcer.
+  - The tool must allow **commercial use** of its output. ElevenLabs grants it from its first paid tier, and some
+    local open-source TTS (Piper) is free, though each voice model carries its own licence to check. Avoid tools whose
+    licence is non-commercial (for example Coqui XTTS's CPML).
+  - **Disclosure:** itch.io asks for AI-generated content to be tagged on the page, and Steam has an AI-content
+    disclosure in its submission form. We will tick both and say what it was used for (two character voices).
+  - All takes are stored **dry**. The phone, walkie and radio filters are applied **at runtime**, so a line can move
+    between channels without re-recording.
 - Keep all lines in a `DialogueLines` table (id, speaker, text, clip, channel = call/voicemail/text), so
   subtitles, the phone's texts and notes, and localisation come from one place.
 - Placeholder until recorded: subtitles with a filtered mumble/beep under them, so the system can be built and
   tested before any recording exists.
+
+### 4.5 Talking to each other: proximity, walkie-talkie, phone
+
+Three ways to talk, each with its own physics, and the gaps between them are part of the game. This is where the
+title comes from ("breaker, breaker" is how you open a channel).
+
+| | **Proximity** | **Walkie-talkie** ("breaker, breaker") | **Phone** (Kestrel 33) |
+|---|---|---|---|
+| How | Just speak (open mic with voice detection; push-to-talk option) | Hold **V** (gamepad: LB + d-pad ↑) to transmit | Call from Contacts; open line while the call lasts |
+| Who hears | Anyone near you, in 3D | Everyone on the same channel (1–9, crew default 9) | Only the person called |
+| Range | ≈ 25 m outdoors, fading with distance | Handheld ≈ 1.5 km, the **cab set with roof antenna** ≈ 5 km, both **line of sight**: hills and dense forest eat it | Unlimited, but **only with coverage** from the mast at both ends |
+| Works in a valley? | Yes | Only with line of sight between the two radios | No (no bars) |
+| Sound | Natural, 3D; muffled through cab doors and hut walls (occlusion rays → low-pass); engine noise masks it | Band-passed, gritty, a static bed that rises with distance, dropouts and finally nothing; squelch click on and off, a roger beep (optional) | Narrow band and codec warble; break-up with low bars; drops after 3 s without signal |
+| Duplex | Full | **Half**: one talker per channel at a time; two keying at once gives a heterodyne squeal and neither gets through | Full |
+
+**What it changes in play.** The scout on a ridge 3 km away talks to the trucker over the cab sets. When the truck
+drops into the river valley, the walkie fades out, but the scout might still reach them by phone if both have bars,
+or not. The navigator climbs a rise to get line of sight. Standing next to a mate, you also **hear their walkie's
+speaker** as they hear yours, like real radios.
+
+**The radios as objects.** A handheld clipped to the jacket (raised to the mouth while transmitting: the animation
+stream, §6A) and a **cab-mounted set** in each vehicle with a coiled handset. The channel knob is an interaction
+point; the handheld channel is on its top knob.
+
+**One voice pipeline for all three:**
+- **Capture:** Unity `Microphone`, 16 kHz mono, **Opus via Concentus** (a pure C# port of Opus, permissive licence,
+  IL2CPP-safe), 20 ms frames at about 16 kbps.
+- **Transport:** each frame carries a small header with its *channel*: proximity, radio channel 1–9 with
+  handheld/cab flag, or phone call id. It goes over the EOS P2P / direct link on the unreliable channel, with a 60 ms
+  jitter buffer on the receiver.
+- **Receiver decides what you hear,** from the sender's position, the channel and both ends' state:
+  - proximity → 3D `AudioSource` at the speaker's head, with occlusion and distance attenuation;
+  - radio → `SignalModel` (distance + terrain knife-edge loss along the path, antenna heights) → `RadioDsp` (band-pass,
+    saturation, static bed, gated dropouts, squelch tail), played from *your* radio (hand or cab speaker);
+  - phone → coverage bars at both ends → the mobile filter and frame drops, played at your ear.
+- `SignalModel` and `RadioDsp` are **pure C#** with EditMode tests: the same geometry gives the same signal on every
+  machine, the filter has the right frequency response, and static rises monotonically with path loss.
+- **Settings ▸ Voice:** input device, input level meter, voice detection threshold or push-to-talk for proximity,
+  the walkie key, mic test ("hear yourself on the radio").
+- **Bandwidth:** about 2 kB/s per talking player, fine for 4 players over the EOS relay.
+
+This pulls most of M7 (walkie-talkie) into the demo, which is right for a game named after a radio call.
 
 ---
 
@@ -484,8 +537,8 @@ scripted modelling (it is the strength of the pipeline) and add a **scripted tex
 8. **Cargo:** replace the primitive cargo pieces (`VehicleCargo.Piece`) with modelled props: fuel drums, a pallet
    with crates, a bridge section, timber, a medical crate. They can be scripted in Blender too.
 
-**Quality bar:** one hero texture set done by hand (Substance Painter or Blender texture painting) on FORILLA, as the
-reference the scripted bake has to match for GROG and BANZ.
+**Quality bar:** one hero texture set finished by hand in **Blender texture painting** (free) on FORILLA, as the
+reference the scripted bake has to match for GROG and BANZ. Fully scripted is the default; no paid tools needed.
 
 ---
 
@@ -634,6 +687,13 @@ Claude cannot open Unity, so quality is checked in four ways:
 
 ## 7. Phase 6: Store page, playtest, launch (weeks 10–12)
 
+**Price (decided):** the **demo is free**; the full game is planned at **$5**.
+- itch.io: the demo is free with a "follow" and devlog. The full game is "$5 or more" (pay-what-you-want above $5),
+  and the demo page links to it.
+- Steam (later): a $5 base price with Steam's recommended regional pricing, and the free demo as a separate demo app.
+  The $100 Steam Direct fee is recouped after roughly 30 sales.
+- Saves carry over from the demo to the full game (same save format and folder), so demo progress is kept.
+
 - **Closed playtest** (5–10 people, itch restricted page or Steam Playtest): watch where they get stuck in stage 1
   and how long the demo takes. Add a crash/feedback form link in the pause menu.
 - **Store assets:** capsule and cover art (630×500 for itch, 920×430 for Steam), 6–8 screenshots from the dressed
@@ -657,24 +717,32 @@ Character animation runs alongside these weeks as its own stream (see the table 
 | 3 | Menu flow (host/join, codes, invites), crew session state for up to 4 | Mud outlines + edge feathering |
 | 4 | Hut opening (sit, sip, refill, clink, phone rings), crew waiting counter + door arrivals, drive lock + driver lines, key board + fob flash, EOS transport | Water, puddles, track decals; hut interior + mug/kettle/stove props |
 | 5 | Contract stages, stakes, mobile phone (calls, texts, notes, phone filter, subtitles, signal from the mast) | Blender UV + bake pipeline; write the call script and texts |
-| 6 | Player-to-player calls (mic, Opus, jitter buffer, signal break-up), results card, money uses, solo vehicle switching | FORILLA hero textures |
-| 7 | First-time tips, Recover vehicle, cold start (glow plugs, coolant temperature, frosted glass) | GROG + BANZ textures, interior; record the voice lines; company logo + livery |
-| 8 | Two-PC network test week (three-way call, texts, quick texts, player-to-player calls) | Cargo props, driver textures; phone model + hand pose |
+| 6 | Voice pipeline: proximity chat, walkie-talkies (handheld + cab set, channels, half-duplex), player-to-player phone calls; `SignalModel` + `RadioDsp`; results card, money uses, solo vehicle switching | FORILLA hero textures |
+| 7 | First-time tips, Recover vehicle, cold start (glow plugs, coolant temperature, frosted glass) | GROG + BANZ textures, interior; record your lines, generate the AI lines; company logo + livery |
+| 8 | Two-PC (ideally four-PC) network test week over EOS: join codes, relay, three-way call, walkie range and doubling, proximity occlusion | Cargo props, driver textures; phone model + hand pose |
 | 9 | Bug fixing | Set dressing, lighting pass |
 | 10 | Performance + presets | Screenshots, trailer capture |
 | 11 | Closed playtest + fixes | Store page, press kit |
 | 12 | Release candidate → itch.io | Launch posts |
 
-## 9. Decisions needed from you
+## 9. Decisions
 
-1. **Network backend for itch:** EOS (recommended), Steam app now ($100), or LAN/IP only for the first itch release?
-2. **Player count:** the crew counter shows up to 4 (`1/4`). Is four the confirmed cap for the demo? (Testing
-   focuses on 2; 3–4 then mainly needs more seats, spawns and vehicles: a second FORILLA, or riding as passengers.)
-3. **Scope check:** is GROG in the demo as an unlock, or saved for later?
-4. **Texturing:** fully scripted bake, or buy Substance Painter (~$20/month) for the hero pass?
-5. **Price:** a free demo, then a paid early access later?
-6. **Voice:** record friends, hire a voice actor (≈ $100–300), or start with subtitles and placeholder sound only?
-7. **Face-to-face voice:** allow normal voice chat within a few metres (in the hut and when standing together), or
-   keep the original rule of no proximity voice, so the phone (and later the walkie-talkie) is the only voice?
-8. ~~**Mocap base layer**~~ **Decided (yes):** the animation stream uses the free CMU motion-capture database as a
-   base layer under the procedural motion, retargeted and cleaned by script (§6A.3).
+All settled (Dec 2026):
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Network backend | **Epic Online Services** (free): Device ID login, lobbies with join codes, P2P with relay; direct IP kept (§3.4) |
+| 2 | Player count | **Up to 4.** Three vehicles plus a navigator role for the fourth player (§3.3) |
+| 3 | GROG | **All vehicles available from the start**; money buys fuel, repairs and gear instead (§4.3) |
+| 4 | Texturing | **Scripted Blender bake**, hero pass in Blender texture painting; no paid tools (§6) |
+| 5 | Price | **Free demo**; full game planned at **$5** (§7) |
+| 6 | Voice | **You + AI voices**, with a commercially licensed AI tool and the AI disclosure on itch and Steam (§4.4) |
+| 7 | Talking | **Proximity chat + walkie-talkies + Nokia-style phones**, one voice pipeline (§4.5) |
+| 8 | Mocap base | **Yes**: CMU motion-capture database under the procedural motion (§6A.3) |
+
+**Your to-dos** (the parts only you can do):
+1. Create the Epic Developer Portal account and product, and send me nothing but a "done": the ids go in the
+   git-ignored `EosConfig` and the CI secrets.
+2. Record your voice lines when the script is ready (week 7).
+3. Choose and pay for the AI voice tool if you pick a paid one (≈ $5–22 for one month is enough).
+4. A 2-minute screen recording of the animation checklist route at each animation milestone (§6A.6).
