@@ -131,5 +131,5 @@ What came back from play, in order, and what was settled:
 - [x] Looking ahead with the phone out: its top is at the bottom of the view, nothing else changes.
 - [x] Looking down at it: the whole handset with its keypad, and the home page can be read.
 - [x] From the side, standing and walking: held in front of the chest, forearm up, elbow down.
-- [ ] The last few centimetres lower (after the side pictures) have not been looked at again.
+- [x] The last few centimetres lower: looked at again, from above and from the side.
 - [ ] In the cab: where it sits against the wheel and the dashboard has not been looked at.
