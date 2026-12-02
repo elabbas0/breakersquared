@@ -75,7 +75,7 @@ namespace Breaker.Vehicle
         public static readonly Control HighBeam = Add(Cab, "high_beam", "MAIN BEAM", "j");
         public static readonly Control Fog = Add(Cab, "fog", "FOG LAMPS", "n");
         public static readonly Control DriveLamps = Add(Cab, "drive_lamps", "DRIVING LAMPS", "m");
-        public static readonly Control Search = Add(Cab, "search", "SEARCH LAMP", "p");
+        public static readonly Control Search = Add(Cab, "search", "SEARCH LAMP", "semicolon");
         public static readonly Control Dome = Add(Cab, "dome", "CAB LIGHT", "o");
         public static readonly Control Hazard = Add(Cab, "hazard", "HAZARD LIGHTS", "b");
         public static readonly Control TurnLeft = Add(Cab, "turn_left", "INDICATE LEFT", "z");
@@ -101,6 +101,8 @@ namespace Breaker.Vehicle
         public static readonly Control WinchIn = Add(OnFoot, "winch_in", "WINCH: WIND IN", "u");
         public static readonly Control WinchOut = Add(OnFoot, "winch_out", "WINCH: PAY OUT", "y");
         public static readonly Control Fob = Add(OnFoot, "fob", "FIND MY VEHICLE", "0");
+        public static readonly Control PhoneKey = Add(OnFoot, "phone", "PHONE: TAKE OUT / ANSWER", "p");
+        public static readonly Control Stake = Add(OnFoot, "stake", "PLACE A ROUTE STAKE", "7");
 
         static Controls()
         {

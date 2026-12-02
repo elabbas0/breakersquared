@@ -1,0 +1,232 @@
+using System.Collections.Generic;
+using Breaker.Net;
+using UnityEngine;
+
+namespace Breaker.Vehicle
+{
+    /// <summary>
+    /// A bridge the storm took a span out of. The piers stand; the missing span is put back when the bridge section
+    /// has been brought to the washout (<see cref="StoryDirector"/> calls <see cref="Repair"/>).
+    /// </summary>
+    public sealed class StoryBridge : MonoBehaviour
+    {
+        [Tooltip("The missing span: its deck, rails and what makes them solid. Off until the bridge is repaired.")]
+        public GameObject Span;
+
+        public bool Repaired => Span == null || Span.activeSelf;
+
+        public void Break() { if (Span != null) Span.SetActive(false); }
+        public void Repair() { if (Span != null) Span.SetActive(true); }
+    }
+
+    /// <summary>
+    /// A stake the scout has driven in beside a track: "this way holds a truck". It is the scout's word, left in
+    /// the ground for whoever comes after with the load. Placed from the scout car with the stake key; twelve to a car.
+    /// </summary>
+    public sealed class RouteStake : MonoBehaviour
+    {
+        public static readonly List<RouteStake> All = new List<RouteStake>();
+        private void OnEnable() => All.Add(this);
+        private void OnDisable() => All.Remove(this);
+
+        public static RouteStake Plant(Vector3 at)
+        {
+            var root = new GameObject("RouteStake");
+            root.transform.position = at;
+            GameObject post = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(post.GetComponent<Collider>());
+            post.transform.SetParent(root.transform, false);
+            post.transform.localPosition = new Vector3(0f, 0.75f, 0f);
+            post.transform.localScale = new Vector3(0.05f, 0.75f, 0.05f);
+            GameObject flag = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(flag.GetComponent<Collider>());
+            flag.transform.SetParent(root.transform, false);
+            flag.transform.localPosition = new Vector3(0.11f, 1.36f, 0f);
+            flag.transform.localScale = new Vector3(0.22f, 0.15f, 0.012f);
+            Renderer cloth = flag.GetComponent<Renderer>();
+            cloth.material.color = new Color(0.95f, 0.38f, 0.05f);
+            if (cloth.material.HasProperty("_BaseColor")) cloth.material.SetColor("_BaseColor", new Color(0.95f, 0.38f, 0.05f));
+            Renderer wood = post.GetComponent<Renderer>();
+            if (wood.material.HasProperty("_BaseColor")) wood.material.SetColor("_BaseColor", new Color(0.55f, 0.45f, 0.30f));
+            return root.AddComponent<RouteStake>();
+        }
+    }
+
+    /// <summary>
+    /// The story of the demo, day by day. It owns what the crew is asked to do next, rings the phone to say so,
+    /// writes the list into the phone's notes, puts the loads the story needs on offer in the right yards, and
+    /// notices when each stage is done. Progress is kept per map and resumed.
+    /// <para><b>Day 1, "The village is cut off":</b> (1) get up to the radio mast, from where the washout and every
+    /// yard can be seen; (2) bring the bridge section from the sawmill to the washout, which puts the span back;
+    /// (3) fuel drums and the clinic box from the depot to the village. Days 2 and 3 are not written yet.</para>
+    /// In a session of two the host's game runs the story; the guest's follows its stage.
+    /// </summary>
+    public sealed class StoryDirector : MonoBehaviour
+    {
+        public enum Stage { Hut, Mast, Section, Supply, DayDone }
+
+        public static StoryDirector Instance { get; private set; }
+        public Stage Now { get; private set; } = Stage.Hut;
+        /// <summary>What there is to do now, in a line, for under the compass.</summary>
+        public string Objective { get; private set; } = "";
+        public float ObjectiveUntil { get; private set; }
+
+        private DeliveryGame _game;
+        private Phone _phone;
+        private StoryBridge _bridge;
+        private int _mast = -1, _sawmill = -1, _washout = -1, _village = -1;
+        private float _started;
+        private bool _called, _drums, _box;
+        private int _stakes = 12;
+        private static readonly CargoType Section = new CargoType("BRIDGE SECTION", 6200f, 2.2f, CargoShape.Beams, new Color(0.45f, 0.17f, 0.10f));
+        private static readonly CargoType Drums = new CargoType("FUEL DRUMS", 3800f, 1.6f, CargoShape.Drums, new Color(0.10f, 0.22f, 0.36f));
+        private static readonly CargoType Box = new CargoType("CLINIC BOX", 340f, 1.4f, CargoShape.SmallCrates, new Color(0.86f, 0.86f, 0.82f));
+
+        private string Key => $"breaker.{_game.MapName}.story";
+
+        private void Awake()
+        {
+            Instance = this;
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        private void Start()
+        {
+            _game = GetComponent<DeliveryGame>();
+            _phone = GetComponent<Phone>();
+            _bridge = FindFirstObjectByType<StoryBridge>();
+            _mast = _game.SiteIndex("RADIO MAST");
+            _sawmill = _game.SiteIndex("SAWMILL");
+            _washout = _game.SiteIndex("WASHOUT");
+            _village = _game.SiteIndex("VILLAGE");
+            if (_mast < 0 || _sawmill < 0 || _washout < 0 || _village < 0 || _phone == null) { enabled = false; return; }
+
+            Coverage.Mast = _game.SiteAt(_mast);
+            Coverage.HasMast = true;
+            Coverage.FullPower = false;
+            _game.StoryOffer = Offer;
+            _game.Delivered += Delivered;
+            _started = Time.time;
+
+            int saved = Mathf.Clamp(PlayerPrefs.GetInt(Key, 0), 0, (int)Stage.DayDone);
+            Now = (Stage)saved;
+            _drums = PlayerPrefs.GetInt(Key + ".drums", 0) == 1;
+            _box = PlayerPrefs.GetInt(Key + ".box", 0) == 1;
+            if (_bridge != null) { if (Now > Stage.Section) _bridge.Repair(); else _bridge.Break(); }
+            if (Now > Stage.Hut) { Notes(); Tell(); }
+        }
+
+        private void Save()
+        {
+            PlayerPrefs.SetInt(Key, (int)Now);
+            PlayerPrefs.SetInt(Key + ".drums", _drums ? 1 : 0);
+            PlayerPrefs.SetInt(Key + ".box", _box ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>The list as it stands in the phone's notes.</summary>
+        private void Notes()
+        {
+            _phone.SetNotes("MAST: SEE THE WAY", "SECTION TO WASHOUT", "DRUMS+BOX TO VILLAGE");
+            if (Now > Stage.Mast) _phone.Tick(0);
+            if (Now > Stage.Section) _phone.Tick(1);
+            if (Now > Stage.Supply) _phone.Tick(2);
+        }
+
+        private void Tell()
+        {
+            Objective = Now == Stage.Mast ? "GET UP TO THE RADIO MAST" : Now == Stage.Section ? "BRIDGE SECTION: SAWMILL TO THE WASHOUT"
+                      : Now == Stage.Supply ? "DRUMS AND THE CLINIC BOX: DEPOT TO THE VILLAGE" : Now == Stage.DayDone ? "DAY ONE DONE" : "";
+            ObjectiveUntil = Time.time + 9f;
+        }
+
+        private void Go(Stage next)
+        {
+            Now = next;
+            Notes();
+            Tell();
+            Save();
+        }
+
+        /// <summary>The loads the story needs, offered first in the yard they start from.</summary>
+        private DeliveryGame.Offer Offer(int site, string truck)
+        {
+            bool scout = truck.ToUpperInvariant().Contains("BANZ");
+            if (Now == Stage.Section && site == _sawmill && !scout) return new DeliveryGame.Offer { Cargo = Section, To = _washout, Pay = 2400 };
+            if (Now == Stage.Supply && site == 0)
+            {
+                if (!scout && !_drums) return new DeliveryGame.Offer { Cargo = Drums, To = _village, Pay = 1900 };
+                if (scout && !_box) return new DeliveryGame.Offer { Cargo = Box, To = _village, Pay = 900 };
+            }
+            return null;
+        }
+
+        private void Delivered(string what, int site)
+        {
+            if (Now == Stage.Section && what == Section.Name && site == _washout)
+            {
+                if (_bridge != null) _bridge.Repair();
+                Go(Stage.Supply);
+                _phone.Call("day1.bridge", "MARTA", () => _phone.Text(DialogueLines.Text("day1.supply")));
+            }
+            else if (Now == Stage.Supply && site == _village)
+            {
+                if (what == Drums.Name) _drums = true;
+                if (what == Box.Name) _box = true;
+                Save();
+                if (_drums && _box)
+                {
+                    Go(Stage.DayDone);
+                    _phone.Call("day1.end", "MARTA", () => _phone.Text(DialogueLines.Text("day1.done")));
+                }
+            }
+        }
+
+        private void Update()
+        {
+            NetSession net = NetSession.Instance;
+            if (net != null && net.Online && !net.IsHost) return;          // the host's game tells the story
+
+            switch (Now)
+            {
+                case Stage.Hut:
+                    // The phone rings on its own clock: once the crew is in and has had a moment with its tea.
+                    if (_called || (net != null && net.CrewHold) || Time.time < _started + (net != null && net.Online ? 20f : 28f)) break;
+                    _called = true;
+                    _phone.Call("day1.brief", "MARTA", () =>
+                    {
+                        _phone.Text(DialogueLines.Text("day1.list"));
+                        Go(Stage.Mast);
+                    });
+                    break;
+                case Stage.Mast:
+                    Vector3 here = _game.Here(), mast = _game.SiteAt(_mast);
+                    if ((here.x - mast.x) * (here.x - mast.x) + (here.z - mast.z) * (here.z - mast.z) < 32f * 32f)
+                    {
+                        Go(Stage.Section);
+                        _phone.Call("day1.mast", "MARTA", () => _phone.Text(DialogueLines.Text("day1.section")));
+                    }
+                    break;
+            }
+
+            // The scout's stakes: from the scout car, beside the track, while there are any left.
+            if (Controls.Stake.Pressed && _game.Truck != null && _game.TruckName.ToUpperInvariant().Contains("BANZ"))
+            {
+                if (_stakes <= 0) Subtitle.Say("Out of stakes.", 2.5f);
+                else
+                {
+                    Transform car = _game.Truck.transform;
+                    Vector3 at = car.position + car.right * 2.4f;
+                    if (Physics.Raycast(at + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 8f, _game.Truck.GroundMask, QueryTriggerInteraction.Ignore)) at = hit.point;
+                    RouteStake.Plant(at);
+                    _stakes--;
+                    Subtitle.Say($"Stake in. {_stakes} left.", 2f);
+                }
+            }
+        }
+    }
+}

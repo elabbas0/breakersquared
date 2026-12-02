@@ -39,3 +39,18 @@ Items marked *needs you* cannot be done from code alone.
   frost and breath, the cold start, keys shown to the other player, the navigator role for a fourth player.
 - **Blocked on you:** the Epic Online Services transport (join codes, relay). It needs your Epic Developer Portal
   account and product ids, and the EOS SDK, whose licence you have to accept. Until then joining is by address.
+
+## Week 5 — the phone and day 1 of the story
+- Written: the driver's phone (`Phone`): it rings, the phone key answers, calls are spoken as subtitles, texts beep
+  and wait for coverage, and taken out it shows the time, the signal, the last text and the day's notes ticked off.
+  Coverage from the radio mast by distance and line of sight (`Coverage`). All lines in one table (`DialogueLines`).
+- Written: day 1, "The village is cut off" (`StoryDirector`): Marta's call in the hut, then (1) reach the mast,
+  (2) bridge section from the sawmill to the washout, which puts the missing span back, (3) fuel drums and the
+  clinic box from the depot to the village; each stage with its call, text, note and a line under the compass;
+  progress saved per map. The longest bridge is built with its middle span out (`StoryBridge`), with BRIDGE OUT
+  boards, and the washout is a place loads can be taken to. The scout car can plant twelve route stakes.
+- Needs you: rebuild the demo map and pack it again (the hut, the broken bridge and the washout are builder work).
+- Different from the plan: the phone is drawn on the interface, not a handset in the hand with a rendered screen;
+  there is no voice yet (subtitles only, a ringtone and a text beep); answering late does not join mid-call.
+- Not done: voicemail, the reply softkeys, help texts when stuck or at dusk, calls between players, quick texts,
+  stakes on the compass and sent to the other player, the story on the guest's machine, the results card, days 2–3.

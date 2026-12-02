@@ -76,6 +76,8 @@ namespace Breaker.EditorTools
         }
 
         private static int _keptMeshes;
+        /// <summary>Where the washed-out bridge is to be reached from (set when the bridges are built), or null if no bridge is broken.</summary>
+        private static Vector3? _washoutAt;
 
         /// <summary>Save a made mesh beside the map, so the scene refers to it instead of carrying it.</summary>
         private static void KeepMesh(Mesh mesh)
@@ -401,13 +403,33 @@ namespace Breaker.EditorTools
             Transform bridges = new GameObject("Bridges").transform;
             bridges.SetParent(world, false);
             int count = 0;
+            // In the demo the storm has taken the middle out of the longest bridge: that span is built apart, to be put back by the story.
+            _washoutAt = null;
+            WorldPlan.Path longPath = null;
+            int longSpan = -1, longest = 0;
+            if (WorldPlan.Bridges)
+                foreach (WorldPlan.Path q in Plan.Paths)
+                    for (int span = 0; span < q.BridgeFrom.Length; span++)
+                        if (q.BridgeTo[span] - q.BridgeFrom[span] > longest) { longest = q.BridgeTo[span] - q.BridgeFrom[span]; longPath = q; longSpan = span; }
             foreach (WorldPlan.Path p in Plan.Paths)
                 for (int span = 0; span < p.BridgeFrom.Length; span++)
                 {
+                    bool broken = p == longPath && span == longSpan && longest > 24;
+                    int gapFrom = 0, gapTo = -1;
+                    Transform lost = null;
+                    BoxMesh deckLost = new BoxMesh(), railLost = new BoxMesh(), frameLost = new BoxMesh();
                     int a = Mathf.Max(1, p.BridgeFrom[span] - 4), b = Mathf.Min(p.X.Length - 2, p.BridgeTo[span] + 4);
                     Transform bridge = new GameObject("Bridge_" + count).transform;
                     bridge.SetParent(bridges, false);
                     BoxMesh deck = new BoxMesh(), frame = new BoxMesh(), rail = new BoxMesh();
+                    if (broken)
+                    {
+                        int mid = (a + b) / 2, half = Mathf.Clamp((b - a) / 6, 4, 9);
+                        gapFrom = mid - half; gapTo = mid + half;
+                        lost = new GameObject("Span").transform;
+                        lost.SetParent(bridge, false);
+                    }
+                    BoxMesh deckAll = deck, railAll = rail, frameAll = frame;
                     Vector3 At(int k) => new Vector3(p.X[k], WorldY(p.Y[k]) + 0.03f, p.Z[k]);
                     int segment = 0;
                     for (int k = a; k < b; k += 2, segment++)
@@ -417,6 +439,8 @@ namespace Breaker.EditorTools
                         float len = along.magnitude;
                         if (len < 0.1f) continue;
                         Quaternion turn = Quaternion.LookRotation(along / len, Vector3.up);
+                        bool gone = broken && k >= gapFrom && k < gapTo;
+                        deck = gone ? deckLost : deckAll; rail = gone ? railLost : railAll; frame = gone ? frameLost : frameAll;       // the piers stay standing: only what they carried is gone
                         Vector3 right = turn * Vector3.right, up = turn * Vector3.up;
                         float lap = len + 0.12f;
                         deck.Box(mid - up * 0.25f, turn, new Vector3(9.2f, 0.5f, lap));
@@ -435,13 +459,13 @@ namespace Breaker.EditorTools
                             if (under - bed > 0.6f)
                             {
                                 Quaternion level = Quaternion.LookRotation(new Vector3(along.x, 0f, along.z).normalized, Vector3.up);
-                                frame.Box(new Vector3(mid.x, under - 0.3f, mid.z), level, new Vector3(8.4f, 0.6f, 0.9f));
+                                frameAll.Box(new Vector3(mid.x, under - 0.3f, mid.z), level, new Vector3(8.4f, 0.6f, 0.9f));
                                 for (int side = -1; side <= 1; side += 2)
-                                    frame.Box(new Vector3(mid.x, 0.5f * (under - 0.6f + bed), mid.z) + level * Vector3.right * (side * 2.7f), level, new Vector3(0.9f, under - 0.6f - bed, 0.9f));
+                                    frameAll.Box(new Vector3(mid.x, 0.5f * (under - 0.6f + bed), mid.z) + level * Vector3.right * (side * 2.7f), level, new Vector3(0.9f, under - 0.6f - bed, 0.9f));
                             }
                         }
                         var solid = new GameObject("Deck");
-                        solid.transform.SetParent(bridge, false);
+                        solid.transform.SetParent(gone ? lost : bridge, false);
                         solid.transform.SetPositionAndRotation(mid, turn);
                         solid.isStatic = true;
                         var slab = solid.AddComponent<BoxCollider>();
@@ -456,9 +480,31 @@ namespace Breaker.EditorTools
                             guard.sharedMaterial = s.Hard;
                         }
                     }
-                    MeshObject(bridge, "DeckMesh", deck, asphalt);
-                    MeshObject(bridge, "Frame", frame, concrete);
-                    MeshObject(bridge, "Rails", rail, steel);
+                    MeshObject(bridge, "DeckMesh", deckAll, asphalt);
+                    MeshObject(bridge, "Frame", frameAll, concrete);
+                    MeshObject(bridge, "Rails", railAll, steel);
+                    if (broken)
+                    {
+                        MeshObject(lost, "DeckMesh", deckLost, asphalt);
+                        MeshObject(lost, "Rails", railLost, steel);
+                        MeshObject(lost, "Frame", frameLost, concrete);
+                        bridge.gameObject.AddComponent<StoryBridge>().Span = lost.gameObject;
+                        // The washout, as a place: on the road at the depot's end of the bridge, back from the edge.
+                        WorldPlan.Site depot = Plan.Sites[0];
+                        float dA = (p.X[a] - depot.X) * (p.X[a] - depot.X) + (p.Z[a] - depot.Z) * (p.Z[a] - depot.Z);
+                        float dB = (p.X[b] - depot.X) * (p.X[b] - depot.X) + (p.Z[b] - depot.Z) * (p.Z[b] - depot.Z);
+                        int near = dA < dB ? Mathf.Max(1, a - 10) : Mathf.Min(p.X.Length - 2, b + 10);
+                        _washoutAt = new Vector3(p.X[near], WorldY(p.Y[near]), p.Z[near]);
+                        // A board at each end, beside the road.
+                        for (int end = 0; end < 2; end++)
+                        {
+                            int k = end == 0 ? Mathf.Max(2, a - 6) : Mathf.Min(p.X.Length - 3, b + 6), k2 = end == 0 ? k - 1 : k + 1;
+                            Vector3 road = new Vector3(p.X[k], WorldY(p.Y[k]), p.Z[k]), away = new Vector3(p.X[k2] - p.X[k], 0f, p.Z[k2] - p.Z[k]).normalized;
+                            Vector3 post = road + Vector3.Cross(Vector3.up, away) * 6.2f;
+                            post.y = WorldY(Plan.HeightAt(post.x, post.z));
+                            SignBoard(bridges, "BridgeOut_" + end, post, away, new[] { "BRIDGE OUT" }, new Color(0.85f, 0.62f, 0.08f), new Color(0.07f, 0.07f, 0.08f), 0.05f, 1.3f);
+                        }
+                    }
                     count++;
                 }
             return count;

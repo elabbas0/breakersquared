@@ -38,6 +38,8 @@ namespace Breaker.Vehicle
         [Tooltip("Sites with a fuel pump. Empty = only the first.")]
         public bool[] SiteFuel = new bool[0];
         public float SiteRadius = 30f;
+        [Tooltip("Sites that belong to the story (a washout, not a yard): nothing is hauled to them by chance.")]
+        public bool[] SiteStory = new bool[0];
 
         [Header("Scouting")]
         [Tooltip("How near a yard must be to be found, on foot or in a truck (m).")]
@@ -92,6 +94,19 @@ namespace Breaker.Vehicle
         private float[] _radius = new float[0];
         private bool[] _fuel = new bool[0];
         private bool[] _known = new bool[0];
+        /// <summary>The story's own load for this yard and truck, if it has one now. It is offered first.</summary>
+        public System.Func<int, string, Offer> StoryOffer;
+        /// <summary>A load has come off at a site: what it was, and where.</summary>
+        public event System.Action<string, int> Delivered;
+
+        /// <summary>The site of that name, or −1.</summary>
+        public int SiteIndex(string name)
+        {
+            for (int i = 0; i < _names.Length; i++) if (_names[i] == name) return i;
+            return -1;
+        }
+
+        private bool StoryOnly(int i) => SiteStory != null && i >= 0 && i < SiteStory.Length && SiteStory[i];
         private float _scoutIn;
         private readonly List<Offer> _offers = new List<Offer>(4);
         private int _offersFor = -1;
@@ -143,6 +158,12 @@ namespace Breaker.Vehicle
                 if (v.GetComponent<VehicleRecovery>() == null) v.gameObject.AddComponent<VehicleRecovery>();
             }
             if (GetComponent<JobHud>() == null) gameObject.AddComponent<JobHud>().Game = this;
+            // Where the map has a washout and a mast, it has the story, and the phone the story is told on.
+            if (SiteIndex("WASHOUT") >= 0 && SiteIndex("RADIO MAST") >= 0)
+            {
+                if (GetComponent<Phone>() == null) gameObject.AddComponent<Phone>();
+                if (GetComponent<StoryDirector>() == null) gameObject.AddComponent<StoryDirector>();
+            }
         }
 
         public string SiteName(int i) => i >= 0 && i < _names.Length ? _names[i] : "";
@@ -268,9 +289,16 @@ namespace Breaker.Vehicle
             {
                 CargoType cargo = kinds[(firstKind + k) % kinds.Length];
                 int to = n <= 2 ? 1 - site : (site + 1 + (firstSite + k * (n > 4 ? 3 : 1)) % (n - 1)) % n;
+                for (int tries = 0; tries < n && (StoryOnly(to) || to == site); tries++) to = (to + 1) % n;
                 float km = Vector3.Distance(_at[site], _at[to]) / 1000f;
                 int pay = Mathf.RoundToInt(BasePay * cargo.Value * (0.6f + 0.5f * km) * (1f + 0.06f * Runs) * (Known(to) ? 1f : 1f + BlindBonus) / 10f) * 10;
                 _offers.Add(new Offer { Cargo = cargo, To = to, Pay = pay });
+            }
+            Offer story = StoryOffer != null ? StoryOffer(site, truckName) : null;
+            if (story != null)
+            {
+                _offers.Insert(0, story);
+                if (_offers.Count > 3) _offers.RemoveAt(3);
             }
         }
 
@@ -370,6 +398,7 @@ namespace Breaker.Vehicle
                 Unloading = true;
                 if (_handling < 1f) return;
                 int paid = Pay;
+                Delivered?.Invoke(Cargo.What, To);
                 Say($"DELIVERED {Cargo.What} TO {SiteName(To)}   +{paid}");
                 Cargo.Clear();
                 Money += paid;

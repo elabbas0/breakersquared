@@ -395,7 +395,10 @@ namespace Breaker.Vehicle
             if (working) _progressFill.style.width = Length.Percent(Game.Handling * 100f);
 
             bool waiting = net != null && net.CrewHold;
-            _crew.style.display = waiting ? DisplayStyle.Flex : DisplayStyle.None;
+            StoryDirector story = StoryDirector.Instance;
+            bool told = !waiting && story != null && Time.time < story.ObjectiveUntil && story.Objective.Length > 0;
+            _crew.style.display = waiting || told ? DisplayStyle.Flex : DisplayStyle.None;
+            if (told && _crew.text != story.Objective) _crew.text = story.Objective;
             if (waiting)
             {
                 string line = $"WAITING FOR THE CREW  {net.Present}/{net.ExpectedCrew}";

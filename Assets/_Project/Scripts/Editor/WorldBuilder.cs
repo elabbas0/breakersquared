@@ -368,9 +368,20 @@ namespace Breaker.EditorTools
             var job = new GameObject("Haulage").AddComponent<DeliveryGame>();
             job.transform.SetParent(world, false);
             job.MapName = MapName;
+            // The washout is a place the job knows (loads can be brought to it) but not a yard.
+            var story = new bool[at.Length];
+            if (_washoutAt.HasValue)
+            {
+                var at2 = new List<Vector3>(at) { _washoutAt.Value };
+                var names2 = new List<string>(names) { "WASHOUT" };
+                var pumps2 = new List<bool>(pumps) { false };
+                var story2 = new List<bool>(story) { true };
+                at = at2.ToArray(); names = names2.ToArray(); pumps = pumps2.ToArray(); story = story2.ToArray();
+            }
             job.SitePositions = at;
             job.SiteNames = names;
             job.SiteFuel = pumps;
+            job.SiteStory = story;
             job.SiteRadius = 30f;
             job.SignPositions = signAt;
             job.SignSites = signSite;
