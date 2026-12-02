@@ -115,14 +115,18 @@ namespace Breaker.EditorTools
                 string version = VersionFromTag();
                 if (version != null) PlayerSettings.bundleVersion = version;
 
-                Directory.CreateDirectory(Path.GetDirectoryName(exe));
+                // Always from nothing: a demo built over an older one, after the map has been generated again, comes out
+                // with scene files that do not match their assets and will not load.
+                string folder = Path.GetDirectoryName(exe);
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+                Directory.CreateDirectory(folder);
                 BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
                     scenes = new[] { MenuScene, DemoScene },
                     locationPathName = exe,
                     target = BuildTarget.StandaloneWindows64,
                     targetGroup = BuildTargetGroup.Standalone,
-                    options = BuildOptions.None,
+                    options = BuildOptions.CleanBuildCache,
                     extraScriptingDefines = new[] { DemoDefine },
                 });
                 Debug.Log($"[breaker²] Demo {PlayerSettings.bundleVersion} {report.summary.result}: {report.summary.totalSize / (1024 * 1024)} MB, {report.summary.totalErrors} error(s) → {exe}");
