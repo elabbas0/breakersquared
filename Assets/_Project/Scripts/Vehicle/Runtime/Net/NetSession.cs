@@ -22,6 +22,35 @@ namespace Breaker.Net
         [Tooltip("Player and truck updates per second.")]
         public float SendRate = 20f;
 
+        /// <summary>Where a crew is: still gathering, told the job, or at work. Decided by the host and sent to everyone.</summary>
+        public enum CrewState { Waiting, Briefed, Working }
+
+        /// <summary>How many players this session is for, the host included. 1 = playing alone.</summary>
+        public int ExpectedCrew { get; private set; } = 1;
+        public CrewState Crew { get; private set; } = CrewState.Working;
+        /// <summary>How many are in the world now. (The link carries two players today; the rest of the session is written for four.)</summary>
+        public int Present => 1 + (Online ? 1 : 0);
+        public bool Hosting => _link != null && _link.IsHost;
+        /// <summary>Nobody drives off while the crew is still gathering: engines, heaters and switches work, the brake stays on.</summary>
+        public bool CrewHold => _link != null && Crew == CrewState.Waiting;
+        /// <summary>What the host reads out to whoever is joining over the local network.</summary>
+        public string JoinAddress { get; private set; } = "";
+
+        /// <summary>The host goes ahead with whoever is here.</summary>
+        public void StartWithoutOthers()
+        {
+            if (!IsHost || Crew != CrewState.Waiting) return;
+            ExpectedCrew = Present;
+            Crew = CrewState.Briefed;
+            SendCrew();
+        }
+
+        private void SendCrew()
+        {
+            if (_link == null || !_link.IsHost || !_link.Connected) return;
+            _link.Send(_w.Begin(NetMsg.Crew).Byte((byte)ExpectedCrew).Byte((byte)Crew).Buffer, _w.Length, true);
+        }
+
         private INetTransport _link;
         private readonly NetWriter _w = new NetWriter();
         private bool _wasConnected, _menu, _welcomed;
@@ -52,6 +81,23 @@ namespace Breaker.Net
         {
             _mySpawn = SpawnPoints.Length > 0 ? Random.Range(0, SpawnPoints.Length) : -1;     // alone: anywhere
             PlaceLocalPlayer(_mySpawn);
+            // What was chosen in the main menu: there is no lobby, the session starts with the map.
+            SessionPlan.Kind plan = SessionPlan.What;
+            SessionPlan.Solo();
+            if (plan == SessionPlan.Kind.Host)
+            {
+                ExpectedCrew = SessionPlan.Crew;
+                Crew = CrewState.Waiting;
+                JoinAddress = SessionPlan.LocalAddress();
+                HostDirect();
+            }
+            else if (plan == SessionPlan.Kind.Join)
+            {
+                ExpectedCrew = 2;
+                Crew = CrewState.Waiting;
+                JoinDirect(SessionPlan.Address);
+            }
+            if (_link == null) { ExpectedCrew = 1; Crew = CrewState.Working; }       // it could not be opened: carry on alone
         }
 
         private void OnDestroy()
@@ -144,6 +190,7 @@ namespace Breaker.Net
                 }
             }
             if (_avatar != null) _avatar.gameObject.SetActive(false);
+            if (wasGuest) { ExpectedCrew = 1; Crew = CrewState.Working; }       // the host has gone: the guest carries on alone
             _wasConnected = false;
             PeerName = "";
         }
@@ -180,6 +227,8 @@ namespace Breaker.Net
                 return;
             }
             _wasConnected = connected;
+            // The crew is complete: the host says so, and the brakes come off for everyone.
+            if (IsHost && Crew == CrewState.Waiting && Present >= ExpectedCrew) { Crew = CrewState.Briefed; SendCrew(); }
             if (!connected) return;
 
             _sendTimer += Time.unscaledDeltaTime;
@@ -221,6 +270,14 @@ namespace Breaker.Net
                     int spawn = SpawnPoints.Length > 1 ? (_mySpawn + Random.Range(1, SpawnPoints.Length)) % SpawnPoints.Length : 0;
                     _link.Send(_w.Begin(NetMsg.Welcome).Byte((byte)spawn).Text(LocalName()).Buffer, _w.Length, true);
                     SendSeatTable();
+                    SendCrew();
+                    break;
+                case NetMsg.Crew:
+                    if (IsHost) break;
+                    int expected = r.Byte(), state = r.Byte();
+                    if (r.Bad) break;
+                    ExpectedCrew = Mathf.Clamp(expected, 1, 4);
+                    Crew = (CrewState)Mathf.Clamp(state, 0, 2);
                     break;
                 case NetMsg.Welcome:
                     if (IsHost || _welcomed) break;

@@ -156,6 +156,8 @@ namespace Breaker.Vehicle
             // In a truck that has a job to answer to, the truck can be fetched back, at a price.
             VehicleRecovery recovery = _player != null && _player.Driving && _player.Current != null ? _player.Current.GetComponent<VehicleRecovery>() : null;
             if (recovery != null && !VehicleRecovery.Busy) s.Add($"{MenuUi.T("menu.recover")}   -{recovery.Cost}", () => { Close(); recovery.Recover(_job); });
+            NetSession session = NetSession.Instance;
+            if (session != null && session.Hosting && session.CrewHold) s.Add(MenuUi.T("menu.start_without"), () => { session.StartWithoutOthers(); Close(); });
             s.Add(MenuUi.T("menu.settings"), () => ShowSettings(0));
             if (HasMainMenu) s.Add(MenuUi.T("menu.main_menu"), ToMainMenu);
             s.Add(MenuUi.T("menu.quit"), Quit);

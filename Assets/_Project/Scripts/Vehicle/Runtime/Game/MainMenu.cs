@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
@@ -33,6 +34,7 @@ namespace Breaker.Vehicle
         private void OnEnable()
         {
             Time.timeScale = 1f;            // arriving from a paused game
+            if (Keyboard.current != null) { Keyboard.current.onTextInput -= Typed; Keyboard.current.onTextInput += Typed; }
             _doc = GetComponent<UIDocument>();
             FindMaps();
             Rebuild();
@@ -101,12 +103,69 @@ namespace Breaker.Vehicle
                 Map map = _maps[lastIndex];
                 s.Add(MenuUi.T("menu.continue"), () => Play(map), map.Name);
             }
-            s.Add(MenuUi.T("menu.play"), ShowMaps);
+            // The demo is one map: a new game goes straight into it. A developer build can still pick any map.
+            int demoAt = _maps.FindIndex(m => m.Scene == "Map_Demo");
+            bool hasDemo = demoAt >= 0;
+            Map demo = hasDemo ? _maps[demoAt] : default;
+            if (hasDemo) s.Add(MenuUi.T("menu.new_game"), () => { Breaker.Net.SessionPlan.Solo(); Play(demo); });
+            if (hasDemo) s.Add(MenuUi.T("menu.together"), ShowTogether);
+            if (BreakerBuild.Dev || !hasDemo) s.Add(MenuUi.T("menu.maps"), ShowMaps);
             s.Add(MenuUi.T("menu.settings"), () => ShowSettings(0));
             s.Add(MenuUi.T("menu.quit"), Quit);
             s.Select(0);
             Show(s);
         }
+
+        private void ShowTogether()
+        {
+            var s = new MenuScreen(MenuUi.T("menu.together"), null) { Back = ShowMain };
+            s.Add(MenuUi.T("menu.host"), ShowHost);
+            s.Add(MenuUi.T("menu.join"), ShowJoin);
+            s.Add(MenuUi.T("menu.back"), ShowMain);
+            s.Select(0);
+            Show(s);
+        }
+
+        private int _crew = 2;
+
+        private void ShowHost()
+        {
+            Map demo = _maps[Mathf.Max(0, _maps.FindIndex(m => m.Scene == "Map_Demo"))];
+            var s = new MenuScreen(MenuUi.T("menu.host"), MenuUi.T("menu.host.how")) { Back = ShowTogether };
+            s.AddValue(MenuUi.T("menu.crew"), () => _crew.ToString(), d => _crew = Mathf.Clamp(_crew + d, 2, 4));
+            s.Add(MenuUi.T("menu.start"), () => { Breaker.Net.SessionPlan.Host(_crew); Play(demo); });
+            s.Add(MenuUi.T("menu.back"), ShowTogether);
+            s.Select(1);
+            Show(s);
+        }
+
+        private string _address;
+        private MenuScreen _typing;
+
+        private void ShowJoin()
+        {
+            Map demo = _maps[Mathf.Max(0, _maps.FindIndex(m => m.Scene == "Map_Demo"))];
+            if (_address == null) _address = Breaker.Net.SessionPlan.LastAddress;
+            var s = new MenuScreen(MenuUi.T("menu.join"), MenuUi.T("menu.join.how")) { Back = () => { _typing = null; ShowTogether(); } };
+            MenuRow row = s.Add(MenuUi.T("menu.address"), null);
+            row.Read = () => (_address.Length > 0 ? _address : "…") + (Time.unscaledTime % 1f < 0.5f ? "_" : " ");
+            s.Add(MenuUi.T("menu.connect"), () => { if (_address.Trim().Length == 0) return; _typing = null; Breaker.Net.SessionPlan.Join(_address); Play(demo); });
+            s.Add(MenuUi.T("menu.back"), () => { _typing = null; ShowTogether(); });
+            s.Select(1);
+            _typing = s;
+            Show(s);
+        }
+
+        /// <summary>A key typed while the join screen is up goes into the address (digits, dots, colons, letters for a host name).</summary>
+        private void Typed(char c)
+        {
+            if (_typing == null || _loading) return;
+            if (c == '\b') { if (_address.Length > 0) _address = _address.Substring(0, _address.Length - 1); }
+            else if ((char.IsLetterOrDigit(c) || c == '.' || c == ':' || c == '-') && _address.Length < 64) _address += c;
+            _typing.Refresh();
+        }
+
+        private void OnDisable() { if (Keyboard.current != null) Keyboard.current.onTextInput -= Typed; }
 
         private void ShowMaps()
         {
@@ -187,6 +246,7 @@ namespace Breaker.Vehicle
 
         private void Update()
         {
+            if (_typing != null) _typing.Refresh();          // the cursor in the address blinks
             // The menu is worked with the pointer as much as the keys: it is never hidden or held here.
             UnityEngine.Cursor.lockState = CursorLockMode.None;
             UnityEngine.Cursor.visible = true;

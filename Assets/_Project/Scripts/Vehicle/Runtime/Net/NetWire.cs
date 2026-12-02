@@ -14,6 +14,7 @@ namespace Breaker.Net
         SeatRequest = 5,    // client → host, reliable: I want in / out
         SeatTable = 6,      // host → client, reliable: who sits where
         Bye = 7,
+        Crew = 8,           // host → client, reliable: how many are expected and whether the work has begun
     }
 
     /// <summary>Little-endian writer over a reusable buffer. No allocations per message.</summary>

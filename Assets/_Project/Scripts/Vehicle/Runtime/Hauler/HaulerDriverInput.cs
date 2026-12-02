@@ -1,4 +1,5 @@
 using System;
+using Breaker.Net;
 using Breaker.Vehicle.Sim;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -96,6 +97,11 @@ namespace Breaker.Vehicle
             return v;
         }
         private float _throttle, _brake, _steer, _clutch;
+        private float _heldBackAt = -99f;
+        private static readonly string[] HeldBack =
+        {
+            "Not going anywhere without the others.", "I can't go alone. Wait for the crew.", "Better let the others get here first.", "Not yet. We go together.",
+        };
         private bool _turnCancelArmed;
 
         private void Awake()
@@ -269,6 +275,22 @@ namespace Breaker.Vehicle
             input.Clutch = clutch;
             input.Handbrake = Cabin != null ? Cabin.ParkBrakeForce : 0f;
             LocalThrottle = throttle; LocalBrake = brake; LocalSteer = steer; LocalClutch = clutch;
+            // Waiting for the crew: the engine, the heater and every switch work, but the parking brake will not come
+            // off and no gear goes in. Trying to is answered by the driver, out loud, and by nothing else.
+            NetSession session = NetSession.Instance;
+            if (Occupied && session != null && session.CrewHold)
+            {
+                bool tried = input.ShiftUp > 0 || input.ShiftDown > 0 || (Cabin != null && !Cabin.ParkBrake);
+                input.ShiftUp = 0;
+                input.ShiftDown = 0;
+                input.Handbrake = 1f;
+                if (Cabin != null) Cabin.ParkBrake = true;
+                if (tried && Time.unscaledTime > _heldBackAt + 6f)
+                {
+                    _heldBackAt = Time.unscaledTime;
+                    Subtitle.SayOneOf(HeldBack);
+                }
+            }
             DriveGearbox(ref input, throttle, dt);
             _vehicle.SetInput(input);
         }

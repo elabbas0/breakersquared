@@ -25,7 +25,7 @@ namespace Breaker.Vehicle
 
         private BreakerHud _hud;
         private VisualElement _layer, _panel, _offersBox, _offerRows, _progress, _progressFill, _fuelFill, _keys, _toastBox, _tape;
-        private Label _stats, _main, _sub, _fuelText, _offersTitle, _toast, _bearing;
+        private Label _stats, _main, _sub, _fuelText, _offersTitle, _toast, _bearing, _crew, _spoken;
         private readonly List<VisualElement> _marks = new List<VisualElement>();
         private readonly List<float> _markAt = new List<float>();
         private readonly List<VisualElement> _pips = new List<VisualElement>();
@@ -135,6 +135,15 @@ namespace Breaker.Vehicle
             _bearing.style.backgroundColor = UiTheme.PanelSoft;
             _bearing.style.paddingLeft = 10f; _bearing.style.paddingRight = 10f; _bearing.style.paddingTop = 3f; _bearing.style.paddingBottom = 3f;
             box.Add(_bearing);
+            // Waiting for the crew: quiet and small, under the compass.
+            _crew = MenuUi.Text("", 12f, UiTheme.Ink, true);
+            _crew.style.letterSpacing = 2f;
+            _crew.style.marginTop = 6f;
+            _crew.style.unityTextAlign = TextAnchor.UpperCenter;
+            _crew.style.whiteSpace = WhiteSpace.Normal;
+            _crew.style.backgroundColor = UiTheme.PanelSoft;
+            _crew.style.paddingLeft = 12f; _crew.style.paddingRight = 12f; _crew.style.paddingTop = 4f; _crew.style.paddingBottom = 4f;
+            box.Add(_crew);
             return box;
         }
 
@@ -198,6 +207,15 @@ namespace Breaker.Vehicle
             _toast.style.paddingLeft = 16f; _toast.style.paddingRight = 16f; _toast.style.paddingTop = 7f; _toast.style.paddingBottom = 7f;
             _toastBox.Add(_toast);
             _layer.Add(_toastBox);
+
+            // What is said out loud, written across the bottom.
+            _spoken = MenuUi.Text("", 17f, UiTheme.Ink, false);
+            _spoken.style.position = Position.Absolute;
+            _spoken.style.left = 0f; _spoken.style.right = 0f; _spoken.style.bottom = 150f;
+            _spoken.style.unityTextAlign = TextAnchor.LowerCenter;
+            _spoken.style.whiteSpace = WhiteSpace.Normal;
+            _spoken.style.textShadow = new TextShadow { color = new Color(0f, 0f, 0f, 0.9f), offset = new Vector2(0f, 1.5f), blurRadius = 3f };
+            _layer.Add(_spoken);
         }
 
         private void Offers()
@@ -365,6 +383,17 @@ namespace Breaker.Vehicle
             bool working = Game.Handling > 0f;
             _progress.style.display = working ? DisplayStyle.Flex : DisplayStyle.None;
             if (working) _progressFill.style.width = Length.Percent(Game.Handling * 100f);
+
+            bool waiting = net != null && net.CrewHold;
+            _crew.style.display = waiting ? DisplayStyle.Flex : DisplayStyle.None;
+            if (waiting)
+            {
+                string line = $"WAITING FOR THE CREW  {net.Present}/{net.ExpectedCrew}";
+                if (net.Hosting && net.Present < 2 && net.JoinAddress.Length > 0) line += $"\nJOIN AT  {net.JoinAddress}";
+                if (_crew.text != line) _crew.text = line;
+            }
+            _spoken.style.display = Subtitle.Showing ? DisplayStyle.Flex : DisplayStyle.None;
+            if (Subtitle.Showing && _spoken.text != Subtitle.Text) _spoken.text = Subtitle.Text;
 
             bool news = Time.time < Game.NoteUntil && !string.IsNullOrEmpty(Game.Note);
             _toastBox.style.display = news ? DisplayStyle.Flex : DisplayStyle.None;
