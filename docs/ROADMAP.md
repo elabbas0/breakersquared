@@ -4,6 +4,8 @@ Status key: ☐ not started · ◐ in progress · ☑ done (verified in Unity by
 
 Each milestone ends with a **test scene**, a **"what good feels like"** checklist, and updated docs.
 
+**Demo release:** see [DEMO_RELEASE_PLAN.md](DEMO_RELEASE_PLAN.md) for the itch.io demo (map art, multiplayer menu and roles, the scout + truck contract, vehicle textures, store launch).
+
 ---
 
 ## M1 — Single vehicle, full-wheel tire model ◐
