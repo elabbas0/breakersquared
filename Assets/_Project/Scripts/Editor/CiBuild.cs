@@ -108,9 +108,10 @@ namespace Breaker.EditorTools
                 PlayerSettings.SetScriptingDefineSymbols(target, string.Join(";", defines));
                 // IL2CPP if this editor has the module for it; otherwise say so and build with Mono rather than not at all.
                 bool il2cpp = BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64)
-                              && Directory.Exists(Path.Combine(EditorApplication.applicationContentsPath, "PlaybackEngines/windowsstandalonesupport/Variations/win64_player_nondevelopment_il2cpp"));
+                              && Directory.Exists(Path.Combine(EditorApplication.applicationContentsPath, "PlaybackEngines/windowsstandalonesupport/Variations/win64_player_nondevelopment_il2cpp"))
+                              && CppToolchain();
                 PlayerSettings.SetScriptingBackend(target, il2cpp ? ScriptingImplementation.IL2CPP : ScriptingImplementation.Mono2x);
-                if (!il2cpp) Debug.LogWarning("[breaker²] This editor has no Windows IL2CPP module: the demo is built with Mono. Add the module in Unity Hub for a release.");
+                if (!il2cpp) Debug.LogWarning("[breaker²] IL2CPP cannot be used here (it needs the Windows IL2CPP module in Unity Hub, and Visual Studio with the C++ compilers and a Windows 10 SDK): the demo is built with Mono. That is fine for testing; install them for a release.");
                 string version = VersionFromTag();
                 if (version != null) PlayerSettings.bundleVersion = version;
 
@@ -137,6 +138,20 @@ namespace Breaker.EditorTools
                 PlayerSettings.SetScriptingBackend(target, backendBefore);
                 PlayerSettings.bundleVersion = versionBefore;
             }
+        }
+
+        /// <summary>
+        /// Is there a C++ compiler IL2CPP can use: Visual Studio (found by its installer\x27s vswhere) and a Windows SDK?
+        /// On a build machine that is not Windows (CI in a container) the answer is left to Unity.
+        /// </summary>
+        private static bool CppToolchain()
+        {
+            if (Application.platform != RuntimePlatform.WindowsEditor) return true;
+            string x86 = Environment.GetEnvironmentVariable("ProgramFiles(x86)") ?? @"C:\Program Files (x86)";
+            bool visualStudio = File.Exists(Path.Combine(x86, @"Microsoft Visual Studio\Installer\vswhere.exe"));
+            string kits = Path.Combine(x86, @"Windows Kits\10\Include");
+            bool sdk = Directory.Exists(kits) && Directory.GetDirectories(kits, "10.0.*").Length > 0;
+            return visualStudio && sdk;
         }
 
         /// <summary>"0.3.1" from the newest tag named demo-v0.3.1, or null if there is no such tag or no git.</summary>
