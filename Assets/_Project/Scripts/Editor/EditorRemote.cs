@@ -180,11 +180,15 @@ namespace Breaker.EditorTools
             string result;
             try
             {
-                bool forPlay = command == "stop" || command.StartsWith("shot ", StringComparison.Ordinal) || command.StartsWith("gameshot ", StringComparison.Ordinal) || command.StartsWith("game ", StringComparison.Ordinal);
+                bool forPlay = command == "state" || command == "stop" || command.StartsWith("shot ", StringComparison.Ordinal) || command.StartsWith("gameshot ", StringComparison.Ordinal) || command.StartsWith("game ", StringComparison.Ordinal);
                 if (EditorApplication.isPlaying && !forPlay) result = "failed: the game is playing (send stop first)";
                 else if (!EditorApplication.isPlaying && (command.StartsWith("gameshot ", StringComparison.Ordinal) || command.StartsWith("game ", StringComparison.Ordinal))) result = "failed: the game is not playing (send play first)";
                 else switch (command)
                 {
+                    case "state":
+                        // Is someone playing in the editor? (Whoever sends commands should not walk in on them.)
+                        result = EditorApplication.isPlaying ? (_startedHere ? "ok playing (started from here)" : "ok playing (started by hand)") : "ok idle";
+                        break;
                     case "play":
                         EditorApplication.ExecuteMenuItem("Window/General/Game");
                         _startedHere = true;

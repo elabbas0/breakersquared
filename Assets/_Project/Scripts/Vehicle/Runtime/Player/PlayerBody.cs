@@ -85,6 +85,8 @@ namespace Breaker.Vehicle
         /// <summary>0..1: how much of a walk there is. And where in the stride it is (0..1, two steps).</summary>
         public float Gait => Mathf.Clamp01(_speed / 1.5f);
         public float StepPhase => _phase;
+        /// <summary>How far the right shoulder is from where it would be standing still (the walk's bob and sway, the hips' drop): what a hand holding something up rides on.</summary>
+        public Vector3 ShoulderSway => _show[UpArmR] != null ? _show[UpArmR].position - (_rootPos + Quaternion.Euler(0f, _rootYaw, 0f) * _restAt[UpArmR]) : Vector3.zero;
 
         /// <summary>
         /// Put the holding arm onto the held thing now. Whoever holds something up calls this after moving it for

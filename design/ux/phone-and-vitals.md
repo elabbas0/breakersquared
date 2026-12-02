@@ -111,3 +111,25 @@ the first screens were washed out or dim).
 
 - [x] Reads as that kind of phone: steel body, glass top, green and red keys, flush keypad.
 - [x] The screen is as readable in sunlight, in the hut and at night (seen 2026-12-02, three pictures).
+
+## 10. Where it is held, and its face (fourth pass, from play the same evening)
+
+What came back from play, in order, and what was settled:
+
+- *"Too white; do something about the edges and buttons"*, then *"not too square and rocky"*, with a photograph
+  of the reference. The body is a slab with round corners and its whole face is painted, not built of boxes:
+  brushed steel, a rounded black glass panel holding the earpiece, the screen, a rounded rocker and four small
+  keys with coloured marks, and a rounded block of flush number keys printed in blue. No maker's name.
+- *"Held way too high seen by another or in the shadow; wrists lock, elbows move oddly."* It is held at the
+  chest, not before the face. The elbow hangs from the body (it had been steered from the eyes, so it swung with
+  every look up or down), and the handset rides on the shoulder's own movement so the arm keeps its shape.
+- *"Not readable"*, then *"can't see the keypad"*. Letters are larger (84 × 112 dots, 13 across, 9 lines).
+- *"Looking down should be ours, not forced."* Nothing turns the head. The phone stays at the chest relative to
+  the body: looking ahead, its top shows at the bottom of the view; look down and all of it is there. While the
+  eyes are on it the view narrows onto it, so it reads in a small window too. Walking, it is carried lower.
+
+- [x] Looking ahead with the phone out: its top is at the bottom of the view, nothing else changes.
+- [x] Looking down at it: the whole handset with its keypad, and the home page can be read.
+- [x] From the side, standing and walking: held in front of the chest, forearm up, elbow down.
+- [ ] The last few centimetres lower (after the side pictures) have not been looked at again.
+- [ ] In the cab: where it sits against the wheel and the dashboard has not been looked at.
