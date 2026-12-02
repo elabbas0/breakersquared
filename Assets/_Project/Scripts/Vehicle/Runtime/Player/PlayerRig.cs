@@ -73,6 +73,14 @@ namespace Breaker.Vehicle
         [System.NonSerialized] public float PaceScale = 1f;
         /// <summary>How fast the player is going on foot (m/s).</summary>
         public float Moving { get; private set; }
+
+        // For looking at the game from outside it while developing (the editor's remote): walk without keys, look
+        // where told, stand the camera off. None of it does anything in a release build.
+        public static Vector2 DevMove;
+        public static bool DevRun;
+        public void DevPlace(Vector3 at) { if (!BreakerBuild.Dev) return; _body.enabled = false; transform.position = at; _body.enabled = true; _planar = Vector3.zero; _vertical = 0f; }
+        public void DevAim(float yaw, float pitch) { if (BreakerBuild.Dev) { _yaw = yaw; _pitch = pitch; } }
+        public void DevOrbit(bool on, float yaw, float pitch, float distance) { if (BreakerBuild.Dev) { Orbit = on; OrbitYaw = yaw; OrbitPitch = pitch; OrbitDistance = distance; } }
         private CharacterController _body;
         private Breaker.Vehicle.PlayerBody _shape;
         private bool HasBody { get { if (_shape == null) _shape = GetComponent<Breaker.Vehicle.PlayerBody>(); return _shape != null && _shape.enabled; } }
@@ -254,6 +262,7 @@ namespace Breaker.Vehicle
                 run |= gp.leftStickButton.isPressed;
                 jump |= gp.buttonSouth.wasPressedThisFrame;
             }
+            if (BreakerBuild.Dev && DevMove.sqrMagnitude > 0f) { move = DevMove; run = DevRun; }
             move = Vector2.ClampMagnitude(move, 1f);
             Quaternion yaw = Quaternion.Euler(0f, Orbit ? OrbitYaw : _yaw, 0f);
             Vector3 wish = yaw * new Vector3(move.x, 0f, move.y) * ((run ? RunSpeed : WalkSpeed) * PaceScale);

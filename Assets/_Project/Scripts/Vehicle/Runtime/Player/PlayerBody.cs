@@ -76,6 +76,8 @@ namespace Breaker.Vehicle
         /// <summary>The right hand has something in it (the phone): the arm reaches for <see cref="HoldWrist"/>, elbow towards <see cref="HoldElbow"/>, instead of the wheel or hanging.</summary>
         [System.NonSerialized] public bool Holding;
         [System.NonSerialized] public Vector3 HoldWrist, HoldElbow;
+        /// <summary>How the hand that holds is turned: forward along the fingers, up out of the back of the hand.</summary>
+        [System.NonSerialized] public Quaternion HoldTurn = Quaternion.identity;
 
         [System.NonSerialized] public bool Remote;
         [System.NonSerialized] public Vector3 RemoteFeet;
@@ -656,6 +658,7 @@ namespace Breaker.Vehicle
             Vector3 flat = new Vector3(_vel.x, 0f, _vel.z);
             _speed = flat.magnitude;
             float go = Mathf.Clamp01(_speed / 4.2f);
+            float gait = Mathf.Clamp01(_speed / 1.5f);          // how much of a walk there is: full at a walking pace, not only at a run
 
             _planRoot.SetPositionAndRotation(_rootPos, turn);
             Vector3 right = turn * Vector3.right, fwd = turn * Vector3.forward, up = Vector3.up;
@@ -665,12 +668,12 @@ namespace Breaker.Vehicle
 
             // ---- hips
             float cadence = _speed > 0.15f ? _speed / (0.62f + 0.22f * _speed) * 0.5f : 0f;
-            float bob = 0.022f * _scale * go * Mathf.Cos(_phase * 4f * Mathf.PI);
+            float bob = (0.026f * gait + 0.02f * go) * _scale * Mathf.Cos(_phase * 4f * Mathf.PI);
             _lean = Mathf.Lerp(_lean, Mathf.Clamp(Vector3.Dot(flat, fwd) * 1.6f, -4f, 9f), 1f - Mathf.Exp(-dt * 5f));
-            Vector3 standHips = _rootPos + up * (_hipHeight - 0.035f * _scale - 0.03f * _scale * go + bob) + right * (0.018f * _scale * Mathf.Sin(_phase * 2f * Mathf.PI) * (0.4f + go));
+            Vector3 standHips = _rootPos + up * (_hipHeight - (0.035f + 0.04f * gait + 0.035f * go) * _scale + bob) + right * (0.018f * _scale * Mathf.Sin(_phase * 2f * Mathf.PI) * (0.4f + go));
             Vector3 seatHips = eye - up * (_eyeAboveHips - 0.04f * _scale) - (seated || climbing ? facing * Vector3.forward : fwd) * (0.10f * _scale);
             Vector3 hips = Vector3.Lerp(standHips, seatHips, sit);
-            float twist = 5f * go * Mathf.Sin(_phase * 2f * Mathf.PI);
+            float twist = (5f * gait + 5f * go) * Mathf.Sin(_phase * 2f * Mathf.PI);
             Quaternion body = turn * Quaternion.Euler(Mathf.Lerp(_lean, -8f, sit), twist * (1f - sit), 0f);
             _plan[Hips].SetPositionAndRotation(hips, body * _restWorld[Hips]);
 
@@ -695,7 +698,7 @@ namespace Breaker.Vehicle
                 Reach(_plan[thigh], _plan[shin], _plan[foot], at + up * _ankle, legFwd + up * 0.25f * sit);
                 // A foot on the ground points the way it was put down: the body turns over it, and it is lifted round when the turn has gone far enough.
                 Vector3 toe = Vector3.Slerp(Quaternion.Euler(0f, _footYaw[f], 0f) * Vector3.forward, facing * Vector3.forward, mine);
-                float tip = _swing[f] >= 0f ? -18f * Mathf.Sin(_swing[f] * Mathf.PI) * go : 0f;       // heel leads, toe follows
+                float tip = _swing[f] >= 0f ? -(16f * gait + 14f * go) * Mathf.Sin(_swing[f] * Mathf.PI) + 12f * gait * Mathf.Clamp01((_swing[f] - 0.7f) / 0.3f) : 0f;       // heel leads, toe follows
                 Aim(foot, Vector3.forward, Vector3.up, Quaternion.AngleAxis(tip, Vector3.Cross(up, toe)) * toe, up);
             }
 
@@ -705,10 +708,10 @@ namespace Breaker.Vehicle
                 int upper = a == 0 ? UpArmL : UpArmR, fore = a == 0 ? ForeL : ForeR, hand = a == 0 ? HandL : HandR;
                 float side = a == 0 ? -1f : 1f;
                 Vector3 shoulder = _plan[upper].position;
-                float swing = Mathf.Sin(_phase * 2f * Mathf.PI + (a == 0 ? 0f : Mathf.PI)) * (6f + 26f * go);
+                float swing = Mathf.Sin(_phase * 2f * Mathf.PI + (a == 0 ? 0f : Mathf.PI)) * (5f + 20f * gait + 16f * go);
                 float len = Vector3.Distance(_restAt[upper], _restAt[fore]) + Vector3.Distance(_restAt[fore], _restAt[hand]);
-                Vector3 hang = Quaternion.AngleAxis(-swing, right) * (-up * 0.94f + right * (side * 0.12f) + fwd * (0.10f + 0.10f * go));
-                Vector3 wrist = shoulder + hang.normalized * (len * (0.93f - 0.07f * go));
+                Vector3 hang = Quaternion.AngleAxis(-swing, right) * (-up * 0.94f + right * (side * 0.12f) + fwd * (0.10f + 0.06f * gait + 0.10f * go));
+                Vector3 wrist = shoulder + hang.normalized * (len * (0.93f - 0.05f * gait - 0.09f * go));
                 if (climbing || seated)
                 {
                     // The hand nearer the truck takes the door frame as the body goes up; both come to rest ahead of the driver.
@@ -726,7 +729,7 @@ namespace Breaker.Vehicle
         private void Step(float dt, float go, Vector3 flat, float sit)
         {
             if (sit >= 1f) { for (int f = 0; f < 2; f++) { _footAt[f] = Home(f); _footYaw[f] = _rootYaw; _swing[f] = -1f; } return; }
-            float stride = (0.62f + 0.22f * _speed) * _scale, cadence = _speed > 0.15f ? _speed / stride * 0.5f : 0f;       // strides (two steps) a second
+            float stride = (0.47f + 0.15f * _speed) * _scale, cadence = _speed > 0.15f ? _speed / stride * 0.5f : 0f;       // strides (two steps) a second
             float swingTime = cadence > 0f ? 0.4f / cadence : 0.32f;
             _phase += cadence * dt;
             _phase -= Mathf.Floor(_phase);
@@ -759,7 +762,7 @@ namespace Breaker.Vehicle
                 _swing[f] += dt / Mathf.Max(0.12f, swingTime);
                 float t = Mathf.Min(1f, _swing[f]);
                 _footYaw[f] = Mathf.LerpAngle(_footYawFrom[f], _rootYaw, Ease(t));
-                _footAt[f] = Vector3.Lerp(_footFrom[f], _footTo[f], Ease(t)) + Vector3.up * ((0.07f + 0.06f * go) * _scale * Mathf.Sin(t * Mathf.PI));
+                _footAt[f] = Vector3.Lerp(_footFrom[f], _footTo[f], Ease(t)) + Vector3.up * ((0.085f + 0.035f * Mathf.Clamp01(_speed / 1.5f) + 0.06f * go) * _scale * Mathf.Sin(t * Mathf.PI));
                 if (_swing[f] < 1f) continue;
                 _swing[f] = -1f;
                 _footAt[f] = _footTo[f];
@@ -787,10 +790,19 @@ namespace Breaker.Vehicle
             for (int a = 0; a < 2; a++)
             {
                 float curl = 0.25f;
+                bool round = false;          // fingers laid flat behind a thing and bent round its edge, not made into a fist
                 if (a == 1 && Holding && !_down && _show[UpArmR] != null && _show[ForeR] != null && _show[HandR] != null)
                 {
                     Reach(_show[UpArmR], _show[ForeR], _show[HandR], HoldWrist, HoldElbow);
-                    curl = 0.6f;
+                    Quaternion want = HoldTurn * Quaternion.Inverse(Quaternion.LookRotation(Vector3.right, Vector3.up)) * _restWorld[HandR];
+                    // As at the wheel: the forearm does the turning over, the wrist what is left.
+                    Vector3 along = (_show[HandR].position - _show[ForeR].position).normalized;
+                    Quaternion off = want * Quaternion.Inverse(_show[HandR].rotation);
+                    float roll = Mathf.Clamp(Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(Vector3.Dot(new Vector3(off.x, off.y, off.z), along), off.w) * Mathf.Rad2Deg), -110f, 110f);
+                    _show[ForeR].rotation = Quaternion.AngleAxis(roll * 0.8f, along) * _show[ForeR].rotation;
+                    _show[HandR].rotation = Quaternion.RotateTowards(_show[HandR].rotation, want, 70f);
+                    curl = 1f;
+                    round = true;
                 }
                 else if (atWheel && hands != null && hands.HandPose(a == 0 ? -1 : 1, out Vector3 wrist, out Quaternion rot, out float grip))
                 {
@@ -813,7 +825,7 @@ namespace Breaker.Vehicle
                 Transform[] bones = _fingersShow[a];
                 if (bones == null) continue;
                 for (int i = 0; i < bones.Length; i++)
-                    bones[i].localRotation = _fingersRest[a][i] * Quaternion.AngleAxis((i % 3 == 0 ? 62f : 74f) * curl, _fingerAxis[a][i]);
+                    bones[i].localRotation = _fingersRest[a][i] * Quaternion.AngleAxis(round ? (i % 3 == 0 ? 10f : i % 3 == 1 ? 82f : 55f) : (i % 3 == 0 ? 62f : 74f) * curl, _fingerAxis[a][i]);
             }
         }
 

@@ -53,7 +53,8 @@ Items marked *needs you* cannot be done from code alone.
 - Needs you: rebuild the demo map and pack it again (the hut, the broken bridge and the washout are builder work).
 - The phone is a handset in the hand (`PhoneHandset`): a dot screen drawn from what the phone knows, held up to be
   read, glanced at when it rings or a text comes, at the ear on a call; the right arm reaches for it. Nothing of it
-  is on the interface. Never seen running: how the hand sits on it needs a look in play.
+  is on the interface. It has a home page (messages, today, call Marta, torch), worked with the wheel and the mouse
+  buttons or Page Up/Down, Enter and Delete. Brief and what has been checked: `design/ux/phone-and-vitals.md`.
 - Different from the plan: there is no voice yet (subtitles only, a ringtone and a text beep); answering late does not join mid-call.
 - Not done: voicemail, the reply softkeys, help texts when stuck or at dusk, calls between players, quick texts,
   stakes on the compass and sent to the other player, the story on the guest's machine, the results card, days 2–3.

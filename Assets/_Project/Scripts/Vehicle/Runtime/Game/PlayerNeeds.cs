@@ -28,7 +28,7 @@ namespace Breaker.Vehicle
         private BreakerHud _hud;
         private TimeOfDay _clock;
         private Transform _stove;
-        private VisualElement _panel, _food, _water;
+        private VisualElement _panel, _food, _water, _warm;
         private Label _heart, _temp, _state, _carry;
         private float _saidThirst = -999f, _saidHunger = -999f, _saidCold = -999f, _saveIn = 20f, _beat;
         private string Key => $"breaker.{(_game != null ? _game.MapName : "map")}.needs";
@@ -144,7 +144,7 @@ namespace Breaker.Vehicle
             return row;
         }
 
-        /// <summary>The vitals panel: there when something is low or the pointer key is held, otherwise out of the way.</summary>
+        /// <summary>The vitals panel: pulse, temperature, food, water and warmth, always in the corner while needs are on.</summary>
         private void Panel(float effort, float dt)
         {
             if (_hud == null) _hud = FindFirstObjectByType<BreakerHud>();
@@ -173,6 +173,7 @@ namespace Breaker.Vehicle
                 _panel.Add(top);
                 _panel.Add(Meter("FOOD", out _food));
                 _panel.Add(Meter("WATER", out _water));
+                _panel.Add(Meter("WARMTH", out _warm));
                 _state = MenuUi.Text("", 10f, UiTheme.Warn, true);
                 _state.style.letterSpacing = 1.5f;
                 _state.style.marginTop = 6f;
@@ -186,7 +187,7 @@ namespace Breaker.Vehicle
 
             NetSession net = NetSession.Instance;
             string status = Body.Status();
-            bool show = Body.Difficulty != BodyNeeds.Level.Off && _hud.enabled && !(net != null && net.MenuOpen) && (status.Length > 0 || Controls.Point.Down);
+            bool show = Body.Difficulty != BodyNeeds.Level.Off && _hud.enabled && !(net != null && net.MenuOpen) ;          // always there: a body one cannot read is a body one forgets
             _panel.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
             if (!show) return;
             float rate = Body.HeartRate(effort);
@@ -201,6 +202,8 @@ namespace Breaker.Vehicle
             _food.style.backgroundColor = Body.Hunger < 0.15f ? UiTheme.Alert : Body.Hunger < 0.3f ? UiTheme.Warn : UiTheme.Ink;
             _water.style.width = Length.Percent(Body.Thirst * 100f);
             _water.style.backgroundColor = Body.Thirst < 0.15f ? UiTheme.Alert : Body.Thirst < 0.3f ? UiTheme.Warn : UiTheme.Ink;
+            _warm.style.width = Length.Percent(Body.Warmth * 100f);
+            _warm.style.backgroundColor = Body.Warmth < 0.15f ? UiTheme.Alert : Body.Warmth < 0.3f ? UiTheme.Warn : UiTheme.Ink;
             _state.text = status;
             _state.style.display = status.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _carry.text = (Cups >= 0 ? $"{Controls.Drink.Key}  TEA {Cups}" : "") + (Sandwiches > 0 ? $"      {Controls.Eat.Key}  SANDWICH {Sandwiches}" : "");

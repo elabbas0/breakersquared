@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace Breaker.Vehicle
 {
@@ -16,9 +18,9 @@ namespace Breaker.Vehicle
         public Phone Phone;
 
         /// <summary>Dots across and down the screen.</summary>
-        public const int Wide = 168, High = 126;
-        private const float Size = 1.15f;                   // a brick of a phone
-        private const int Columns = 27, LineStep = 9;
+        public const int Wide = 126, High = 96;
+        private const float Size = 1.2f;                   // a brick of a phone
+        private const int Columns = 20, LineStep = 9;
 
         private static readonly Color32 Ground = new Color32(118, 153, 92, 255), Dot = new Color32(18, 31, 15, 255), Faint = new Color32(98, 130, 78, 255);
 
@@ -32,9 +34,12 @@ namespace Breaker.Vehicle
         private PlayerBody _body;
         private float _lookForBody;
 
-        // Where it is held, in the camera's own space: put away, glanced at, read, at the ear.
-        private static readonly Vector3 Pocket = new Vector3(0.16f, -0.50f, 0.10f), Glance = new Vector3(0.115f, -0.085f, 0.25f), Read = new Vector3(0.032f, -0.03f, 0.165f), Ear = new Vector3(0.135f, -0.015f, 0.105f);
-        private static readonly Quaternion PocketTurn = Quaternion.Euler(70f, 20f, 0f), GlanceTurn = Quaternion.Euler(14f, 16f, -6f), ReadTurn = Quaternion.Euler(9f, 6f, -2f), EarTurn = Quaternion.Euler(6f, 78f, 12f);
+        // Where it is held, in the camera's own space: put away, glanced at, read, lighting the way.
+        private static readonly Vector3 Pocket = new Vector3(0.20f, -0.46f, 0.16f), Glance = new Vector3(0.125f, -0.095f, 0.27f), Read = new Vector3(0.035f, -0.062f, 0.17f), Lamp = new Vector3(0.19f, -0.19f, 0.33f);
+        private static readonly Quaternion PocketTurn = Quaternion.Euler(70f, 20f, 0f), GlanceTurn = Quaternion.Euler(14f, 16f, -6f), ReadTurn = Quaternion.Euler(8f, 7f, -2f), LampTurn = Quaternion.Euler(74f, -6f, 0f);
+        private Volume _sharp;
+        private Light _torch;
+        private PlayerRig _rig;
 
         // ------------------------------------------------------------------ dot letters
 
@@ -108,6 +113,19 @@ namespace Breaker.Vehicle
 
         // ------------------------------------------------------------------ what the screen shows
 
+        private void Bar(int y, string text, bool inverse)
+        {
+            if (inverse) Box(0, y - 1, Wide, 9, Dot);
+            Write(3, y, text, 1, inverse);
+        }
+
+        private void Foot(string left, string right)
+        {
+            Box(0, High - 11, Wide, 11, Dot);
+            Write(3, High - 9, left, 1, true);
+            Write(Wide - 3 - (right.Length * 6 - 1), High - 9, right, 1, true);
+        }
+
         private void Draw(string clock, int bars, bool blink)
         {
             for (int i = 0; i < _dots.Length; i++) _dots[i] = Ground;
@@ -115,8 +133,8 @@ namespace Breaker.Vehicle
             Write(3, 2, clock);
             if (Phone.Unread > 0)
             {
-                Box(70, 2, 11, 7, Dot); Box(71, 3, 9, 5, Ground);
-                for (int k = 0; k < 5; k++) { Put(71 + k, 3 + k * 4 / 5, Dot); Put(79 - k, 3 + k * 4 / 5, Dot); }
+                Box(40, 2, 11, 7, Dot); Box(41, 3, 9, 5, Ground);
+                for (int k = 0; k < 5; k++) { Put(41 + k, 3 + k * 4 / 5, Dot); Put(49 - k, 3 + k * 4 / 5, Dot); }
             }
             if (bars <= 0) Write(Wide - 57, 2, "NO SIGNAL");
             else
@@ -129,43 +147,80 @@ namespace Breaker.Vehicle
 
             if (Phone.Ringing && bars > 0)
             {
-                Centre(26, Phone.Caller, 3);
-                if (blink) Centre(60, "CALLING");
-                Box(0, High - 14, Wide, 14, Dot);
-                Write(4, High - 11, $"[{Controls.PhoneKey.Key}] ANSWER", 1, true);
+                Centre(28, Phone.Caller, 3);
+                if (blink) Centre(62, "CALLING");
+                Foot($"{Controls.PhoneKey.Key} ANSWER", "");
+                return;
+            }
+            if (Phone.Dialling)
+            {
+                Centre(28, Phone.Caller, 3);
+                if (blink) Centre(62, "RINGING...");
                 return;
             }
             if (Phone.InCall)
             {
-                Centre(26, Phone.Caller, 3);
-                Centre(60, "ON THE LINE");
+                Centre(28, Phone.Caller, 3);
+                Centre(62, "ON THE LINE");
                 int s = Mathf.FloorToInt(Phone.CallSeconds);
-                Centre(74, $"{s / 60:00}:{s % 60:00}");
+                Centre(76, $"{s / 60:00}:{s % 60:00}");
                 return;
             }
-
-            int y = 15;
-            string message = Phone.LastText;
-            if (message.Length == 0) { Write(3, y, "NO MESSAGES"); y += LineStep; }
-            else
-                foreach (string line in Wrap(message, Columns))
-                {
-                    if (y > High - 46) { Write(3, y, "..."); y += LineStep; break; }
-                    Write(3, y, line);
-                    y += LineStep;
-                }
-            if (Phone.Notes.Count == 0) return;
-            y += 2;
-            Box(0, y, Wide, 9, Dot);
-            Write(3, y + 1, "TODAY", 1, true);
-            y += 12;
-            foreach (Phone.Note note in Phone.Notes)
-                foreach (string line in Wrap((note.Done ? "[X] " : "[ ] ") + note.Text, Columns))
-                {
-                    if (y > High - 8) return;
-                    Write(3, y, line);
-                    y += LineStep;
-                }
+            if (Phone.Flash.Length > 0)
+            {
+                Box(10, 44, Wide - 20, 30, Dot);
+                Box(12, 46, Wide - 24, 26, Ground);
+                Centre(55, Phone.Flash);
+                return;
+            }
+            // Not taken out, only glanced at: the newest message, whole.
+            Phone.Page page = Phone.Out ? Phone.Showing : Phone.Page.Message;
+            int open = Phone.Out ? Phone.Open : 0;
+            int y = 16;
+            switch (page)
+            {
+                case Phone.Page.Home:
+                    for (int i = 0; i < Phone.HomeLines.Length; i++)
+                    {
+                        string line = Phone.HomeLines[i];
+                        if (i == 0 && Phone.Unread > 0) line += $"  {Phone.Unread} NEW";
+                        if (i == 3) line += Phone.Torch ? "  ON" : "  OFF";
+                        Bar(y + i * 13, (i == Phone.Cursor ? "> " : "  ") + line, i == Phone.Cursor);
+                    }
+                    Foot("OPEN", "AWAY");
+                    break;
+                case Phone.Page.Inbox:
+                    int first = Mathf.Clamp(Phone.Cursor - 2, 0, Mathf.Max(0, Phone.Inbox.Count - 6));
+                    for (int i = first; i < Phone.Inbox.Count && i < first + 6; i++)
+                    {
+                        string head = Phone.Inbox[i].Text.Replace('\n', ' ');
+                        if (head.Length > Columns - 4) head = head.Substring(0, Columns - 4);
+                        Bar(y + (i - first) * 11, (Phone.Inbox[i].Read ? "  " : "+ ") + head, i == Phone.Cursor);
+                    }
+                    Foot("OPEN", "BACK");
+                    break;
+                case Phone.Page.Message:
+                    if (open < 0 || open >= Phone.Inbox.Count) { Write(3, y, "NO MESSAGES"); break; }
+                    List<string> lines = Wrap(Phone.Inbox[open].Text, Columns);
+                    const int fit = 7;
+                    int from = Phone.Out ? Mathf.Clamp(Phone.Cursor, 0, Mathf.Max(0, lines.Count - fit)) : 0;
+                    for (int i = from; i < lines.Count && i < from + fit; i++) Write(3, y + (i - from) * LineStep, lines[i]);
+                    if (Phone.Out) Foot(from + fit < lines.Count ? "DOWN" : "", "BACK");
+                    break;
+                default:
+                    Bar(y, "TODAY", true);
+                    y += 12;
+                    if (Phone.Notes.Count == 0) Write(3, y, "NOTHING YET");
+                    foreach (Phone.Note note in Phone.Notes)
+                        foreach (string line in Wrap((note.Done ? "[X] " : "[ ] ") + note.Text, Columns))
+                        {
+                            if (y > High - 21) break;
+                            Write(3, y, line);
+                            y += LineStep;
+                        }
+                    Foot("", "BACK");
+                    break;
+            }
         }
 
         // ------------------------------------------------------------------ the thing itself
@@ -253,13 +308,59 @@ namespace Breaker.Vehicle
             Material screen = lit != null ? new Material(lit) { hideFlags = HideFlags.HideAndDontSave } : Plain("PhoneScreen", Color.white, 0.6f);
             screen.SetTexture("_BaseColorMap", _picture);
             screen.SetTexture("_MainTex", _picture);
-            screen.SetTexture("_EmissiveColorMap", _picture);
+            // The dots are read by the light that falls on them. In the dark that is the screen's own lamp (below):
+            // a glow added to the picture would be as bright as day at noon and blinding at midnight.
+            screen.SetColor("_BaseColor", Color.white);
+            screen.SetColor("_EmissiveColor", Color.black);
+            screen.SetFloat("_Smoothness", 0.2f);
             const float sw = 0.023f, sh = 0.01725f, sy = 0.028f, sz = -0.0099f;
             v = new List<Vector3> { new Vector3(-sw, sy - sh, sz), new Vector3(-sw, sy + sh, sz), new Vector3(sw, sy + sh, sz), new Vector3(sw, sy - sh, sz) };
             n = new List<Vector3> { Vector3.back, Vector3.back, Vector3.back, Vector3.back };
             t = new List<int> { 0, 1, 2, 0, 2, 3 };
             _screen = Part("Screen", v, n, t, screen, new List<Vector2> { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) });
             _model.gameObject.SetActive(false);
+
+            // While it is held up nothing smears it: no motion blur, no depth of field.
+            var sharp = new GameObject("Phone in focus");
+            sharp.transform.SetParent(transform, false);
+            _sharp = sharp.AddComponent<Volume>();
+            _sharp.isGlobal = true;
+            _sharp.priority = 100f;
+            _sharp.weight = 0f;
+            VolumeProfile profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            profile.hideFlags = HideFlags.HideAndDontSave;
+            profile.Add<MotionBlur>(true).intensity.Override(0f);
+            profile.Add<DepthOfField>(true).focusMode.Override(DepthOfFieldMode.Off);
+            _sharp.sharedProfile = profile;
+
+            var back = new GameObject("Screen lamp");
+            back.transform.SetParent(_model, false);
+            back.transform.localPosition = new Vector3(0f, 0.03f, -0.05f);
+            Light glow = back.AddComponent<Light>();
+            glow.type = LightType.Point;
+            glow.range = 0.16f;
+            glow.color = new Color(0.80f, 1f, 0.62f);
+            glow.shadows = LightShadows.None;
+            if (back.GetComponent<HDAdditionalLightData>() == null) back.AddComponent<HDAdditionalLightData>();
+            glow.lightUnit = LightUnit.Candela;
+            glow.intensity = 0.05f;
+
+            // The torch: a small lamp at the top end.
+            var lamp = new GameObject("Torch");
+            lamp.transform.SetParent(_model, false);
+            lamp.transform.localPosition = new Vector3(0f, 0.068f, 0f);
+            lamp.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            _torch = lamp.AddComponent<Light>();
+            _torch.type = LightType.Spot;
+            _torch.spotAngle = 62f;
+            _torch.innerSpotAngle = 30f;
+            _torch.range = 16f;
+            _torch.color = new Color(0.86f, 0.93f, 1f);
+            _torch.shadows = LightShadows.Soft;
+            if (lamp.GetComponent<HDAdditionalLightData>() == null) lamp.AddComponent<HDAdditionalLightData>();
+            _torch.lightUnit = LightUnit.Candela;
+            _torch.intensity = 800f;
+            _torch.enabled = false;
         }
 
         private void OnDestroy()
@@ -275,25 +376,34 @@ namespace Breaker.Vehicle
             if (cam == null) return;
             float dt = Time.deltaTime;
 
-            // Which way it is held.
+            if (_rig == null) _rig = FindFirstObjectByType<PlayerRig>();
+            bool outside = _rig != null && _rig.Orbit;          // the camera is not in the head: there is no hand to hold it up to
+
+            // Which way it is held. On a call it is at the ear, which in one's own eyes is nowhere.
             Vector3 want = Pocket;
             Quaternion wantTurn = PocketTurn;
-            bool up = true;
-            if (Phone.InCall) { want = Ear; wantTurn = EarTurn; }
+            bool call = Phone.InCall || Phone.Dialling, up = !outside && !call;
+            if (!up) { }
             else if (Phone.Out) { want = Read; wantTurn = ReadTurn; }
             else if (Phone.Glancing) { want = Glance; wantTurn = GlanceTurn; }
+            else if (Phone.Torch) { want = Lamp; wantTurn = LampTurn; }
             else up = false;
             float k = 1f - Mathf.Exp(-dt * (up ? 9f : 7f));
             _at = Vector3.Lerp(_at, want, k);
             _turn = Quaternion.Slerp(_turn, wantTurn, k);
-            bool show = up || (_at - Pocket).sqrMagnitude > 0.02f * 0.02f;
+            bool show = !outside && (up || (_at - Pocket).sqrMagnitude > 0.03f * 0.03f);
             if (_model.gameObject.activeSelf != show) _model.gameObject.SetActive(show);
+            _sharp.weight = Mathf.MoveTowards(_sharp.weight, show ? 1f : 0f, dt * 4f);
+            _torch.enabled = Phone.Torch && show;
 
             // A hand that is walking does not hold still.
-            float sway = Mathf.Sin(Time.time * 1.7f) * 0.0015f;
+            float sway = Mathf.Sin(Time.time * 1.7f) * 0.0012f;
             transform.SetPositionAndRotation(cam.transform.TransformPoint(_at + new Vector3(sway, sway * 0.6f, 0f)), cam.transform.rotation * _turn);
 
-            // The arm that holds it.
+            // The torch lights what is looked at, however the handset is turned to be read.
+            _torch.transform.rotation = cam.transform.rotation * Quaternion.Euler(10f, 0f, 0f);
+
+            // The arm that holds it: the palm behind it, the fingers up its left side, the thumb on its right edge.
             _lookForBody -= dt;
             if (_body == null && _lookForBody <= 0f)
             {
@@ -303,9 +413,20 @@ namespace Breaker.Vehicle
             }
             if (_body != null)
             {
-                _body.Holding = show;
-                _body.HoldWrist = transform.TransformPoint(new Vector3(0.012f, -0.095f, 0.03f) * Size);
-                _body.HoldElbow = cam.transform.rotation * new Vector3(0.6f, -0.75f, -0.25f);
+                _body.Holding = !outside && (show || call);
+                if (call)
+                {
+                    // At the ear.
+                    _body.HoldWrist = cam.transform.TransformPoint(new Vector3(0.115f, -0.10f, 0.02f));
+                    _body.HoldTurn = Quaternion.LookRotation(cam.transform.rotation * new Vector3(-0.2f, 1f, 0.1f).normalized, cam.transform.right);
+                }
+                else
+                {
+                    Vector3 fingers = (transform.up * 0.50f - transform.right * 0.86f).normalized, back = transform.forward;
+                    _body.HoldTurn = Quaternion.LookRotation(fingers, back);
+                    _body.HoldWrist = transform.TransformPoint(new Vector3(0.004f, -0.040f, 0.021f) * Size) - fingers * 0.085f;
+                }
+                _body.HoldElbow = cam.transform.rotation * new Vector3(0.55f, -0.8f, -0.25f);
             }
             if (!show) return;
 
@@ -314,7 +435,7 @@ namespace Breaker.Vehicle
             bool blink = Mathf.Repeat(Time.unscaledTime, 0.9f) < 0.55f;
             string time = $"{hh:00}:{mm:00}";
             // Only draw when something on it has changed.
-            string now = $"{time}|{Coverage.Bars}|{Phone.Ringing}|{blink && Phone.Ringing}|{Phone.InCall}|{(Phone.InCall ? Mathf.FloorToInt(Phone.CallSeconds) : 0)}|{Phone.Unread}|{Phone.LastText}|{Phone.NotesStamp}";
+            string now = $"{time}|{Coverage.Bars}|{Phone.Ringing}|{blink && Phone.Ringing}|{Phone.InCall}|{(Phone.InCall ? Mathf.FloorToInt(Phone.CallSeconds) : 0)}|{Phone.Dialling}|{Phone.Stamp}|{Phone.Out}";
             if (now == _shown) return;
             _shown = now;
             Draw(time, Coverage.Bars, blink);

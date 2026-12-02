@@ -102,6 +102,10 @@ namespace Breaker.Vehicle
         public static readonly Control WinchOut = Add(OnFoot, "winch_out", "WINCH: PAY OUT", "y");
         public static readonly Control Fob = Add(OnFoot, "fob", "FIND MY VEHICLE", "0");
         public static readonly Control PhoneKey = Add(OnFoot, "phone", "PHONE: TAKE OUT / ANSWER", "p");
+        public static readonly Control PhoneUp = Add(OnFoot, "phone_up", "PHONE: UP", "pageUp");
+        public static readonly Control PhoneDown = Add(OnFoot, "phone_down", "PHONE: DOWN", "pageDown");
+        public static readonly Control PhoneOk = Add(OnFoot, "phone_ok", "PHONE: OPEN", "enter");
+        public static readonly Control PhoneBack = Add(OnFoot, "phone_back", "PHONE: BACK", "delete");
         public static readonly Control Stake = Add(OnFoot, "stake", "PLACE A ROUTE STAKE", "7");
         public static readonly Control Walkie = Add(OnFoot, "walkie", "WALKIE-TALKIE (HOLD)", "leftCtrl");
         public static readonly Control Drink = Add(OnFoot, "drink", "DRINK FROM THE FLASK", "8");

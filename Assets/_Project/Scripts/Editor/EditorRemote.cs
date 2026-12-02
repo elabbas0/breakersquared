@@ -24,6 +24,7 @@ namespace Breaker.EditorTools
     {
         private const string CommandPath = "Library/BreakerCommand.txt", ResultPath = "Library/BreakerCommand.result", LoadedPath = "Library/BreakerCommand.loaded";
         private static double _nextLook;
+        private static bool _startedHere { get => SessionState.GetBool("breaker.remote.play", false); set => SessionState.SetBool("breaker.remote.play", value); }
 
         static EditorRemote()
         {
@@ -91,19 +92,110 @@ namespace Breaker.EditorTools
             }
         }
 
+        /// <summary>What is on the screen of the running game, interface and all.</summary>
+        private static string GameShot(string file)
+        {
+            Directory.CreateDirectory("Library/BreakerShots");
+            string path = "Library/BreakerShots/" + file + ".png";
+            if (File.Exists(path)) File.Delete(path);
+            ScreenCapture.CaptureScreenshot(path, 2);
+            return "ok " + path;
+        }
+
+        /// <summary>Put the running game into a state worth a picture: walk, look, stand the camera off, use the phone, set the hour or the body.</summary>
+        private static string Game(string[] a)
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            float F(int i) => a.Length > i ? float.Parse(a[i], inv) : 0f;
+            string verb = a.Length > 1 ? a[1] : "";
+            var rig = UnityEngine.Object.FindFirstObjectByType<Breaker.Vehicle.PlayerRig>();
+            switch (verb)
+            {
+                case "move":
+                    Breaker.Vehicle.PlayerRig.DevMove = new Vector2(F(2), F(3));
+                    Breaker.Vehicle.PlayerRig.DevRun = a.Length > 4 && a[4] == "run";
+                    return "ok";
+                case "place":
+                    if (rig == null) return "failed: no player";
+                    rig.DevPlace(new Vector3(F(2), F(3), F(4)));
+                    return "ok";
+                case "placeat":
+                    // game placeat <x> <y> <z> <object path>: a place given in some object's own space
+                    if (rig == null) return "failed: no player";
+                    GameObject near = GameObject.Find(string.Join(" ", a, 5, a.Length - 5));
+                    if (near == null) return "failed: nothing of that name";
+                    rig.DevPlace(near.transform.TransformPoint(new Vector3(F(2), F(3), F(4))));
+                    return "ok";
+                case "aim":
+                    if (rig == null) return "failed: no player";
+                    rig.DevAim(F(2), F(3));
+                    return "ok";
+                case "orbit":
+                    if (rig == null) return "failed: no player";
+                    rig.DevOrbit(a.Length > 2 && a[2] == "on", F(3), F(4), a.Length > 5 ? F(5) : 4f);
+                    return "ok";
+                case "phone":
+                    Breaker.Vehicle.Phone phone = Breaker.Vehicle.Phone.Instance;
+                    if (phone == null) return "failed: no phone";
+                    string what = a.Length > 2 ? a[2] : "";
+                    if (what == "out") phone.Show(true);
+                    else if (what == "in") phone.Show(false);
+                    else if (what == "call") phone.Call("day1.mast", "MARTA", null);
+                    else if (what == "text") phone.Text("TEST MESSAGE. THE SECTION IS ON THE DECK AT THE SAWMILL. M");
+                    else if (what == "torch") { phone.Show(true); phone.DevPress(3 - phone.Cursor, true); }
+                    else if (what == "down") phone.DevPress(1, false);
+                    else if (what == "open") phone.DevPress(0, true);
+                    else if (what == "back") phone.DevPress(0, false, true);
+                    else return "failed: game phone out|in|call|text|down|open|back|torch";
+                    return "ok";
+                case "hour":
+                    var clock = UnityEngine.Object.FindFirstObjectByType<Breaker.Vehicle.TimeOfDay>();
+                    if (clock == null) return "failed: no clock";
+                    clock.Hours = F(2);
+                    return "ok";
+                case "needs":
+                    if (Breaker.Vehicle.PlayerNeeds.Instance == null) return "failed: no needs";
+                    Breaker.Vehicle.PlayerNeeds.Instance.Body.Thirst = F(2);
+                    Breaker.Vehicle.PlayerNeeds.Instance.Body.Hunger = F(3);
+                    Breaker.Vehicle.PlayerNeeds.Instance.Body.Warmth = F(4);
+                    return "ok";
+                case "where":
+                    return rig == null ? "failed: no player" : "ok " + rig.transform.position.ToString("0.00") + " " + rig.name;
+                default:
+                    return "failed: game move|aim|orbit|phone|hour|needs|where";
+            }
+        }
+
         private static void Look()
         {
             if (EditorApplication.timeSinceStartup < _nextLook) return;
-            _nextLook = EditorApplication.timeSinceStartup + 1.0;
-            if (!File.Exists(CommandPath) || EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+            _nextLook = EditorApplication.timeSinceStartup + 0.25;
+            // A game started from here is being watched from outside the editor: it must not stop when the window is behind others.
+            if (EditorApplication.isPlaying && _startedHere && !Application.runInBackground) Application.runInBackground = true;
+            if (!File.Exists(CommandPath) || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+            if (EditorApplication.isPlayingOrWillChangePlaymode != EditorApplication.isPlaying) return;          // on the way in or out of play
             string command;
             try { command = File.ReadAllText(CommandPath).Trim(); File.Delete(CommandPath); }
             catch (IOException) { return; }             // still being written: next time
             string result;
             try
             {
-                switch (command)
+                bool forPlay = command == "stop" || command.StartsWith("shot ", StringComparison.Ordinal) || command.StartsWith("gameshot ", StringComparison.Ordinal) || command.StartsWith("game ", StringComparison.Ordinal);
+                if (EditorApplication.isPlaying && !forPlay) result = "failed: the game is playing (send stop first)";
+                else if (!EditorApplication.isPlaying && (command.StartsWith("gameshot ", StringComparison.Ordinal) || command.StartsWith("game ", StringComparison.Ordinal))) result = "failed: the game is not playing (send play first)";
+                else switch (command)
                 {
+                    case "play":
+                        EditorApplication.ExecuteMenuItem("Window/General/Game");
+                        _startedHere = true;
+                        EditorApplication.isPlaying = true;
+                        result = "ok";
+                        break;
+                    case "stop":
+                        _startedHere = false;
+                        EditorApplication.isPlaying = false;
+                        result = "ok";
+                        break;
                     case "refresh":
                         // Look for changed files now (the editor otherwise only does when its window comes to the front).
                         AssetDatabase.Refresh();
@@ -121,7 +213,9 @@ namespace Breaker.EditorTools
                         result = problem == null ? "ok" : "failed: " + problem;
                         break;
                     default:
-                        result = command.StartsWith("shot ", StringComparison.Ordinal) ? Shot(command.Split(' '))
+                        result = command.StartsWith("gameshot ", StringComparison.Ordinal) ? GameShot(command.Substring(9).Trim())
+                               : command.StartsWith("game ", StringComparison.Ordinal) ? Game(command.Split(' '))
+                               : command.StartsWith("shot ", StringComparison.Ordinal) ? Shot(command.Split(' '))
                                : command.StartsWith("open ", StringComparison.Ordinal) ? OpenScene(command.Substring(5).Trim())
                                : "failed: unknown command '" + command + "'";
                         break;

@@ -94,46 +94,60 @@ namespace Breaker.Vehicle
     /// The driver's mobile: an old candybar handset with a small green screen, a real thing in the hand
     /// (<see cref="PhoneHandset"/>), never a panel on the HUD. It rings when someone calls and comes up to be
     /// looked at (the phone key answers, and it goes to the ear; the call is heard as subtitles until voices are
-    /// recorded), it beeps twice for a text, and taken out (the phone key) it shows the time, the signal, the last
-    /// text and the list of what there is to do today, ticked off as it gets done. A call or a text can only
-    /// arrive with at least one bar.
-    /// <para>One per scene, made by <see cref="DeliveryGame"/>. The story (<see cref="StoryDirector"/>) is the
-    /// only caller so far.</para>
+    /// recorded), it beeps twice for a text, and taken out (the phone key) it has four things on it: the messages
+    /// that have come in, the list of what there is to do today, the dispatcher's number, and a torch. A call or
+    /// a text can only arrive, and a call only be made, with at least one bar.
+    /// <para>One per scene, made by <see cref="DeliveryGame"/>. See <c>design/ux/phone-and-vitals.md</c>.</para>
     /// </summary>
     public sealed class Phone : MonoBehaviour
     {
         public static Phone Instance { get; private set; }
 
         public sealed class Note { public string Text; public bool Done; }
+        public sealed class Message { public string Text; public bool Read; }
+        public enum Page { Home, Inbox, Message, Today }
 
         public readonly List<Note> Notes = new List<Note>();
+        /// <summary>Everything that has come in, newest first.</summary>
+        public readonly List<Message> Inbox = new List<Message>();
         /// <summary>The phone is in the hand.</summary>
         public bool Out { get; private set; }
         public bool Ringing => _ringing != null;
         public bool InCall { get; private set; }
-        public int Unread { get; private set; }
-
+        /// <summary>Ringing the other end.</summary>
+        public bool Dialling { get; private set; }
+        public int Unread { get { int n = 0; foreach (Message m in Inbox) if (!m.Read) n++; return n; } }
+        public Page Showing { get; private set; }
+        /// <summary>Which line the mark is on (home, inbox), or how far down a message has been read.</summary>
+        public int Cursor { get; private set; }
+        /// <summary>Which message is open.</summary>
+        public int Open { get; private set; }
+        public bool Torch { get; private set; }
+        /// <summary>Something to say across the screen for a moment ("NO SIGNAL").</summary>
+        public string Flash => _flashFor > 0f ? _flash : "";
         /// <summary>Who is ringing or on the line.</summary>
         public string Caller => _caller;
         /// <summary>The last text to come in, or a missed call.</summary>
-        public string LastText => _lastText;
+        public string LastText => Inbox.Count > 0 ? Inbox[0].Text : "";
         public float CallSeconds { get; private set; }
         /// <summary>It has come up by itself to be looked at: it is ringing, or a text has just arrived.</summary>
         public bool Glancing => (Ringing && Coverage.Bars > 0) || _glance > 0f;
-        /// <summary>Changes whenever the notes do.</summary>
-        public int NotesStamp { get; private set; }
+        /// <summary>Changes whenever what is on the screen might have.</summary>
+        public int Stamp { get; private set; }
         public TimeOfDay Clock { get; private set; }
+
+        public static readonly string[] HomeLines = { "MESSAGES", "TODAY", "CALL MARTA", "TORCH" };
 
         private DeliveryGame _game;
         private PhoneHandset _handset;
-        private float _glance, _lookForClock;
-        private string _lastText = "", _caller = "";
+        private float _glance, _lookForClock, _flashFor, _wheel;
+        private string _caller = "", _flash = "";
         private readonly Queue<string> _waitingTexts = new Queue<string>();
         private string _ringing;
         private Action _afterCall;
         private float _ringFor, _measureIn;
         private AudioSource _sound;
-        private AudioClip _ring, _beep;
+        private AudioClip _ring, _beep, _key, _tone;
 
         private void Awake()
         {
@@ -144,6 +158,8 @@ namespace Breaker.Vehicle
             _sound.spatialBlend = 0f;
             _ring = Tone("ring", new[] { 1319f, 1568f, 1319f, 1568f, 0f, 1319f, 1568f, 1319f, 1568f, 0f, 0f, 0f }, 0.09f);
             _beep = Tone("beep", new[] { 1760f, 0f, 1760f }, 0.07f);
+            _key = Tone("key", new[] { 1245f }, 0.035f);
+            _tone = Tone("ringback", new[] { 425f, 425f, 425f, 425f, 0f, 0f, 0f, 0f, 425f, 425f, 425f, 425f, 0f, 0f }, 0.16f);
         }
 
         private void OnDestroy()
@@ -176,35 +192,74 @@ namespace Breaker.Vehicle
         /// <summary>Someone rings. If it is answered the lines are spoken, then <paramref name="after"/> runs; if it rings out, <paramref name="after"/> runs anyway (nothing in the story waits on the player picking up).</summary>
         public void Call(string id, string caller, Action after)
         {
-            if (Ringing || InCall) { after?.Invoke(); return; }
+            if (Ringing || InCall || Dialling) { after?.Invoke(); return; }
             _ringing = id;
             _caller = caller;
             _afterCall = after;
             _ringFor = 0f;
+            Stamp++;
         }
 
         /// <summary>A text message. It arrives when the phone next has a bar.</summary>
         public void Text(string text) => _waitingTexts.Enqueue(text);
 
+        /// <summary>Take it out or put it away.</summary>
+        public void Show(bool on)
+        {
+            Out = on;
+            Stamp++;
+            if (!on) return;
+            // Something unread: that is what it was taken out for.
+            Showing = Page.Home;
+            Cursor = 0;
+            for (int i = 0; i < Inbox.Count; i++)
+                if (!Inbox[i].Read) { Read(i); break; }
+        }
+
         public void SetNotes(params string[] lines)
         {
             Notes.Clear();
             foreach (string line in lines) Notes.Add(new Note { Text = line });
-            NotesStamp++;
+            Stamp++;
         }
 
         public void Tick(int index)
         {
             if (index >= 0 && index < Notes.Count) Notes[index].Done = true;
-            NotesStamp++;
+            Stamp++;
         }
 
-        private IEnumerator Speak(string id)
+        private void Read(int index)
+        {
+            Open = index;
+            Inbox[index].Read = true;
+            Showing = Page.Message;
+            Cursor = 0;
+        }
+
+        private void Arrive(string text)
+        {
+            Inbox.Insert(0, new Message { Text = text });
+            if (Inbox.Count > 12) Inbox.RemoveAt(Inbox.Count - 1);
+            if (Showing == Page.Message) Open++;
+            _glance = 7f;
+            Stamp++;
+        }
+
+        private void Say(string words)
+        {
+            _flash = words;
+            _flashFor = 2.2f;
+            Stamp++;
+        }
+
+        private IEnumerator Speak(DialogueLines.Line[] lines)
         {
             InCall = true;
             CallSeconds = 0f;
             _sound.Stop();
-            foreach (DialogueLines.Line line in DialogueLines.Call(id))
+            Stamp++;
+            foreach (DialogueLines.Line line in lines)
             {
                 // A bad line drops words. The subtitle keeps them all: it is there so nothing is missed.
                 float seconds = 1.1f + line.Text.Length * 0.058f;
@@ -213,9 +268,84 @@ namespace Breaker.Vehicle
                 if (Coverage.Bars == 0) { Subtitle.Say("CALL LOST", 2.5f); break; }
             }
             InCall = false;
+            Stamp++;
             Action after = _afterCall;
             _afterCall = null;
             after?.Invoke();
+        }
+
+        /// <summary>Ring the dispatcher: she says what is next.</summary>
+        private IEnumerator Dial()
+        {
+            Dialling = true;
+            _caller = "MARTA";
+            Stamp++;
+            _sound.clip = _tone; _sound.loop = false; _sound.Play();
+            yield return new WaitForSeconds(2.6f);
+            Dialling = false;
+            string next = null;
+            foreach (Note n in Notes) if (!n.Done) { next = n.Text; break; }
+            var lines = new List<DialogueLines.Line> { new DialogueLines.Line("MARTA", "What is it? I'm up to my neck here.") };
+            if (next != null)
+            {
+                lines.Add(new DialogueLines.Line("MARTA", $"It's on your list: {next.ToLowerInvariant()}. That's next."));
+                lines.Add(new DialogueLines.Line("MARTA", "Follow the stakes where there are any. And mind the soft ground."));
+            }
+            else lines.Add(new DialogueLines.Line("MARTA", "Nothing left for you today. Go and get warm."));
+            yield return Speak(lines.ToArray());
+        }
+
+        // ------------------------------------------------------------------ the keys
+
+        private int _devStep;
+        private bool _devOpen, _devBack;
+        /// <summary>Press its keys from outside the game (the editor's remote, while developing).</summary>
+        public void DevPress(int step, bool open, bool back = false)
+        {
+            if (!BreakerBuild.Dev) return;
+            _devStep = step; _devOpen = open; _devBack = back;
+        }
+
+        private void Keys()
+        {
+            UnityEngine.InputSystem.Mouse mouse = UnityEngine.InputSystem.Mouse.current;
+            bool locked = UnityEngine.Cursor.lockState == CursorLockMode.Locked;
+            int step = (Controls.PhoneDown.Pressed ? 1 : 0) - (Controls.PhoneUp.Pressed ? 1 : 0) + _devStep;
+            if (mouse != null && locked)
+            {
+                _wheel += mouse.scroll.ReadValue().y;
+                if (Mathf.Abs(_wheel) >= 60f) { step -= (int)Mathf.Sign(_wheel); _wheel = 0f; }
+            }
+            bool open = _devOpen || Controls.PhoneOk.Pressed || (mouse != null && locked && mouse.leftButton.wasPressedThisFrame);
+            bool back = _devBack || Controls.PhoneBack.Pressed || (mouse != null && locked && mouse.rightButton.wasPressedThisFrame);
+            _devStep = 0; _devOpen = false; _devBack = false;
+            if (step == 0 && !open && !back) return;
+            _sound.PlayOneShot(_key);
+            Stamp++;
+            switch (Showing)
+            {
+                case Page.Home:
+                    Cursor = (Cursor + step + HomeLines.Length) % HomeLines.Length;
+                    if (back) { Show(false); return; }
+                    if (!open) return;
+                    if (Cursor == 0) { if (Inbox.Count > 0) { Showing = Page.Inbox; Cursor = 0; } else Say("NO MESSAGES"); }
+                    else if (Cursor == 1) { Showing = Page.Today; Cursor = 0; }
+                    else if (Cursor == 2) { if (Coverage.Bars > 0) StartCoroutine(Dial()); else Say("NO SIGNAL"); }
+                    else Torch = !Torch;
+                    return;
+                case Page.Inbox:
+                    if (Inbox.Count > 0) Cursor = Mathf.Clamp(Cursor + step, 0, Inbox.Count - 1);
+                    if (back) { Showing = Page.Home; Cursor = 0; }
+                    else if (open && Inbox.Count > 0) Read(Cursor);
+                    return;
+                case Page.Message:
+                    Cursor = Mathf.Max(0, Cursor + step + (open ? 1 : 0));
+                    if (back) { Showing = Page.Inbox; Cursor = Mathf.Clamp(Open, 0, Mathf.Max(0, Inbox.Count - 1)); }
+                    return;
+                default:
+                    if (back || open) { Showing = Page.Home; Cursor = 1; }
+                    return;
+            }
         }
 
         private void Update()
@@ -225,20 +355,20 @@ namespace Breaker.Vehicle
                 _handset = new GameObject("Phone handset").AddComponent<PhoneHandset>();
                 _handset.Phone = this;
             }
-            _lookForClock -= Time.deltaTime;
+            float dt = Time.deltaTime;
+            _lookForClock -= dt;
             if (Clock == null && _lookForClock <= 0f) { _lookForClock = 2f; Clock = FindFirstObjectByType<TimeOfDay>(); }
-            if (InCall) CallSeconds += Time.deltaTime;
-            _glance -= Time.deltaTime;
+            if (InCall) CallSeconds += dt;
+            _glance -= dt;
+            if (_flashFor > 0f) { _flashFor -= dt; if (_flashFor <= 0f) Stamp++; }
 
-            _measureIn -= Time.deltaTime;
+            _measureIn -= dt;
             if (_measureIn <= 0f && _game != null) { _measureIn = 0.5f; Coverage.Measure(_game.Here()); }
 
             // Texts come through as soon as there is a bar.
             if (_waitingTexts.Count > 0 && Coverage.Bars > 0)
             {
-                _lastText = _waitingTexts.Dequeue();
-                Unread++;
-                _glance = 7f;
+                Arrive(_waitingTexts.Dequeue());
                 _sound.PlayOneShot(_beep);
             }
 
@@ -246,32 +376,29 @@ namespace Breaker.Vehicle
             if (_ringing != null && Coverage.Bars > 0)
             {
                 if (!_sound.isPlaying) { _sound.clip = _ring; _sound.loop = true; _sound.Play(); }
-                _ringFor += Time.deltaTime;
+                _ringFor += dt;
                 if (Controls.PhoneKey.Pressed)
                 {
                     string id = _ringing;
                     _ringing = null;
                     _sound.loop = false;
-                    StartCoroutine(Speak(id));
+                    StartCoroutine(Speak(DialogueLines.Call(id)));
                 }
                 else if (_ringFor > 20f)
                 {
                     _ringing = null;
                     _sound.Stop();
                     _sound.loop = false;
-                    _lastText = $"1 MISSED CALL: {_caller}";
-                    Unread++;
+                    Arrive($"1 MISSED CALL: {_caller}");
                     _glance = 4f;
                     Action after = _afterCall;
                     _afterCall = null;
                     after?.Invoke();
                 }
             }
-            else if (Controls.PhoneKey.Pressed && !InCall)
-            {
-                Out = !Out;
-                if (Out) Unread = 0;
-            }
+            else if (InCall || Dialling) { }
+            else if (Controls.PhoneKey.Pressed) Show(!Out);
+            else if (Out) Keys();
         }
     }
 }
