@@ -597,8 +597,8 @@ wrong place can kill you (§4.8). Nobody gets a warning on screen: only the body
 Morning tea in the hut tops up thirst and warmth every day, and the hut stove has a pot of stew for hunger: the
 morning ritual (§4.0) now also matters.
 
-#### What you feel instead of a bar
-The world is the interface (no permanent meters):
+#### What you feel (plus the vitals panel, §4.9)
+The body tells you first; the **vitals panel** (§4.9) puts numbers to it:
 - **Thirsty:** your driver mutters *"Mouth's like sandpaper."*, a slight headache vignette pulses now and then, and
   at empty you walk a little slower and the view swims briefly when you stand up.
 - **Hungry:** the **stomach growls** (other players nearby hear it through proximity audio), your **hands tremble a
@@ -606,8 +606,8 @@ The world is the interface (no permanent meters):
   work. At empty you also walk slower.
 - **Cold:** visible **shivering** (the cold idle from §6A.5), breath puffs grow, fingers fumble interactions (slower,
   occasionally a dropped stake), and the phone's battery drains faster in the cold (realistic for old phones).
-- Small icons (cup, bread, snowflake) appear in the HUD corner **only when a need is low**, and the phone's Notes
-  show your state on request ("HUNGRY · THIRSTY · COLD").
+- The vitals panel shows the heart rate, body temperature, status and hunger/thirst together (§4.9), and the phone's
+  Notes show the same state as text ("HUNGRY · THIRSTY · COLD").
 
 #### Food and water you can carry (optional)
 Physical items, picked up, carried and handed over like tools (the animation stream does the holding):
@@ -659,12 +659,14 @@ others have to notice, find them and **get help**. This is where the crew really
 full game's rescue roles (ambulance truck, rescue helicopter).
 
 #### What the downed player experiences
-- **No warning, no cause, no countdown.** Out of nowhere the screen goes black (a hard cut, no fade) and one line
+- **No warning, no cause, no countdown.** The vitals panel (§4.9) shows how you are doing (a racing heart, a falling
+  body temperature, an empty stomach), but **never when you will go down**: there is no "faint in 30 s" and no red
+  flashing. Out of nowhere the screen goes black (a hard cut, no fade) and one line
   appears in the middle, in the HUD's white capitals:
 
   `YOU'RE NOT CONSCIOUS`
 
-- **Nothing else:** no health bar, no reason, no timer, no "press to respawn". Their microphone is cut (they cannot
+- **Nothing else:** the vitals panel is gone with the rest of the HUD; no reason, no timer, no "press to respawn". Their microphone is cut (they cannot
   call for help, not even by proximity), and their phone keeps ringing in their pocket if someone calls it. The
   callers hear it ring out.
 - **What they hear:** after a few seconds, the world comes back **faintly and muffled**, as if under water: their own
@@ -775,6 +777,62 @@ players who find the silent black screen distressing. It is off by default.
   shoulder) and that can be placed in seats and on beds (seat and bed anchor points).
 - The clinic gains Dr. Ilves (phone contact, clinic bed anchor) and the hut a first-aid kit. **About 15 more lines**
   (Dr. Ilves, Marta's reaction to a death, the replacement-driver morning).
+
+### 4.9 The vitals panel (general HUD)
+
+One compact panel shows the state of **your own body**: heartbeat, body temperature, status, and hunger with thirst.
+It sits **bottom left**, above the tyre-pressure readout, in the HUD style (flat black, white capitals, one accent
+colour, thin lines; `design/ux/hud.md`).
+
+```
+ ┌──────────────────────────────────────┐
+ │ ♥ 112  ─╮╭─────╮╭─────╮╭───  BPM     │   heartbeat trace (ECG), scrolling
+ │ 35.6°C  ▾                            │   body temperature, trend arrow
+ │ COLD · THIRSTY                       │   status (up to two words)
+ │ FOOD ▮▮▮▮▮▮▯▯▯▯   WATER ▮▮▮▯▯▯▯▯▯▯    │   hunger + thirst, one combined row
+ └──────────────────────────────────────┘
+```
+
+#### Heartbeat monitor
+- A **scrolling ECG trace** with the BPM next to it. The trace shape and rate come from the real hidden `Condition`
+  and `BodyNeeds` (§4.7–4.8), so it is honest but needs reading.
+- **Rate:** resting ≈ 65, walking ≈ 90, carrying a body or pushing through mud on foot ≈ 130. Thirst, cold (early
+  on) and bleeding push it up. **Deep hypothermia slows it down** (the dangerous sign is a *slow* heart in the cold).
+- **Shape:** clean beats when fine, quick and shallow when exhausted or bleeding, and **irregular, skipped beats**
+  when close to fainting. It never says "you are about to faint", but an experienced player learns to read it.
+- **Fear:** anomalies (§4.6) spike the heart rate, a quick jump at a roof thud and a slow climb during set pieces.
+  The panel shows that the moment scared *you*, the body.
+- **Sound:** above ≈ 120 BPM a soft heartbeat joins the mix (switchable). It is the same heartbeat the downed player
+  hears, which links the two moments.
+
+#### Body temperature
+- **°C** (or °F in Settings), with a small **trend arrow** (warming / cooling).
+- Normal 36.5–37.2. Below 36 you shiver (status `COLD`). Below 35 it is hypothermia (`HYPOTHERMIC`, faint risk,
+  §4.8). Above 37.8, after hard work in a heated cab in a thick jacket, you are `OVERHEATED` and thirst runs faster.
+- Driven by the warmth need (§4.7): outside air from `Weather`, wind, wet clothes, activity, the cab heater, the hut
+  stove, hot drinks and food.
+
+#### Status
+Up to **two words**, most serious first:
+`FINE` · `TIRED` · `HUNGRY` / `STARVING` · `THIRSTY` / `PARCHED` · `COLD` / `HYPOTHERMIC` · `OVERHEATED` ·
+`WET` · `BRUISED` · `INJURED` · `BLEEDING` · `WEAK` (after waking up, §4.8).
+
+#### Hunger and thirst, combined
+One row with **two short segmented bars**, `FOOD` and `WATER` (10 segments each). They sit side by side so the
+body's fuel reads at a glance; the last two segments of each turn the accent colour when low. Eating or drinking
+fills them with a short animation.
+
+#### Behaviour
+- **When it shows (Settings ▸ HUD ▸ Vitals):** `Always` (default) / `When something changes` (shows for 8 s after
+  any change and whenever a value is low) / `Off` (body cues only, for the hardcore).
+- **Only your own body.** Other players' vitals are **never shown**: they must still kneel and check you (§4.8), so the
+  rescue stays a search.
+- **Downed:** the panel goes with the rest of the HUD into the black screen.
+- **Seated in a vehicle:** the panel moves up a little to make room for the driving cluster and stays visible.
+- **Implementation:** a `VitalsPanel` in `BreakerHud` (UI Toolkit). The ECG trace is a small mesh line generated with
+  `Painter2D` from a heartbeat waveform table scaled by rate and irregularity. Values are read from `BodyNeeds` and
+  `Condition` 10 times a second (allocation-free). The heart rate and temperature model goes in `BodyNeeds` (pure C#,
+  EditMode tests: resting rate, exertion, hypothermia slowing, the fear spike's decay).
 
 ---
 
@@ -1053,7 +1111,7 @@ never waits on days 2 and 3 being perfect.
 | 4 | Hut opening (sit, sip, refill, clink, phone rings), crew waiting counter + door arrivals, drive lock + driver lines, key board + fob flash, EOS transport | Water, puddles, track decals; hut interior + mug/kettle/stove props |
 | 5 | Contract stages, stakes, mobile phone (calls, texts, notes, phone filter, subtitles, signal from the mast) | Blender UV + bake pipeline; write the call script and texts |
 | 6 | Voice pipeline: proximity chat, walkie-talkies (handheld + cab set, channels, half-duplex), player-to-player phone calls; `SignalModel` + `RadioDsp`; results card, money uses, solo vehicle switching | FORILLA hero textures |
-| 7 | First-time tips, Recover vehicle, cold start (glow plugs, coolant temperature, frosted glass); `BodyNeeds` (hunger, thirst, warmth), consumables, pockets + cab storage | GROG + BANZ textures, interior; record your lines, generate the AI lines; company logo + livery |
+| 7 | First-time tips, Recover vehicle, cold start (glow plugs, coolant temperature, frosted glass); `BodyNeeds` (hunger, thirst, warmth, heart rate, body temperature), consumables, pockets + cab storage; vitals panel | GROG + BANZ textures, interior; record your lines, generate the AI lines; company logo + livery |
 | 8 | Two-PC (ideally four-PC) network test week over EOS: join codes, relay, three-way call, walkie range and doubling, proximity occlusion | Cargo props, driver textures; phone model + hand pose; thermos, cup, bottle, sandwich, pie, chocolate, stew pot props |
 | 9 | `AnomalyDirector`, event library (whispers + events), out-of-sight spawning, settings, dev console; bug fixing | Set dressing, lighting pass |
 | 10 | `Condition` (faint/death, severity, worsening), downed-player black screen + muffled mix, check/bandage/carry/drag/load, clinic + Dr. Ilves, death costs + hut photo; performance + presets | Screenshots, trailer capture |
