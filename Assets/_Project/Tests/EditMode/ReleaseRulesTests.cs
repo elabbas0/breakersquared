@@ -64,6 +64,30 @@ namespace Breaker.Tests
         }
 
         [Test]
+        public void Components_the_builders_place_have_a_file_of_their_own()
+        {
+            // Unity can only save a component into a scene if its class is in a file of the same name. One that is
+            // not is written with a broken script reference: the editor shrugs, and the built game cannot load the scene.
+            string runtime = Runtime(), scripts = Path.GetDirectoryName(Path.GetDirectoryName(runtime)), editor = Path.Combine(scripts, "Editor");
+            var ours = new Dictionary<string, string>();            // class name -> file it is declared in
+            var declares = new Regex(@"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*MonoBehaviour\b");
+            foreach (string path in Directory.GetFiles(scripts, "*.cs", SearchOption.AllDirectories))
+                foreach (Match m in declares.Matches(File.ReadAllText(path)))
+                    ours[m.Groups[1].Value] = Path.GetFileNameWithoutExtension(path);
+            var adds = new Regex(@"AddComponent<([A-Za-z_][A-Za-z0-9_.]*)>");
+            var broken = new List<string>();
+            foreach (string path in Directory.GetFiles(editor, "*.cs", SearchOption.AllDirectories))
+                foreach (Match m in adds.Matches(File.ReadAllText(path)))
+                {
+                    string name = m.Groups[1].Value;
+                    int dot = name.LastIndexOf('.');
+                    if (dot >= 0) name = name.Substring(dot + 1);
+                    if (ours.TryGetValue(name, out string file) && file != name && !broken.Contains(name)) broken.Add($"{name} (in {file}.cs)");
+                }
+            Assert.That(broken, Is.Empty, "components added by the scene builders but not in a file of their own: " + string.Join(", ", broken));
+        }
+
+        [Test]
         public void Game_keys_go_through_Controls()
         {
             // Letters, digits, space, shift and alt are the player's to move: they must be read as Controls, not by name.
