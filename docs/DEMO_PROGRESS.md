@@ -76,3 +76,18 @@ Items marked *needs you* cannot be done from code alone.
 - Written: Marta's help texts when a truck sits spinning in mud for twenty seconds, and at dusk.
 - Not done: fainting at empty (week 10), trembling hands on the wheel, shivering, the cold start and frosted
   glass, the village shop and food that costs money, cab storage, sharing between players, first-time tips.
+
+## Week 8 — the network test week
+- **Blocked on you.** It needs two PCs, and the plan wants it over Epic Online Services, which needs your portal
+  setup. Nothing in the two-player code (session, seats, crew state, voice) has ever run over a real link.
+
+## Week 9 — strange things
+- Written and tested: `AnomalyPacer` (pure, unit-tested): whispers every six to ten minutes and events every twenty
+  to thirty, nothing in the first twenty minutes, four minutes between any two, only when the moment suits, seeded.
+- Written: `AnomalyDirector` with eight whispers (lamps flicker, wipers start, the compass swings, the clock jumps
+  twelve minutes, a text from 0000, the cab light, birds and wind cutting out, the hazards) and four events
+  (something lands on the cab roof and the suspension takes it, a call from 0000, a light among the trees, someone
+  at the edge of the forest who is gone when looked at). Nothing repeats in a session. Settings ▸ Strange things.
+  In a developer build F9 and F10 play the next whisper and event.
+- Not done: the three night set pieces, anything that needs sound (voices in static, the breathing), handprints
+  in frost, footprints in mud, per-player events sent by the host, flicker reduction.

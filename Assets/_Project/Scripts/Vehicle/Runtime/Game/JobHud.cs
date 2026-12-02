@@ -332,7 +332,7 @@ namespace Breaker.Vehicle
         /// <summary>Slide the strip to the heading, and set a mark on it for every yard that has been found.</summary>
         private void Turn()
         {
-            float heading = Game.Heading(), perDegree = TapeWidth / TapeArc, mid = TapeWidth * 0.5f;
+            float heading = Game.Heading() + AnomalyDirector.CompassSpin, perDegree = TapeWidth / TapeArc, mid = TapeWidth * 0.5f;
             for (int k = 0; k < _marks.Count; k++)
             {
                 float off = Mathf.DeltaAngle(heading, _markAt[k]);

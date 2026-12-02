@@ -64,6 +64,12 @@ namespace Breaker.Vehicle
                 new Line("MARTA", "They tell me the bridge is holding. Well done."),
                 new Line("MARTA", "Drums and the clinic box are waiting at the depot. Straight over to the village with them."),
             },
+            ["anomaly.names"] = new[]
+            {
+                new Line("0000", "…"),
+                new Line("0000", "Halvorsen. Lindqvist. Aro. Petrov. Halvorsen. Niemi."),
+                new Line("0000", "…and you."),
+            },
             ["day1.end"] = new[]
             {
                 new Line("MARTA", "That's the lot. The village has its diesel and the clinic has its box."),
