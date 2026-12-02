@@ -79,6 +79,86 @@ namespace Breaker.Vehicle
         /// <summary>How the hand that holds is turned: forward along the fingers, up out of the back of the hand.</summary>
         [System.NonSerialized] public Quaternion HoldTurn = Quaternion.identity;
 
+        /// <summary>What is held, as a box: its frame and half its size in that frame. The fingers close until they touch it.</summary>
+        [System.NonSerialized] public Transform HoldThing;
+        [System.NonSerialized] public Vector3 HoldHalf;
+        /// <summary>0..1: how much of a walk there is. And where in the stride it is (0..1, two steps).</summary>
+        public float Gait => Mathf.Clamp01(_speed / 1.5f);
+        public float StepPhase => _phase;
+
+        /// <summary>
+        /// Put the holding arm onto the held thing now. Whoever holds something up calls this after moving it for
+        /// the frame: solved any earlier, the hand is a frame behind the thing and they come apart on the move.
+        /// </summary>
+        public void SolveHold()
+        {
+            if (!Holding || _down || _show[UpArmR] == null || _show[ForeR] == null || _show[HandR] == null) return;
+            HoldArm();
+        }
+
+        private void HoldArm()
+        {
+            Reach(_show[UpArmR], _show[ForeR], _show[HandR], HoldWrist, HoldElbow);
+            Quaternion want = HoldTurn * Quaternion.Inverse(Quaternion.LookRotation(Vector3.right, Vector3.up)) * _restWorld[HandR];
+            // As at the wheel: the forearm does the turning over, the wrist what is left.
+            Vector3 along = (_show[HandR].position - _show[ForeR].position).normalized;
+            Quaternion off = want * Quaternion.Inverse(_show[HandR].rotation);
+            float roll = Mathf.Clamp(Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(Vector3.Dot(new Vector3(off.x, off.y, off.z), along), off.w) * Mathf.Rad2Deg), -110f, 110f);
+            _show[ForeR].rotation = Quaternion.AngleAxis(roll * 0.8f, along) * _show[ForeR].rotation;
+            _show[HandR].rotation = Quaternion.RotateTowards(_show[HandR].rotation, want, 90f);
+            // The reach was to where the wrist was before the forearm turned: put the wrist back on its mark.
+            Reach(_show[UpArmR], _show[ForeR], _show[HandR], HoldWrist, HoldElbow);
+            _show[HandR].rotation = Quaternion.RotateTowards(_show[HandR].rotation, want, 90f);
+            Wrap();
+        }
+
+        private static readonly float[] FingerMost = { 30f, 100f, 80f }, ThumbMost = { 34f, 46f, 55f };
+
+        /// <summary>Close the right hand on the held box: each finger from the knuckle out, each joint until what is beyond it touches.</summary>
+        private void Wrap()
+        {
+            Transform[] bones = _fingersShow[1];
+            if (bones == null || bones.Length < 15) return;
+            bool box = HoldThing != null;
+            float thick = box ? 0.0085f / Mathf.Max(0.01f, HoldThing.lossyScale.x) : 0f;
+            for (int f = 0; f < 5; f++)
+            {
+                float[] most = f == 0 ? ThumbMost : FingerMost;
+                for (int j = 0; j < 3; j++) bones[f * 3 + j].localRotation = _fingersRest[1][f * 3 + j];
+                for (int j = 0; j < 3; j++)
+                {
+                    int i = f * 3 + j;
+                    float kept = 0f;
+                    if (!box) kept = most[j] * 0.6f;
+                    else
+                        for (float angle = 5f; angle <= most[j]; angle += 5f)
+                        {
+                            bones[i].localRotation = _fingersRest[1][i] * Quaternion.AngleAxis(angle, _fingerAxis[1][i]);
+                            if (Touches(bones, f, j, thick)) break;
+                            kept = angle;
+                        }
+                    bones[i].localRotation = _fingersRest[1][i] * Quaternion.AngleAxis(kept, _fingerAxis[1][i]);
+                }
+            }
+        }
+
+        /// <summary>Is any part of finger <paramref name="f"/> beyond joint <paramref name="from"/> inside the held box (grown by the finger's own thickness)?</summary>
+        private bool Touches(Transform[] bones, int f, int from, float thick)
+        {
+            Vector3 half = HoldHalf + Vector3.one * thick;
+            for (int j = from; j < 3; j++)
+            {
+                Vector3 a = bones[f * 3 + j].position;
+                Vector3 b = j < 2 ? bones[f * 3 + j + 1].position : a + (a - bones[f * 3 + 1].position).normalized * (0.022f * _scale);
+                for (int s = 1; s <= 4; s++)
+                {
+                    Vector3 p = HoldThing.InverseTransformPoint(Vector3.Lerp(a, b, s / 4f));
+                    if (Mathf.Abs(p.x) < half.x && Mathf.Abs(p.y) < half.y && Mathf.Abs(p.z) < half.z) return true;
+                }
+            }
+            return false;
+        }
+
         [System.NonSerialized] public bool Remote;
         [System.NonSerialized] public Vector3 RemoteFeet;
         [System.NonSerialized] public float RemoteYaw;
@@ -817,15 +897,7 @@ namespace Breaker.Vehicle
                 bool round = false;          // fingers laid flat behind a thing and bent round its edge, not made into a fist
                 if (a == 1 && Holding && !_down && _show[UpArmR] != null && _show[ForeR] != null && _show[HandR] != null)
                 {
-                    Reach(_show[UpArmR], _show[ForeR], _show[HandR], HoldWrist, HoldElbow);
-                    Quaternion want = HoldTurn * Quaternion.Inverse(Quaternion.LookRotation(Vector3.right, Vector3.up)) * _restWorld[HandR];
-                    // As at the wheel: the forearm does the turning over, the wrist what is left.
-                    Vector3 along = (_show[HandR].position - _show[ForeR].position).normalized;
-                    Quaternion off = want * Quaternion.Inverse(_show[HandR].rotation);
-                    float roll = Mathf.Clamp(Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(Vector3.Dot(new Vector3(off.x, off.y, off.z), along), off.w) * Mathf.Rad2Deg), -110f, 110f);
-                    _show[ForeR].rotation = Quaternion.AngleAxis(roll * 0.8f, along) * _show[ForeR].rotation;
-                    _show[HandR].rotation = Quaternion.RotateTowards(_show[HandR].rotation, want, 70f);
-                    curl = 1f;
+                    HoldArm();
                     round = true;
                 }
                 else if (atWheel && hands != null && hands.HandPose(a == 0 ? -1 : 1, out Vector3 wrist, out Quaternion rot, out float grip))
@@ -847,9 +919,9 @@ namespace Breaker.Vehicle
                     curl = grip;
                 }
                 Transform[] bones = _fingersShow[a];
-                if (bones == null) continue;
+                if (bones == null || round) continue;          // a holding hand has closed its own fingers
                 for (int i = 0; i < bones.Length; i++)
-                    bones[i].localRotation = _fingersRest[a][i] * Quaternion.AngleAxis(round ? (i % 3 == 0 ? 10f : i % 3 == 1 ? 82f : 55f) : (i % 3 == 0 ? 62f : 74f) * curl, _fingerAxis[a][i]);
+                    bones[i].localRotation = _fingersRest[a][i] * Quaternion.AngleAxis((i % 3 == 0 ? 62f : 74f) * curl, _fingerAxis[a][i]);
             }
         }
 

@@ -196,6 +196,12 @@ namespace Breaker.EditorTools
                         EditorApplication.isPlaying = false;
                         result = "ok";
                         break;
+                    case "assets":
+                        // The small saved assets the game loads by name (the phone's screen material).
+                        PhoneAssets.Ensure();
+                        AssetDatabase.SaveAssets();
+                        result = "ok";
+                        break;
                     case "refresh":
                         // Look for changed files now (the editor otherwise only does when its window comes to the front).
                         AssetDatabase.Refresh();

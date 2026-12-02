@@ -18,9 +18,9 @@ namespace Breaker.Vehicle
         public Phone Phone;
 
         /// <summary>Dots across and down the screen.</summary>
-        public const int Wide = 126, High = 96;
+        public const int Wide = 108, High = 144;
         private const float Size = 1.2f;                   // a brick of a phone
-        private const int Columns = 20, LineStep = 9;
+        private const int Columns = 17, LineStep = 9;
 
         private static readonly Color32 Ground = new Color32(118, 153, 92, 255), Dot = new Color32(18, 31, 15, 255), Faint = new Color32(98, 130, 78, 255);
 
@@ -35,8 +35,9 @@ namespace Breaker.Vehicle
         private float _lookForBody;
 
         // Where it is held, in the camera's own space: put away, glanced at, read, lighting the way.
-        private static readonly Vector3 Pocket = new Vector3(0.20f, -0.46f, 0.16f), Glance = new Vector3(0.125f, -0.095f, 0.27f), Read = new Vector3(0.035f, -0.062f, 0.17f), Lamp = new Vector3(0.19f, -0.19f, 0.33f);
+        private static readonly Vector3 Pocket = new Vector3(0.20f, -0.46f, 0.16f), Glance = new Vector3(0.125f, -0.095f, 0.27f), Read = new Vector3(0.030f, -0.040f, 0.155f), Lamp = new Vector3(0.19f, -0.19f, 0.33f);
         private static readonly Quaternion PocketTurn = Quaternion.Euler(70f, 20f, 0f), GlanceTurn = Quaternion.Euler(14f, 16f, -6f), ReadTurn = Quaternion.Euler(8f, 7f, -2f), LampTurn = Quaternion.Euler(74f, -6f, 0f);
+        private Vector3 _bob;
         private Volume _sharp;
         private Light _torch;
         private PlayerRig _rig;
@@ -147,30 +148,30 @@ namespace Breaker.Vehicle
 
             if (Phone.Ringing && bars > 0)
             {
-                Centre(28, Phone.Caller, 3);
-                if (blink) Centre(62, "CALLING");
+                Centre(40, Phone.Caller, 3);
+                if (blink) Centre(76, "CALLING");
                 Foot($"{Controls.PhoneKey.Key} ANSWER", "");
                 return;
             }
             if (Phone.Dialling)
             {
-                Centre(28, Phone.Caller, 3);
-                if (blink) Centre(62, "RINGING...");
+                Centre(40, Phone.Caller, 3);
+                if (blink) Centre(76, "RINGING...");
                 return;
             }
             if (Phone.InCall)
             {
-                Centre(28, Phone.Caller, 3);
-                Centre(62, "ON THE LINE");
+                Centre(40, Phone.Caller, 3);
+                Centre(76, "ON THE LINE");
                 int s = Mathf.FloorToInt(Phone.CallSeconds);
-                Centre(76, $"{s / 60:00}:{s % 60:00}");
+                Centre(92, $"{s / 60:00}:{s % 60:00}");
                 return;
             }
             if (Phone.Flash.Length > 0)
             {
-                Box(10, 44, Wide - 20, 30, Dot);
-                Box(12, 46, Wide - 24, 26, Ground);
-                Centre(55, Phone.Flash);
+                Box(6, 56, Wide - 12, 30, Dot);
+                Box(8, 58, Wide - 16, 26, Ground);
+                Centre(67, Phone.Flash);
                 return;
             }
             // Not taken out, only glanced at: the newest message, whole.
@@ -190,8 +191,8 @@ namespace Breaker.Vehicle
                     Foot("OPEN", "AWAY");
                     break;
                 case Phone.Page.Inbox:
-                    int first = Mathf.Clamp(Phone.Cursor - 2, 0, Mathf.Max(0, Phone.Inbox.Count - 6));
-                    for (int i = first; i < Phone.Inbox.Count && i < first + 6; i++)
+                    int first = Mathf.Clamp(Phone.Cursor - 4, 0, Mathf.Max(0, Phone.Inbox.Count - 10));
+                    for (int i = first; i < Phone.Inbox.Count && i < first + 10; i++)
                     {
                         string head = Phone.Inbox[i].Text.Replace('\n', ' ');
                         if (head.Length > Columns - 4) head = head.Substring(0, Columns - 4);
@@ -202,7 +203,7 @@ namespace Breaker.Vehicle
                 case Phone.Page.Message:
                     if (open < 0 || open >= Phone.Inbox.Count) { Write(3, y, "NO MESSAGES"); break; }
                     List<string> lines = Wrap(Phone.Inbox[open].Text, Columns);
-                    const int fit = 7;
+                    const int fit = 13;
                     int from = Phone.Out ? Mathf.Clamp(Phone.Cursor, 0, Mathf.Max(0, lines.Count - fit)) : 0;
                     for (int i = from; i < lines.Count && i < from + fit; i++) Write(3, y + (i - from) * LineStep, lines[i]);
                     if (Phone.Out) Foot(from + fit < lines.Count ? "DOWN" : "", "BACK");
@@ -249,7 +250,7 @@ namespace Breaker.Vehicle
             }
         }
 
-        private static Material Plain(string name, Color colour, float smoothness)
+        private static Material Plain(string name, Color colour, float smoothness, float metallic = 0f)
         {
             Shader sh = Shader.Find("HDRP/Lit");
             if (sh == null) sh = Shader.Find("Standard");
@@ -257,6 +258,7 @@ namespace Breaker.Vehicle
             m.SetColor("_BaseColor", colour);
             m.SetColor("_Color", colour);
             m.SetFloat("_Smoothness", smoothness);
+            m.SetFloat("_Metallic", metallic);
             return m;
         }
 
@@ -283,23 +285,38 @@ namespace Breaker.Vehicle
             _model.SetParent(transform, false);
             _model.localScale = Vector3.one * Size;
 
-            // The case: the screen is on the face at −Z, the top of the phone at +Y.
+            // A slim steel candybar of the mid-2000s: 44 by 106 by 12 mm, a black glass panel over the top half with
+            // the screen in it, a square rocker and four keys under that, and the number keys in one flush block.
+            // The screen is on the face at −Z, the top of the phone at +Y.
+            const float front = -0.00585f;
             var v = new List<Vector3>(); var n = new List<Vector3>(); var t = new List<int>();
-            AddBox(v, n, t, Vector3.zero, new Vector3(0.056f, 0.120f, 0.018f));
-            AddBox(v, n, t, new Vector3(0f, 0.0625f, 0f), new Vector3(0.050f, 0.005f, 0.016f));          // shoulders, top and bottom
-            AddBox(v, n, t, new Vector3(0f, -0.0625f, 0f), new Vector3(0.048f, 0.005f, 0.015f));
-            AddBox(v, n, t, new Vector3(0.019f, 0.074f, 0.003f), new Vector3(0.009f, 0.020f, 0.009f));   // the aerial stub
-            AddBox(v, n, t, new Vector3(0f, 0.028f, -0.0092f), new Vector3(0.052f, 0.042f, 0.001f));     // the screen's surround
-            Part("Case", v, n, t, Plain("PhoneCase", new Color(0.085f, 0.095f, 0.115f), 0.5f));
-
-            v = new List<Vector3>(); n = new List<Vector3>(); t = new List<int>();
-            AddBox(v, n, t, new Vector3(0f, 0.0535f, -0.0092f), new Vector3(0.014f, 0.002f, 0.001f));    // the earpiece
-            AddBox(v, n, t, new Vector3(0f, -0.004f, -0.0098f), new Vector3(0.022f, 0.009f, 0.002f));    // the wide key under the screen
-            for (int e = -1; e <= 1; e += 2) AddBox(v, n, t, new Vector3(e * 0.019f, -0.004f, -0.0098f), new Vector3(0.009f, 0.007f, 0.002f));
+            AddBox(v, n, t, Vector3.zero, new Vector3(0.0436f, 0.1020f, 0.0117f));
+            AddBox(v, n, t, new Vector3(0f, 0.0520f, 0f), new Vector3(0.0400f, 0.0024f, 0.0105f));       // the ends are rounded off
+            AddBox(v, n, t, new Vector3(0f, -0.0520f, 0f), new Vector3(0.0400f, 0.0024f, 0.0105f));
+            AddBox(v, n, t, new Vector3(0f, -0.0105f, front - 0.0004f), new Vector3(0.0170f, 0.0150f, 0.0010f));   // the rocker's ring
             for (int row = 0; row < 4; row++)
                 for (int col = -1; col <= 1; col++)
-                    AddBox(v, n, t, new Vector3(col * 0.0165f, -0.0175f - row * 0.0115f, -0.0098f), new Vector3(0.0125f, 0.0075f, 0.002f));
-            Part("Keys", v, n, t, Plain("PhoneKeys", new Color(0.50f, 0.52f, 0.50f), 0.35f));
+                    AddBox(v, n, t, new Vector3(col * 0.0136f, -0.0235f - row * 0.0076f, front - 0.0003f), new Vector3(0.0130f, 0.0070f, 0.0008f));
+            for (int e = -1; e <= 1; e += 2) AddBox(v, n, t, new Vector3(e * 0.0158f, -0.0068f, front - 0.0003f), new Vector3(0.0100f, 0.0052f, 0.0008f));   // the two soft keys
+            AddBox(v, n, t, new Vector3(0.0221f, 0.0200f, 0f), new Vector3(0.0010f, 0.0170f, 0.0030f));      // volume, on the right edge
+            Part("Steel", v, n, t, Plain("PhoneSteel", new Color(0.66f, 0.67f, 0.68f), 0.62f, 0.9f));
+
+            v = new List<Vector3>(); n = new List<Vector3>(); t = new List<int>();
+            AddBox(v, n, t, new Vector3(0f, 0.0245f, front - 0.0002f), new Vector3(0.0400f, 0.0520f, 0.0006f));    // the glass panel
+            AddBox(v, n, t, new Vector3(0f, -0.0105f, front - 0.0010f), new Vector3(0.0100f, 0.0085f, 0.0008f));   // the middle of the rocker
+            AddBox(v, n, t, new Vector3(0f, -0.0375f, front - 0.0001f), new Vector3(0.0416f, 0.0004f, 0.0004f));   // a shadow line under the keys
+            AddBox(v, n, t, new Vector3(0.008f, 0.040f, 0.00595f), new Vector3(0.0090f, 0.0090f, 0.0006f));        // the camera, on the back
+            Part("Glass", v, n, t, Plain("PhoneGlass", new Color(0.015f, 0.016f, 0.018f), 0.88f));
+
+            v = new List<Vector3>(); n = new List<Vector3>(); t = new List<int>();
+            AddBox(v, n, t, new Vector3(0f, 0.0470f, front - 0.0006f), new Vector3(0.0100f, 0.0014f, 0.0004f));    // the earpiece
+            Part("Earpiece", v, n, t, Plain("PhoneGrille", new Color(0.30f, 0.31f, 0.32f), 0.4f, 0.8f));
+            v = new List<Vector3>(); n = new List<Vector3>(); t = new List<int>();
+            AddBox(v, n, t, new Vector3(-0.0158f, -0.0138f, front - 0.0003f), new Vector3(0.0100f, 0.0052f, 0.0008f));
+            Part("CallKey", v, n, t, Plain("PhoneCall", new Color(0.16f, 0.50f, 0.22f), 0.5f));
+            v = new List<Vector3>(); n = new List<Vector3>(); t = new List<int>();
+            AddBox(v, n, t, new Vector3(0.0158f, -0.0138f, front - 0.0003f), new Vector3(0.0100f, 0.0052f, 0.0008f));
+            Part("EndKey", v, n, t, Plain("PhoneEnd", new Color(0.62f, 0.12f, 0.10f), 0.5f));
 
             // The screen: a picture of dots, lit from behind.
             _dots = new Color32[Wide * High];
@@ -310,10 +327,15 @@ namespace Breaker.Vehicle
             screen.SetTexture("_MainTex", _picture);
             // The dots are read by the light that falls on them. In the dark that is the screen's own lamp (below):
             // a glow added to the picture would be as bright as day at noon and blinding at midnight.
-            screen.SetColor("_BaseColor", Color.white);
-            screen.SetColor("_EmissiveColor", Color.black);
+            // Lit from behind by its own picture, as bright on the screen at midnight as at noon (the camera's
+            // exposure is not applied to it); what daylight falls on it adds to that.
+            screen.SetTexture("_EmissiveColorMap", _picture);
+            screen.EnableKeyword("_EMISSIVE_COLOR_MAP");
+            screen.SetColor("_BaseColor", new Color(0.8f, 0.8f, 0.8f));
+            screen.SetColor("_EmissiveColor", new Color(0.34f, 0.34f, 0.34f));
+            screen.SetFloat("_EmissiveExposureWeight", 0f);
             screen.SetFloat("_Smoothness", 0.2f);
-            const float sw = 0.023f, sh = 0.01725f, sy = 0.028f, sz = -0.0099f;
+            const float sw = 0.0155f, sh = 0.02067f, sy = 0.0215f, sz = front - 0.0007f;
             v = new List<Vector3> { new Vector3(-sw, sy - sh, sz), new Vector3(-sw, sy + sh, sz), new Vector3(sw, sy + sh, sz), new Vector3(sw, sy - sh, sz) };
             n = new List<Vector3> { Vector3.back, Vector3.back, Vector3.back, Vector3.back };
             t = new List<int> { 0, 1, 2, 0, 2, 3 };
@@ -335,7 +357,7 @@ namespace Breaker.Vehicle
 
             var back = new GameObject("Screen lamp");
             back.transform.SetParent(_model, false);
-            back.transform.localPosition = new Vector3(0f, 0.03f, -0.05f);
+            back.transform.localPosition = new Vector3(0f, 0.0215f, -0.05f);
             Light glow = back.AddComponent<Light>();
             glow.type = LightType.Point;
             glow.range = 0.16f;
@@ -343,12 +365,12 @@ namespace Breaker.Vehicle
             glow.shadows = LightShadows.None;
             if (back.GetComponent<HDAdditionalLightData>() == null) back.AddComponent<HDAdditionalLightData>();
             glow.lightUnit = LightUnit.Candela;
-            glow.intensity = 0.05f;
+            glow.intensity = 0.02f;          // only enough to touch the fingers with green in the dark
 
             // The torch: a small lamp at the top end.
             var lamp = new GameObject("Torch");
             lamp.transform.SetParent(_model, false);
-            lamp.transform.localPosition = new Vector3(0f, 0.068f, 0f);
+            lamp.transform.localPosition = new Vector3(0f, 0.0545f, 0f);
             lamp.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             _torch = lamp.AddComponent<Light>();
             _torch.type = LightType.Spot;
@@ -396,9 +418,12 @@ namespace Breaker.Vehicle
             _sharp.weight = Mathf.MoveTowards(_sharp.weight, show ? 1f : 0f, dt * 4f);
             _torch.enabled = Phone.Torch && show;
 
-            // A hand that is walking does not hold still.
+            // A hand that is walking does not hold still: the handset dips twice a stride and sways once, with the body's own step.
             float sway = Mathf.Sin(Time.time * 1.7f) * 0.0012f;
-            transform.SetPositionAndRotation(cam.transform.TransformPoint(_at + new Vector3(sway, sway * 0.6f, 0f)), cam.transform.rotation * _turn);
+            float gait = _body != null ? _body.Gait : 0f, stride = _body != null ? _body.StepPhase * 2f * Mathf.PI : 0f;
+            _bob = Vector3.Lerp(_bob, new Vector3(0.006f * Mathf.Sin(stride), -0.009f * Mathf.Abs(Mathf.Sin(stride)) + 0.003f, 0f) * gait, 1f - Mathf.Exp(-dt * 14f));
+            transform.SetPositionAndRotation(cam.transform.TransformPoint(_at + _bob + new Vector3(sway, sway * 0.6f, 0f)),
+                                             cam.transform.rotation * _turn * Quaternion.Euler(-180f * _bob.y, 0f, -240f * _bob.x));
 
             // The torch lights what is looked at, however the handset is turned to be read.
             _torch.transform.rotation = cam.transform.rotation * Quaternion.Euler(10f, 0f, 0f);
@@ -424,9 +449,13 @@ namespace Breaker.Vehicle
                 {
                     Vector3 fingers = (transform.up * 0.50f - transform.right * 0.86f).normalized, back = transform.forward;
                     _body.HoldTurn = Quaternion.LookRotation(fingers, back);
-                    _body.HoldWrist = transform.TransformPoint(new Vector3(0.004f, -0.040f, 0.021f) * Size) - fingers * 0.085f;
+                    _body.HoldWrist = transform.TransformPoint(new Vector3(0.008f, -0.030f, 0.0185f) * Size) - fingers * 0.085f;
                 }
                 _body.HoldElbow = cam.transform.rotation * new Vector3(0.55f, -0.8f, -0.25f);
+                // The handset as a box for the fingers to close on, and the arm put onto it now that it has moved.
+                _body.HoldThing = call ? null : _model;
+                _body.HoldHalf = new Vector3(0.0218f, 0.0532f, 0.00585f);
+                _body.SolveHold();
             }
             if (!show) return;
 

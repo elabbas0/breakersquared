@@ -79,3 +79,35 @@ carried (tea, sandwiches) with their keys, and a line of words when something is
 - [x] The hand sits behind the handset with the thumb on its edge, not floating under it.
 - [x] Camera outside the body: no handset, arm at rest.
 - [x] Vitals panel is visible from the first second, with three bars.
+
+## 8. The vitals panel as a monitor (second pass)
+
+Asked for: more fun. It was three white bars and two numbers. It becomes a small bedside monitor, alive in
+proportion to the body it reads:
+
+- **A heart trace** runs across the top, a beat for every beat, faster and taller with effort, amber then red as
+  the pulse climbs. The heart beside the number swells on each one.
+- **Three gauges with a picture each** (a loaf, a drop, a flame) and ten pips. The flame flickers; when cold it
+  gutters. A gauge that has just been filled (tea, stew, a sandwich) jumps.
+- **Low is loud:** under 30 % a gauge is amber, under 15 % red and its picture blinks.
+- **Cold shakes it:** the whole panel trembles with the shiver.
+- The numbers stay: pulse and body temperature, and what is carried with its keys.
+
+- [x] The trace moves and the heart beats from the first second.
+- [x] Each gauge has its picture and ten pips; values set low turn amber, then red and blinking.
+- [ ] With warmth low the panel trembles and the flame gutters. (In the code; a still picture cannot show it.)
+
+## 9. The handset's shape (third pass)
+
+Asked for: a mid-2000s steel candybar as the reference (44 × 106 × 12 mm, a 2-inch portrait screen in a black
+glass panel over the top half, a square rocker with a soft key and a call or end key either side, the number
+keys in one flush block). Built to those proportions from our own boxes, with no maker's name on it; nobody
+else's model is in the game. The dot screen turned portrait with it: 108 × 144 dots, 17 letters across,
+13 lines.
+
+The screen is lit from behind by its own picture, the same on the screen at noon, at midnight and under the
+hut lamp (the saved material had been marked see-through and had no backlight picture switched on, which is why
+the first screens were washed out or dim).
+
+- [x] Reads as that kind of phone: steel body, glass top, green and red keys, flush keypad.
+- [x] The screen is as readable in sunlight, in the hut and at night (seen 2026-12-02, three pictures).

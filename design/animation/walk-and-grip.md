@@ -36,3 +36,19 @@ white, like gloves. It is a weathered outdoor tone now, darker, redder and matt 
 
 - [x] Hands holding the phone read as skin in daylight (seen 2026-12-02).
 - [x] Under the hut lamp they are tan, not white.
+
+## 5. The hand and the phone move as one, and fingers stop at its surface (second pass)
+
+Reported from play: walking, the hand bobbed while the phone hung still in the air, and the fingers still passed
+through the handset.
+
+- **One thing, not two.** The arm was solved before the phone had been moved for the frame, so the hand was
+  always a frame behind it. Now the phone moves first and the arm is solved again onto it in the same frame
+  (`PlayerBody.SolveHold`). The phone itself takes up the walk: it dips twice a stride and sways once, by a
+  centimetre or so, with the body's own step.
+- **Fingers close until they touch.** No fixed angles. The handset is a box; each finger starts straight and each
+  joint in turn, from the knuckle out, bends in small steps until any part of the finger beyond it would enter the
+  box, and stops there. The palm is laid a finger's thickness clear of the back. The thumb closes the same way.
+
+- [x] Walking with the phone out: hand and handset stay together in every frame. (Three frames looked at.)
+- [x] No finger or thumb passes through the handset; fingertips rest on its edge or face.
