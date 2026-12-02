@@ -512,7 +512,7 @@ check quality without a human watching**.
  1. MOTION SOURCES (what the body wants to do)        — authored as code + data by Claude
     · Locomotion generator (walk/jog/turn/start/stop/slope/stairs/slip), procedural
     · Action clips in effector space (sit, sip, pour, take keys, phone, door, climb, hammer…), keyframed as data
-    · Base mocap layer (optional, CC0/free CMU BVH, retargeted by script): natural walk and idle micro-motion
+    · Base mocap layer (CMU BVH, free for any use, retargeted by script): natural walk and idle micro-motion
     · Additive layers: breathing, weight shifts, shiver, look-at with eye/head lead, hand grasp
  2. POSE SOLVER (one target pose per frame)            — pure C#, testable outside Unity
     · Blend tree / layer stack → effector targets → full-body IK (FABRIK + two-bone analytic for limbs,
@@ -556,11 +556,11 @@ Claude authors motion the way a technical animator would write it, using known p
   4–9 s, idle hand fidgets around the mug, head and eye look-at that picks interesting targets (the other player, the
   window, the ringing phone) with saccades and the eyes leading the head, plus blinks once the face has eyelids
   (§6A.5).
-- **Optional mocap base layer:** the **CMU Graphics Lab Motion Capture Database** (free for any use, including
+- **Mocap base layer (decided: yes):** the **CMU Graphics Lab Motion Capture Database** (free for any use, including
   commercial) has walks, idles, sitting and drinking. A Blender script (`tools/blender/driver/retarget_bvh.py`)
   retargets chosen BVH files to the driver skeleton and bakes them to the same effector format. They are used as a
   *base* that the procedural layers sit on, which instantly adds human irregularity. Claude chooses the takes,
-  writes the retarget and cleans up contacts; no human work. (Decision §9 #8.)
+  writes the retarget and cleans up contacts; no human work.
 
 ### 6A.4 Full-body active ragdoll
 - **All 15 major bones physical** (today only 7): legs, feet and pelvis join the spine and arms. The planned hips
@@ -620,7 +620,7 @@ Claude cannot open Unity, so quality is checked in four ways:
 ### 6A.7 Order of work
 | Week | Animation |
 |---|---|
-| 2 | `Breaker.Character.Motion` assembly, skeleton description, IK solver, tests; filmstrip renderer; ArticulationBody vs ConfigurableJoint benchmark |
+| 2 | `Breaker.Character.Motion` assembly, skeleton description, IK solver, tests; filmstrip renderer; CMU take selection + `retarget_bvh.py`; ArticulationBody vs ConfigurableJoint benchmark |
 | 3 | Locomotion generator v2 (biomechanical gait, starts/stops/turns, slopes); balance controller; full-body physical legs |
 | 4 | Hut set: sit/stand, hold, sip, put down, refill, clink, idle life (breathing, weight shift, look-at) |
 | 5 | Phone set; keys and fob; held-object joints and procedural finger grip |
@@ -676,5 +676,5 @@ Character animation runs alongside these weeks as its own stream (see the table 
 6. **Voice:** record friends, hire a voice actor (≈ $100–300), or start with subtitles and placeholder sound only?
 7. **Face-to-face voice:** allow normal voice chat within a few metres (in the hut and when standing together), or
    keep the original rule of no proximity voice, so the phone (and later the walkie-talkie) is the only voice?
-8. **Mocap base layer:** may the animation stream use the free CMU motion-capture database as a base under the
-   procedural motion (retargeted and cleaned by script), or must every motion be generated purely from code?
+8. ~~**Mocap base layer**~~ **Decided (yes):** the animation stream uses the free CMU motion-capture database as a
+   base layer under the procedural motion, retargeted and cleaned by script (§6A.3).
