@@ -1,10 +1,10 @@
 # breaker² — Demo release plan (itch.io and other indie storefronts)
 
-Target: a **30–45 minute free demo** of the 3 km Lake Country map, playable **solo or with a friend**, that looks
+Target: a **free demo of 2–3 hours to finish** (story of three days; 4+ hours with side jobs), on the 3 km Lake Country map, playable **solo or with a friend**, that looks
 and plays like a small finished game rather than a test ground. It ships on itch.io first, then Game Jolt and IndieDB,
 and later a Steam page with a demo (Next Fest).
 
-Estimated effort for a solo developer: **10–12 weeks** (character animation, §6A, runs as a parallel stream written by Claude), in the phases below. Phases 3 and 4 (art) can overlap with
+Estimated effort for a solo developer: **12–14 weeks** (the 2-hour story adds about two weeks of content over a short demo) (character animation, §6A, runs as a parallel stream written by Claude), in the phases below. Phases 3 and 4 (art) can overlap with
 phases 1 and 2 (code).
 
 ---
@@ -239,46 +239,93 @@ The game does not start with a call. It starts with a quiet minute:
 
 The ending calls back to it: at the village clinic Marta is waiting **with a thermos of tea for the crew** (§4.2).
 
-### 4.1 The demo contract: "The Village Is Cut Off"
+### 4.1 The story: "Storm Week", three days of work
 
-> *Storm last night. The long bridge north-east of the depot is down and the village has had no fuel or diesel for
-> two days. Get a route open and get supplies through before dark.*
+> *A storm has torn through the lake country. The long bridge is down, the village is cut off, the power is out and
+> the mobile mast has gone quiet. Halvorsen Haulage has three vehicles, a few drivers and a week to put it right.*
 
-The demo is **one contract with three stages**. The in-game clock starts at 07:12 and night falls at about 19:00,
-roughly 45 minutes of play at the current time scale. It doubles as the tutorial.
+The demo is **three in-game days**, each a contract of three or four stages that needs both the scout and the
+trucks. **A first-time player takes 2–2.5 hours** to finish the story (measured in playtests, §7). With side jobs and
+exploring, 4+ hours.
 
+**Pacing**
+- Each day starts the same way: **morning tea in the hut** (§4.0), a short one after day 1, then the phone rings.
+  This is the rest beat between days, where the crew regroups.
+- A day runs from about 07:00 to night. Time scale: **1 in-game hour ≈ 4 real minutes** while working, so a day of
+  work ≈ 40–55 minutes. The clock **stops while the story is waiting for you** (no failing by being slow). Night
+  arrives with its own beat: the last stretch of each day is driven with lamps on.
+- Difficulty rises: day 1 teaches, day 2 combines skills, day 3 asks for everything at once.
+- **Autosave** at every stage completion and at the end of each day. "Continue" in the main menu resumes from the
+  last stage. In co-op, the host's save holds the story and the guests keep their own money.
+
+#### Day 1: "The Village Is Cut Off" (≈ 50–60 min, the tutorial)
 | Stage | Who | What | Teaches |
 |---|---|---|---|
 | **1. Find a way** | Scout (BANZ) | Drive to the radio mast. From it the washed-out bridge and all yards are revealed. On the way, **plant route stakes** (marker posts carried in the BANZ, key: *place stake*) on the tracks you judge passable | Driving, scouting, the compass, judging mud |
-| **2. Bridge the gap** | Hauler (FORILLA) | Load a **bridge section** at the sawmill and bring it to the washout. Mud on the short route; the stakes show where the scout found firm ground | Loading, low range, diff lock, CTIS, following stakes |
+| **2. Bridge the gap** | Hauler (FORILLA or GROG) | Load a **bridge section** at the sawmill and bring it to the washout. Mud on the short route; the stakes show where the scout found firm ground | Loading, low range, diff lock, CTIS, following stakes |
 | **3. Supply run** | Both | Fuel drums and a medical crate from the depot to the village over the now-open bridge. The scout runs ahead, checks fords, carries a spare fuel can and can **winch** the truck out (or tow it with a strap) | Convoy, recovery, cooperation |
 
-Why both roles matter:
-- **The truck cannot find the way.** Yards show on the truck's compass only once found. The truck's discovery
-  radius is 120 m, the scout's is 380 m, and only the scout can reach the mast (too steep for the loaded trucks).
-- **The scout cannot carry the load.** Bridge sections and drums only fit the trucks (`CargoCatalogue` already
-  limits loads by vehicle).
+The day ends at the clinic with **Marta and a thermos of tea** (§4.2).
+
+#### Day 2: "Power Lines" (≈ 40–50 min)
+The village has diesel now, but the power line from the south is down in the forest.
+| Stage | Who | What | New skill |
+|---|---|---|---|
+| **1. Walk the line** | Scout + navigator | Follow the pole line through the forest on the **3.6 km back way**, find the three breaks, mark each with a stake. Some are only reachable on foot | Off-road scouting on foot, phone and walkie range in the forest |
+| **2. Poles and cable** | FORILLA | Carry **new poles** (long load: watch the overhang on bends) and a **cable drum** from the logging camp to each break | Long loads, tight tracks |
+| **3. The ford** | GROG | The transformer is too heavy for the ford by the quarry: GROG takes it through, with the scout **on the far bank with the winch** as the anchor | Water crossing, winching to another vehicle |
+| **4. Lights on** | All | Back to the village after dark, the village lights coming on one street at a time as you arrive | Night driving |
+
+#### Day 3: "The Mast" (≈ 40–50 min, the finale)
+The mobile mast's generator died in the storm, which is why **coverage has been patchy all week** (the phone's
+signal system made the story's problem playable). Today the crew brings it back.
+| Stage | Who | What | New skill |
+|---|---|---|---|
+| **1. Clear the climb** | Scout + navigator | The mast track has a **fallen tree** across it and a washed-out hairpin: winch the tree aside, stake a line round the hairpin | Winch rigging (anchors, angles) |
+| **2. The generator** | GROG | A generator on the bed, up the steepest climb on the map, in low range, with the **scout strapped on ahead as a second puller** on the worst section | Double-vehicle pull, weight transfer on a slope |
+| **3. Fuel for it** | FORILLA | Fuel drums to the mast, while the weather turns: **rain arrives** (`Weather`), the tracks soften during the stage, and the mud you crossed in the morning is deeper on the way back | Changing conditions |
+| **4. Signal** | All | Start the generator at the mast. **Full coverage returns across the whole map** (every phone gets bars; Marta calls everyone: "I can hear you properly for the first time all week"). The crew drives down to the village for the ending | — |
+
+**Story ending** after day 3: the village square with the lights on, the three vehicles parked, the crew with Marta
+and tea, the credits rolling over the lake at dusk (§4.2).
+
+#### After the story: free roam with side jobs
+- **Repeatable contracts** from the existing `DeliveryGame` loop (any yard to any yard), now with payouts
+  that scale with the route's difficulty.
+- **Notice-board jobs** with a twist: a deadline, a fragile load, a night-only delivery, a no-scout run.
+- **Exploration:** six old **company photos** hidden around the map (the company history; finding all six gives the
+  last hut photo), all signposts, every ford crossed.
+- Achievements (itch shows none; Steam later): finish with no paid recoveries, deliver a full day without
+  dropping a stake, clink mugs every morning, and so on.
+
+#### Why both roles matter, every day
+- **The truck cannot find the way.** Yards and breaks show on the truck's compass only once found. The truck's
+  discovery radius is 120 m and the scout's 380 m; the scout and the navigator can reach places trucks cannot.
+- **The scout cannot carry the load.** Bridge sections, poles, drums, the transformer and the generator only fit the
+  trucks (`CargoCatalogue` already limits loads by vehicle).
 - **Route stakes** carry the scout's knowledge to the trucker. They appear in the world, on the compass strip
   ("STAKE 140 m") and in the trucker's mirror view. They mark the scout's choice, not a guaranteed line.
-- **Recovery.** The scout's winch or strap is the only way out of the deepest mud short of the paid *Recover vehicle*.
+- **Recovery and rigging.** The scout's winch and strap are the only way out of the deepest mud short of the paid
+  *Recover vehicle*, and days 2 and 3 are built around using the scout as an anchor and a second puller.
 
 **Solo:** the player switches vehicles at any yard where both are parked (the existing roadmap item "solo vehicle
-switching"). Stage 1 is done in the BANZ, then the player swaps to FORILLA at the depot, which a stage-2 note on the
-notice board suggests.
+switching"), and the stages that need two vehicles at once (the ford anchor, the double pull) use a **ground
+anchor** the scout carries instead, so solo is always possible but harder. Solo takes longer, about 2.5–3 hours.
 
 ### 4.2 Ending and score
-
-On arrival at the village: the village lights come on and Marta is waiting at the clinic door **with a thermos of tea for the crew** (a cup each, sipped like in the hut, a callback to the opening). Then a results card shows time,
-fuel used, recoveries, cargo condition and pay, with one to three stars. Then *Thanks for playing* with
-**Wishlist / Follow** buttons (itch follow link now, Steam wishlist later) and a feedback link. After that, free roam
-continues on the map with repeatable contracts.
+At the end of **each day**: a results card (time, fuel used, recoveries, cargo condition, pay, one to three stars)
+over a slow shot of the yard at night.
+At the end of the **story**: the village scene and credits (§4.1), then *Thanks for playing* with **Wishlist /
+Follow** buttons (itch follow link now, Steam wishlist later), a feedback link, and a teaser for the full game
+("The 10 km maps, the winter, the rescue helicopter… breaker², $5"). Then free roam continues.
 
 ### 4.3 Money that means something
 
 Spend contract pay on: fuel at the pumps, *Recover vehicle*, repairing damaged parts (`VehicleParts`), tyre
 repair kits and a better winch strap. **Nothing is locked:** all three vehicles are usable from the first minute,
 and GROG (the heavy 8×8) is simply the strongest and slowest choice for the bridge section. Keep it small, three to
-five things to buy, so it stays a demo.
+five things to buy, so it stays a demo. Over 2+ hours it still has to matter: prices are set so that a careless crew
+(many recoveries, damaged cargo) feels the pinch by day 3.
 
 ### 4.4 Explaining the goal: a call on your mobile (replaces "only the notice boards say how")
 
@@ -314,7 +361,7 @@ makes mobile coverage part of the game.
      FORILLA brings the bridge section from the sawmill, and the both of you bring the drums over."
    - **Practical tips, said the way a person would:** "Low range and the diff lock on the quarry track, it's soup
      down there. Let some air out of the tyres if you're sinking."
-   - **Deadline and stakes:** "Get it here before dark. Signal's rubbish down by the river, so get up high if you
+   - **Deadline and stakes (day 1):** "Get it here before dark. Signal's rubbish down by the river, so get up high if you
      need me. I'll text you the list."
 4. **Delivery:** spoken voice (recorded, see below) through a **mobile-phone filter**: a 300–3400 Hz band-pass, a
    little codec warble, and **dropouts that follow your signal bars**. With low bars, words break up exactly like a
@@ -393,7 +440,8 @@ in the village; once you are within walkie range of the village near the end, sh
 - The notice boards stay for lore and deeper how-to.
 
 #### Voice production (cheap and doable solo)
-- About **38 voice lines** for the demo: the driver's "can't go alone" lines ≈ 8, the radio weather report in the hut ≈ 3, the first call ≈ 12 lines (including the "ask again" version), the
+- About **90 voice lines** for the 3-day story (≈ 38 for day 1 as listed here, ≈ 25 each for days 2 and 3, the
+  ending ≈ 5). Day 1: the driver's "can't go alone" lines ≈ 8, the radio weather report in the hut ≈ 3, the first call ≈ 12 lines (including the "ask again" version), the
   voicemail ≈ 2, short stage and help calls ≈ 6, the village ending ≈ 5. Texts are written, not voiced (≈ 20).
 - **Cast (decided: you + AI):** **you** record the driver's own lines ("I can't go alone…") and the sawmill foreman,
   in one session with the script, on any decent USB mic in a quiet, soft room (duvet trick), at 48 kHz/24-bit.
@@ -685,7 +733,7 @@ Claude cannot open Unity, so quality is checked in four ways:
 
 ---
 
-## 7. Phase 6: Store page, playtest, launch (weeks 10–12)
+## 7. Phase 6: Store page, playtest, launch (weeks 10–14)
 
 **Price (decided):** the **demo is free**; the full game is planned at **$5**.
 - itch.io: the demo is free with a "follow" and devlog. The full game is "$5 or more" (pay-what-you-want above $5),
@@ -694,8 +742,9 @@ Claude cannot open Unity, so quality is checked in four ways:
   The $100 Steam Direct fee is recouped after roughly 30 sales.
 - Saves carry over from the demo to the full game (same save format and folder), so demo progress is kept.
 
-- **Closed playtest** (5–10 people, itch restricted page or Steam Playtest): watch where they get stuck in stage 1
-  and how long the demo takes. Add a crash/feedback form link in the pause menu.
+- **Closed playtest** (5–10 people, itch restricted page or Steam Playtest): watch where they get stuck and **time
+  each day**. The target is a 2–2.5 h median for a first finish (solo 2.5–3 h). Too short means tracks get harder
+  or loads heavier, not extra busywork. Add a crash/feedback form link in the pause menu.
 - **Store assets:** capsule and cover art (630×500 for itch, 920×430 for Steam), 6–8 screenshots from the dressed
   spots (add a dev-only photo mode: free camera + hidden HUD), a **60–90 s trailer** (mud, the scout on the ridge,
   the bridge going in, two trucks at night with lamps), GIFs for social media, and a press kit.
@@ -708,7 +757,11 @@ Claude cannot open Unity, so quality is checked in four ways:
 
 ## 8. Schedule
 
-Character animation runs alongside these weeks as its own stream (see the table in §6A.7).
+Character animation runs alongside these weeks as its own stream (see the table in §6A.7). The 2-hour story adds
+**weeks 13–14** for days 2 and 3: power-line and mast set pieces (poles, cable drum, transformer, generator, fallen
+tree), long-load handling, the vehicle-to-vehicle winch anchor and double pull, rain softening the tracks, the
+coverage switch, side jobs, the company photos, and their voice lines. Day 1 stays the first target, so the release
+never waits on days 2 and 3 being perfect.
 
 | Week | Code | Art / content |
 |---|---|---|
@@ -722,8 +775,10 @@ Character animation runs alongside these weeks as its own stream (see the table 
 | 8 | Two-PC (ideally four-PC) network test week over EOS: join codes, relay, three-way call, walkie range and doubling, proximity occlusion | Cargo props, driver textures; phone model + hand pose |
 | 9 | Bug fixing | Set dressing, lighting pass |
 | 10 | Performance + presets | Screenshots, trailer capture |
-| 11 | Closed playtest + fixes | Store page, press kit |
-| 12 | Release candidate → itch.io | Launch posts |
+| 11 | Day-1 closed playtest + fixes; day 2 contract code (line walk, long loads, ford anchor) | Store page, press kit; poles, cable drum, transformer props |
+| 12 | Day 3 contract code (tree winching, double pull, rain softening, coverage switch); side jobs | Generator + fallen tree props; company photos; record days 2–3 lines |
+| 13 | Full-story closed playtest (time every day), balancing, save/continue across days | Ending scene, credits, final screenshots and trailer cut |
+| 14 | Release candidate → itch.io | Launch posts |
 
 ## 9. Decisions
 
