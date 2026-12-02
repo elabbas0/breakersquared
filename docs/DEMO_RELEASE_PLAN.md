@@ -74,22 +74,65 @@ The rule, enforced by an EditMode test: in the demo scene, no `Keyboard.current.
 ```
 MAIN MENU
 ├─ CONTINUE (solo save)
-├─ NEW GAME ─────────────── solo: pick a starting role → load
-├─ PLAY WITH A FRIEND
-│   ├─ HOST  → lobby (invite via Steam / show join code / LAN)
-│   └─ JOIN  → enter code / IP, or accept an invite → lobby
-├─ SETTINGS (graphics · audio · controls · gameplay hints on/off)
+├─ NEW GAME ─────────────── solo → straight into the hut
+├─ PLAY TOGETHER
+│   ├─ HOST  → crew size (2–4), friends-only / code / LAN → straight into the hut
+│   └─ JOIN  → enter code / IP, or accept an invite → into the host's hut
+├─ SETTINGS (graphics · audio · controls · voice · gameplay hints on/off)
 └─ QUIT
 ```
 
-### 3.2 Lobby
+There is **no lobby screen**. The waiting happens in the world, in the truckers' hut (§3.2). Roles are not picked in
+a menu either: they are the keys you take off the board (§3.3).
 
-- Two slots for the demo (the code stays N-ready for 4). Each slot shows name, ping, ready state and **role**.
-- **Roles:** SCOUT (BANZ) and HAULER (FORILLA, plus GROG once earned, §4.3). Each player picks a role. The host
-  can swap roles or lock them. Both players can hold the same role if they want two trucks.
-- Each player gets a **colour** (amber or cyan) used for their name tag, their compass pip and their markers.
-- The host presses START when both are ready. Everyone loads together behind the same loading screen, and the guest
-  waits on "Waiting for host" until the host's world is ready (no half-loaded join).
+### 3.2 Hosting: the game starts, the crew arrives
+
+The host does not wait in a menu. **Hosting loads the map at once** and the host is in the hut with their tea (§4.0).
+
+**Waiting for the crew**
+- At the top centre, quiet and small, in the HUD style:
+  `WAITING FOR THE CREW  1/4`, then underneath the names that are in (`ALI · in the hut`) and the empty slots as
+  dashes. While the host is alone, the join code (and an `INVITE` hint for Steam) shows under it.
+- When someone joins, they **arrive at the hut door**: footsteps on the frost, the door opens with a gust, and they
+  walk in to a free seat with a mug already poured. The counter goes `2/4`, and their name and colour join the list.
+  Each player gets a **colour** (amber, cyan, lime, rose) for their name tag, compass pip and markers.
+- **The story waits for the crew.** Marta's call (§4.4) rings when **all expected players are in**. Expected means
+  the crew size the host chose; anyone in by then counts.
+- **Not everyone is coming?** The host can start without the empty seats: phone ▸ `CALL MARTA` ("We're
+  all here, what's the job?"), or Pause ▸ *Start without the others*. The crew size drops to the players present,
+  and anyone joining later joins mid-story as a late joiner (§3.3).
+- A guest who drops out while the crew is waiting frees their seat, and the counter goes back down.
+
+**What you can do while waiting**
+- **Drink tea, as much as you like.** Sip from your mug, and when it's empty, walk to the stove and **refill it from
+  the kettle** (pour animation, steam, the stove ticking). Clink mugs with whoever is already in. Look at the photos,
+  the calendar, the notice board and the wall map.
+- **Go out and warm your engine.** The keys on the board are already usable, so you can take your keys (§3.3), walk
+  out and **start your vehicle**:
+  - Everything that does not move the vehicle works: glow plugs, the cold start, idle, the heater and screen
+    defrost (the frost clears from the bottom up as it warms), lights, wipers, tyre pressure, the cab radio. The
+    coolant gauge climbs. Warming up properly makes the first stretch of driving smoother (rough cold idle and
+    weak heater otherwise), so waiting is never wasted time.
+  - **You cannot drive off alone.** While the crew is incomplete, the parking brake will not release and the gear
+    will not engage. When you try, **your driver says it out loud** (the player character's own voice, a few
+    variants, random and never twice in a row):
+    *"Not going anywhere without the others."* · *"I can't go alone. Wait for the crew."* ·
+    *"Marta hasn't even called yet."* (after the crew is in but before the call) · *"Better let the others get
+    here first."*
+    The line plays in your first-person voice, quietly and dry (not through the phone filter), with a subtitle. The
+    parking-brake tell-tale blinks once. The other players do not hear it.
+- **Solo players never wait.** The phone rings after a couple of sips as described in §4.0.
+
+**Implementation notes**
+- `NetSession` gains `ExpectedCrew` (2–4, set by the host), `Present` (peers in the world) and a `CrewState`
+  (`Waiting`, `Briefed`, `Working`) owned by the host and sent to all. The demo still targets **2 players for
+  testing**, but the session, seats, spawns and HUD are written for 4 (§9 #2).
+- **The drive lock** is one flag on the vehicle controls (`CrewHold`) that clamps parking brake = 1 and gearbox =
+  neutral in the sim input. It is lifted for everyone when `CrewState` leaves `Waiting` (crew complete and the call
+  begun, or the host starts without the others). It is a sim-input clamp, not a physics hack, so the engine, the
+  heater and every switch behave normally.
+- **Driver voice lines:** about 8 lines for the player character (one voice per available driver model; later a
+  second voice to pick in Settings). They are triggered by the drive-lock attempt, with a cooldown of 6 s.
 
 ### 3.3 First spawn: "this one is yours"
 
@@ -97,8 +140,9 @@ Everyone starts **inside the truckers' hut at the depot** (§4.0), not next to a
 the story:
 
 1. After Marta's call, each player takes **their keys from the key board** by the hut door. The hooks are labelled
-   `BANZ`, `FORILLA` and `GROG`, and the hook for your lobby role has a tag in your colour. Taking keys from someone
-   else's hook works too: the role follows the keys.
+   `BANZ`, `FORILLA` and `GROG` (a second FORILLA with 3–4 players). Whatever you take is your role: the scout keys
+   make you the scout. A key ring you hold gets a tag in your colour, so everyone can see who took what. One set per
+   player; others can still ride as passengers.
 2. **Taking the keys "unlocks" the vehicle from the remote fob.** Out in the frozen yard, your vehicle flashes its
    indicators and main beam three times and chirps its horn, using `VehicleElectrics`' flasher (already modelled, so
    cheap and right). You see it through the hut window, or you hear it outside.
@@ -159,11 +203,13 @@ The game does not start with a call. It starts with a quiet minute:
    view), put the mug down or pick it up, get up and look at things. The wall holds the company calendar, photos of the
    trucks in better days, the notice board (the existing notes, now in the hut), the key board, and a map of the
    district on the wall with the yards *not* marked (Marta's rule: "you learn the tracks").
-4. **Co-op:** both players sit at the same table, facing each other, each with a mug. You see each other sip. Bring
+4. **Co-op:** players sit at the same table, facing each other, each with a mug (they arrive one by one while the
+   host waits, §3.2). You see each other sip. Bring
    the mugs together for a **clink** (both raise within 0.6 m: a ceramic clink and a small shared moment; Steam
    achievement later). If the face-to-face voice option is on (§9), you can talk here, or else you text and gesture.
-5. **The phone rings** on its own clock: after the player has sipped twice, or after about 45 s, whichever is first
-   (both players' phones in co-op). You can answer sitting down, mug in one hand and phone in the other. Marta knows
+5. **The phone rings** on its own clock. Solo: after the player has sipped twice, or after about 45 s, whichever is
+   first. Co-op: about 20 s after the last expected player has walked in (§3.2), on every player's phone. Players who
+   went out to warm their engines take the call wherever they are. You can answer sitting down, mug in one hand and phone in the other. Marta knows
    where you are: *"You two still on your tea? Finish it, I've got a job and it won't wait."*
 6. **After the call:** finish or put down the tea, take your keys off the board (§3.3), open the door. A gust of cold
    air and the sound of the wind, then the outside:
@@ -343,7 +389,7 @@ The **cab CB** stays for later (M7) and for convoy chatter. It is not needed for
 - The notice boards stay for lore and deeper how-to.
 
 #### Voice production (cheap and doable solo)
-- About **30 voice lines** for the demo: the radio weather report in the hut ≈ 3, the first call ≈ 12 lines (including the "ask again" version), the
+- About **38 voice lines** for the demo: the driver's "can't go alone" lines ≈ 8, the radio weather report in the hut ≈ 3, the first call ≈ 12 lines (including the "ask again" version), the
   voicemail ≈ 2, short stage and help calls ≈ 6, the village ending ≈ 5. Texts are written, not voiced (≈ 20).
 - Record real people: a friend or a voice actor from Casting Call Club or Fiverr (≈ $100–300 for this length). Record
   in one session with the script, then clean it up and run it through the mobile filter **at runtime**, so dry takes
@@ -434,7 +480,7 @@ scripted modelling (it is the strength of the pipeline) and add a **scripted tex
 6. **Interior:** worn vinyl seats, a textured plastic dash, a rubber floor mat, sun-faded fabric. The cab is in view
    at all times in first person, so this is the highest-value interior work.
 7. **The driver and the other player:** the driver model gets clothing textures (work jacket, cap). The other player
-   always uses the driver body, never the capsule fallback, tinted with their lobby colour (§3.2).
+   always uses the driver body, never the capsule fallback, tinted with their crew colour (§3.2).
 8. **Cargo:** replace the primitive cargo pieces (`VehicleCargo.Piece`) with modelled props: fuel drums, a pallet
    with crates, a bridge section, timber, a medical crate. They can be scripted in Blender too.
 
@@ -463,8 +509,8 @@ reference the scripted bake has to match for GROG and BANZ.
 |---|---|---|
 | 1 | Phase 0 build hygiene, demo profile, butler CI | Lock and commit the map + prefabs |
 | 2 | Dev-control removal, input actions + rebinding | Terrain layer set, height blending |
-| 3 | Menu flow, lobby, roles | Mud outlines + edge feathering |
-| 4 | Hut opening (sit, sip, clink, phone rings), key board + fob flash, EOS transport | Water, puddles, track decals; hut interior + mug/kettle/stove props |
+| 3 | Menu flow (host/join, codes, invites), crew session state for up to 4 | Mud outlines + edge feathering |
+| 4 | Hut opening (sit, sip, refill, clink, phone rings), crew waiting counter + door arrivals, drive lock + driver lines, key board + fob flash, EOS transport | Water, puddles, track decals; hut interior + mug/kettle/stove props |
 | 5 | Contract stages, stakes, mobile phone (calls, texts, notes, phone filter, subtitles, signal from the mast) | Blender UV + bake pipeline; write the call script and texts |
 | 6 | Player-to-player calls (mic, Opus, jitter buffer, signal break-up), results card, money uses, solo vehicle switching | FORILLA hero textures |
 | 7 | First-time tips, Recover vehicle, cold start (glow plugs, coolant temperature, frosted glass) | GROG + BANZ textures, interior; record the voice lines; company logo + livery |
@@ -477,7 +523,8 @@ reference the scripted bake has to match for GROG and BANZ.
 ## 9. Decisions needed from you
 
 1. **Network backend for itch:** EOS (recommended), Steam app now ($100), or LAN/IP only for the first itch release?
-2. **Player count for the demo:** 2 (recommended, matches the current code) or 4?
+2. **Player count:** the crew counter shows up to 4 (`1/4`). Is four the confirmed cap for the demo? (Testing
+   focuses on 2; 3–4 then mainly needs more seats, spawns and vehicles: a second FORILLA, or riding as passengers.)
 3. **Scope check:** is GROG in the demo as an unlock, or saved for later?
 4. **Texturing:** fully scripted bake, or buy Substance Painter (~$20/month) for the hero pass?
 5. **Price:** a free demo, then a paid early access later?
