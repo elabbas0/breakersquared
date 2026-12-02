@@ -158,7 +158,7 @@ notice board suggests.
 
 ### 4.2 Ending and score
 
-On arrival at the village: the village lights come on, Marta comes on the CB to thank the crew, then a results card shows time,
+On arrival at the village: the village lights come on, Marta rings to thank the crew (in person, if you walk up to her at the clinic), then a results card shows time,
 fuel used, recoveries, cargo condition and pay, with one to three stars. Then *Thanks for playing* with
 **Wishlist / Follow** buttons (itch follow link now, Steam wishlist later) and a feedback link. After that, free roam
 continues on the map with repeatable contracts.
@@ -169,19 +169,32 @@ Spend contract pay on: fuel at the pumps, *Recover vehicle*, repairing damaged p
 **unlocking GROG** (the heavy 8×8) for the optional heavy bridge-section run. Keep it small: three to five things
 to buy, so it stays a demo.
 
-### 4.4 Explaining the goal: a phone call (replaces "only the notice boards say how")
+### 4.4 Explaining the goal: a call on your mobile (replaces "only the notice boards say how")
 
-The goal is not shown on a screen: **someone phones you about it**. It fits the setting (an old yard, a landline, a
-CB in every cab) and the title. The player hears the job the way a driver would, from a tired depot manager at seven
-in the morning.
+The goal is not shown on a screen: **someone rings your phone about it**. The driver carries an old candybar
+mobile: a fictional, Nokia-style handset (call it the **"Kestrel 33"**; no real brand, logo or ringtone). It has a
+small green monochrome screen, chunky keys and a stubby aerial. It fits the setting (nothing out here is new) and it
+makes mobile coverage part of the game.
+
+#### The phone as an object
+- Always with you, on foot and in the cab. **Key `P` / gamepad d-pad ↓ takes it out**: the left hand raises it into
+  first-person view, with a real screen showing the time, signal bars, battery, `1 NEW MESSAGE` and the menu
+  (Messages · Calls · Notes). Put it away with the same key. Driving with the phone up steers one-handed (a little
+  less steering rate), which is a realistic cost.
+- **Ringing:** a monophonic ringtone plus vibration buzz from your pocket (3D at the player's hip). If the phone is
+  not out, a small screen-edge icon shows `[phone] MARTA` and the one-line hint `P  ANSWER`.
+- **Signal bars come from the world:** coverage comes from the cell transmitter on **the radio mast**. Bars drop in
+  valleys, behind the rock hill and deep in the forest, using the same line-of-sight + distance `SignalModel`
+  planned for M7, so it gets built early. With no signal, calls cannot reach you and texts wait until you are back
+  in coverage. Climbing to the mast gives full bars, which gives the scout one more reason to go there.
+- **Screen rendering:** a 96×64 px render texture drawn by a tiny pixel-font UI (no UI Toolkit). The display is the
+  phone model's screen material with a green backlight that fades out after 10 s.
 
 #### The first call
-1. `GameIntro` fades up on the depot. **The phone in the site office is ringing**: an old wall phone, with the ring
-   placed in 3D and audible across the yard. A world mark on the office door, and the one-line hint
-   `ANSWER THE PHONE`.
-2. The player walks in and **picks up the handset** (an interaction point on the phone, like the cab switches).
-   The camera eases to the phone and the player's hand holds the receiver to the ear.
-3. **The call (about 60–75 s)** is with **Marta, the depot manager**, phoning from the village. It runs in four beats:
+1. `GameIntro` fades up on the depot. A few seconds in, **the phone buzzes in your pocket**.
+2. You take it out: `MARTA - DEPOT` flashes on the screen. **Answer** with the green key (`P` again, or LMB). The
+   phone goes to the ear (the camera tilts slightly, the hand stays up) and the screen shows the call timer.
+3. **The call (about 60–75 s)** is with **Marta, the depot manager**, ringing from the village. It runs in four beats:
    - **The situation:** "Storm took the long bridge out last night. Village has been on generators for two days,
      diesel's nearly gone, and the clinic needs its supplies."
    - **The plan, by role:** "Take the BANZ up to the old radio mast, east past the river. From up there you'll see
@@ -189,66 +202,82 @@ in the morning.
      FORILLA brings the bridge section from the sawmill, and the both of you bring the drums over."
    - **Practical tips, said the way a person would:** "Low range and the diff lock on the quarry track, it's soup
      down there. Let some air out of the tyres if you're sinking."
-   - **Deadline and stakes:** "Get it here before dark. I'll be on the CB, channel 9. Breaker nine when you're
-     across."
-4. **Delivery:** spoken voice (recorded, see below) through a **telephone filter**: a 300–3400 Hz band-pass, slight
-   line hiss and a little crackle. This is the same DSP chain the walkie-talkie needs in M7 (`RadioDsp`), so it gets
-   built early and reused. Subtitles at the bottom are **on by default**, and their size follows the menu's text
-   setting.
-5. **Player choice, kept light:** after the briefing, two reply prompts: `ASK AGAIN` (Marta repeats the plan, shorter
-   and slightly impatient) and `GOT IT` (she hangs up). No dialogue tree.
-6. **If the player ignores the phone:** it rings 8 times, then the answering machine on the desk takes it, and its
-   message light blinks until it is played. The game never forces the call or blocks driving.
+   - **Deadline and stakes:** "Get it here before dark. Signal's rubbish down by the river, so get up high if you
+     need me. I'll text you the list."
+4. **Delivery:** spoken voice (recorded, see below) through a **mobile-phone filter**: a 300–3400 Hz band-pass, a
+   little codec warble, and **dropouts that follow your signal bars**. With low bars, words break up exactly like a
+   bad mobile line. This is the same DSP chain the walkie-talkie needs in M7 (`RadioDsp` + `SignalModel`), built
+   early and reused. Subtitles are on by default and keep the full text even when the audio breaks up. Their size
+   follows the menu's text setting.
+5. **Player choice, kept light:** after the briefing, two softkey replies on the phone screen: `AGAIN?` (Marta
+   repeats the plan, shorter and slightly impatient) and `OK` (she hangs up). No dialogue tree.
+6. **If the player ignores the phone:** it rings out, the screen shows `1 MISSED CALL`, and a minute later Marta leaves
+   a **voicemail** (`1 NEW VOICEMAIL`, call `1` to listen) and texts the list anyway. Nothing is forced and nothing
+   blocks driving.
+
+#### The text message is the to-do list (replaces the contract card)
+Right after the call, the phone beeps: **a text from Marta**, written as a busy person would write it:
+
+```
+BRIDGE OUT. VILLAGE CUT OFF
+1 BANZ UP TO MAST E OF RIVER
+  STAKE TRACKS THAT HOLD
+2 FORILLA: SECTION FROM
+  SAWMILL TO WASHOUT
+3 DRUMS+CLINIC BOX TO VILLAGE
+BEFORE DARK. M
+```
+
+- **Phone ▸ Notes** keeps your own copy of the list, with stages ticked `[x]` as they are done. This is the in-world
+  replacement for the contract card. **Pause ▸ Notes** shows the same list for players who don't want to dig in a
+  menu.
+- New stages arrive as **new texts** (with the classic double beep): *"SECTION IS ON THE FLATBED AT THE SAWMILL. M"*.
+  A text sent while you are out of coverage arrives the moment you get a bar back, which is realistic and teaches
+  the coverage system without words.
 
 #### Multiplayer
-The phone has a **speaker button**: whoever answers can put it on speaker, and then both players hear it in 3D from
-the office. If the other player is out of earshot, they get the call as a **CB message in their cab** ("Marta's on the
-phone at the depot, get in here or I'll tell you on the road"), and the summary appears on their notepad (below).
-The host's game drives the call. The guest hears the same lines in sync (cue id + start time over the existing
-`NetSession` messages).
+- **Each player has their own phone.** Marta's first call rings **both** phones at once as a three-way call. Each
+  player answers on their own handset, and whoever answers late hears it from where it has got to; the text arrives
+  for both anyway.
+- **Role-specific texts:** the scout gets *"MAST FIRST. TELL THE TRUCK WHICH WAY"*, the trucker gets
+  *"WAIT FOR YOUR MATE'S STAKES OR TAKE THE ROAD"*.
+- **Players can call each other** (Calls ▸ the other player's name) when both have signal. The call carries real
+  voice through the same voice transport planned for M7, filtered and broken up by both players' signal. This is a
+  good stand-in for the walkie-talkie in the demo, and makes signal matter in co-op. Until voice is in, the phone
+  offers **quick texts** (`STUCK`, `ON MY WAY`, `ROUTE STAKED`, `NEED A WINCH`, `AT THE WASHOUT`) that show the
+  sender's distance and direction on the receiver's compass.
+- The host's game drives the story calls and texts (cue id + start time over the existing `NetSession` messages).
+  Each player's signal, and so their audio breakup, is computed on their own machine.
 
-#### Notepad instead of a contract card
-While the call plays, **the driver writes it down**. A notepad clipped in every cab, and in the player's hand in the
-pause menu, fills in Marta's words as short handwritten lines:
+#### Follow-up calls (short) and unprompted help
+At key moments Marta (or the sawmill foreman) **rings briefly** (≤ 10 s) or texts:
+- a new stage: a call on the first beat, then a text with the details;
+- stuck in mud for 20 s: a text, *"SINKING? DROP YOUR PRESSURE. LOCK IT. LOW RANGE"*;
+- dusk approaching: a call, *"Getting dark, you'll want your lamps on."*;
+- passing the turn for the next stage: a text, *"MISSED THE SAWMILL TURN. BACK BY THE SIGNPOST"*.
 
-```
-BRIDGE OUT — village cut off
-1. BANZ → radio mast (E of river). Stake good tracks
-2. FORILLA → bridge section, sawmill → washout
-3. Drums + clinic crate → village, before dark
-CB ch 9 — Marta
-```
+When the phone is put away, calls ring (answer or decline) and texts beep once with the screen-edge icon. Nothing
+interrupts driving.
 
-Lines get crossed out as stages finish. **Pause ▸ Notes** opens it. This replaces the contract card: the same
-information, but in the world.
-
-#### Follow-up calls on the CB ("breaker, breaker")
-At each stage change Marta (or the sawmill foreman) **calls on the cab CB**: a squelch click, then the line through
-the radio filter with a little static, for example *"Breaker nine, Marta. Sawmill says the section's loaded on the
-flatbed when you get there."* They are short (≤ 10 s), and the scout and the truck can hear different calls. The
-player answers by keying the CB (`PRESS TO TALK` → a stock "Copy" reply) or ignores it. This uses the M7 radio
-hardware early; distance and terrain signal loss come later with M7.
-
-Unprompted help also comes by CB, so it sounds like a person watching out for you:
-- stuck in mud for 20 s: *"You sinking out there? Drop your pressure, lock it, low range."*;
-- night approaching: *"Getting dark, you'll want the lamps."*;
-- passing the turn for the next stage: *"You've gone past the sawmill turn, it's back by the signpost."*
+The **cab CB** stays for later (M7) and for convoy chatter. It is not needed for the demo goal.
 
 #### What stays on screen
-- **Objective line** under the compass, written like the notepad ("STAKE THE TRACKS FROM THE MAST"), shown for a few
-  seconds after a call and while the pause menu is open. It can be hidden in Settings for players who want no HUD.
-- **First-time tips:** one line each, non-blocking, switchable off, triggered by the situation. The CB lines cover the
-  common ones in Marta's voice; the on-screen tips are the fallback.
+- **Objective line** under the compass, worded like Marta's text ("STAKE THE TRACKS FROM THE MAST"), shown for a few
+  seconds after a call or text, and while the pause menu is open. It can be hidden in Settings for players who want
+  no HUD.
+- **Phone notification icon** at the screen edge while a call rings or a text is unread.
+- **First-time tips:** one line each, non-blocking, switchable off, triggered by the situation. Marta's texts cover
+  the common ones; the on-screen tips are the fallback.
 - The notice boards stay for lore and deeper how-to.
 
 #### Voice production (cheap and doable solo)
-- About **35 lines** for the demo: the first call ≈ 12 lines (including the "ask again" version), CB stage calls ≈ 10,
-  help lines ≈ 8, the village ending ≈ 5.
+- About **25 voice lines** for the demo: the first call ≈ 12 lines (including the "ask again" version), the
+  voicemail ≈ 2, short stage and help calls ≈ 6, the village ending ≈ 5. Texts are written, not voiced (≈ 20).
 - Record real people: a friend or a voice actor from Casting Call Club or Fiverr (≈ $100–300 for this length). Record
-  in one session with the script, then clean it up and run it through the phone/CB filter **at runtime**, so dry takes
+  in one session with the script, then clean it up and run it through the mobile filter **at runtime**, so dry takes
   can be reused for other channels later.
-- Keep all lines in a `DialogueLines` table (id, speaker, text, clip, channel = phone/CB/answering machine), so
-  subtitles, the notepad and localisation come from one place.
+- Keep all lines in a `DialogueLines` table (id, speaker, text, clip, channel = call/voicemail/text), so
+  subtitles, the phone's texts and notes, and localisation come from one place.
 - Placeholder until recorded: subtitles with a filtered mumble/beep under them, so the system can be built and
   tested before any recording exists.
 
@@ -364,10 +393,10 @@ reference the scripted bake has to match for GROG and BANZ.
 | 2 | Dev-control removal, input actions + rebinding | Terrain layer set, height blending |
 | 3 | Menu flow, lobby, roles | Mud outlines + edge feathering |
 | 4 | Role spawns, flash-your-truck, EOS transport | Water, puddles, track decals |
-| 5 | Contract stages, stakes, phone call + CB calls (phone/radio filter, subtitles, notepad) | Blender UV + bake pipeline; write the call script |
+| 5 | Contract stages, stakes, mobile phone (calls, texts, notes, phone filter, subtitles, signal from the mast) | Blender UV + bake pipeline; write the call script and texts |
 | 6 | Results card, money uses, solo vehicle switching | FORILLA hero textures |
 | 7 | First-time tips, Recover vehicle | GROG + BANZ textures, interior; record the voice lines |
-| 8 | Two-PC network test week (shared call on speaker, CB sync) | Cargo props, driver textures; site office + phone prop |
+| 8 | Two-PC network test week (three-way call, texts, quick texts, player-to-player calls) | Cargo props, driver textures; phone model + hand pose |
 | 9 | Bug fixing | Set dressing, lighting pass |
 | 10 | Performance + presets | Screenshots, trailer capture |
 | 11 | Closed playtest + fixes | Store page, press kit |
