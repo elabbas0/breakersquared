@@ -46,24 +46,42 @@ tint, so a green truck stays green, only old. The models have no reliable UVs, s
 
 | Knob | Default | Range | Category | Rationale |
 |------|---------|-------|----------|-----------|
-| paint.fade | 0.25 | 0–0.6 | look | sun-bleached, not a new colour |
-| paint.chips | 0.25 | 0–1 | look | chips visible at 3 m, not a polka dot |
-| paint.rust | 0.20 | 0–1 | look | rust blooms around about 1 in 3 chips |
-| paint.streaks | 0.35 | 0–1 | look | rain streaks from the rust down |
-| paint.grime | 0.40 | 0–1 | look | dirty working truck |
-| steel.rust | 0.60 | 0–1 | look | chassis rusts hardest |
-| dash.wear | 0.45 | 0–1 | look | worn shine and dust on the dash |
+| paint.fade | 0.22 | 0–0.6 | look | sun-bleached, not a new colour |
+| paint.chips | 0.12 | 0–1 | look | a few chips gathered in worn zones, clean paint between |
+| paint.rust | 0.08 | 0–1 | look | rust only in the worst chips, and freckles; none inside the cab |
+| paint.streaks | 0.18 | 0–1 | look | rain streaks from the rust down |
+| paint.grime | 0.30 | 0–1 | look | dirty working truck |
+| steel.rust | 0.40 | 0–1 | look | chassis rusts hardest |
+| dash.wear | 0.35 | 0–1 | look | worn shine and dust on the dash |
 | tile.metres | 2.4 | 0.5–4 | scale | one repeat per 2.4 m (1.6 m read as a pattern) of the vehicle |
-| normal.strength | 1.0 | 0–2 | look | relief at grazing light |
+| normal.strength | 0.9 | 0–2 | look | relief at grazing light |
 | size | 1024 | 512–2048 | cost | texture resolution |
+| paint.scratches | 0.5 | 0–1 | look | branch scrapes (level bundles) and short scratches; also bright scratches on steel |
+| paint.dents | 0.5 | 0–1 | look | a few shallow dents per tile, felt in the light only |
+| paint.dust | 0.4 | 0–1 | look | a dust film over everything outside |
+| paint.mud | 0.3 | 0–1 | look | dried mud specks, more on the frame |
+| paint.spots | 0.3 | 0–1 | look | dried water drops |
+| dash.scuffs | 0.4 | 0–1 | look | scuffs on dash, trim and rubber; a few tea rings on the dash |
 
 All values live in `Assets/_Project/Configs/vehicle_weathering.json`.
+
+## Revision (same day, from the user)
+
+"dont you think wear is too visible and harsh??" and "not only rust, add more detail". The rust and chips are
+now about a third of what they were, softer and partly see-through, with none inside the cab. The detail now
+comes from many small things instead of rust blotches:
+- **Paint:** branch scrapes, short scratches, shallow dents, a dust film, dried mud specks, water spots and rust
+  freckles.
+- **Steel:** brushed marks, oil stains, bright scratches and dust.
+- **Dash:** scuffs and tea rings.
+- **Rubber:** scuffs and crazing.
+- **Cloth:** pilling.
 
 ## Acceptance Criteria
 
 - [x] From 3–5 m outside each vehicle: worn, chipped paint with rust blooms and streaks. It is not one flat colour.
 - [x] At grazing light, the paint and steel show relief from the normal map: pitting, chip edges and orange-peel.
-- [ ] The chassis and running gear read as rusty steel.
+- [x] The chassis and running gear read as rusty steel (seen under the Hauler's bed, browner and less of it after the revision).
 - [x] First person in the cab: the dashboard has grain, wear and dust. The dials, needles and glass are unchanged.
 - [x] Each vehicle keeps its own colour.
 - [ ] No regression: glass, lamps, instruments, tyres and the driver look as before; the demo builds.

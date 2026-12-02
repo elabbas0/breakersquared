@@ -42,7 +42,9 @@ namespace Breaker.EditorTools
             public float paintFade = 0.25f, paintChips = 0.25f, paintRust = 0.20f, paintStreaks = 0.35f, paintGrime = 0.40f;
             public float frameChips = 0.7f, frameRust = 0.55f, frameGrime = 0.7f;
             public float steelRust = 0.6f;
-            public float dashWear = 0.45f;
+            public float dashWear = 0.35f;
+            public float paintScratches = 0.5f, paintDents = 0.5f, paintDust = 0.4f, paintMud = 0.3f, paintSpots = 0.3f;
+            public float dashScuffs = 0.4f;
         }
 
         private enum Surface { Skip, Paint, PaintInside, Frame, Steel, Dash, Fabric, Rubber }
@@ -249,7 +251,7 @@ namespace Breaker.EditorTools
             /// <summary>What one surface class is made of, per pixel: fields from 0 to 1, and the height.</summary>
             private sealed class Layers
             {
-                public float[] Height, Chip, Bare, Rust, Streak, Grime, Shade, Wear, Dust, Crack, RustTone;
+                public float[] Height, Chip, Bare, Rust, Streak, Grime, Shade, Wear, Dust, Crack, RustTone, Scratch, Mud, Spot, Freckle, Stain, Oil;
                 public Texture2D Mask, Normal;
             }
 
@@ -282,9 +284,11 @@ namespace Breaker.EditorTools
             {
                 Settings s = Settings;
                 int n = _n, seed = s.seed + (int)surface * 7919;
+                float px = n / 1024f;                                                   // sizes below are in pixels of a 1024 tile
                 var l = new Layers();
                 float[] A(Func<float, float, float> f) => Field(n, f);
                 float[] Z(float[] f) => ZScore(f);
+                float[] Zero() => new float[n * n];
 
                 switch (surface)
                 {
@@ -293,10 +297,12 @@ namespace Breaker.EditorTools
                     case Surface.Frame:
                     {
                         bool inside = surface == Surface.PaintInside, frame = surface == Surface.Frame;
-                        float chips = frame ? s.frameChips : s.paintChips * (inside ? 0.2f : 1f);
-                        float rust = frame ? s.frameRust : s.paintRust * (inside ? 0.15f : 1f);
+                        float chips = frame ? s.frameChips : s.paintChips * (inside ? 0.3f : 1f);
+                        float rust = frame ? s.frameRust : (inside ? 0f : s.paintRust);
                         float streaks = inside ? 0f : s.paintStreaks * (frame ? 0.6f : 1f);
                         float grime = frame ? s.frameGrime : s.paintGrime * (inside ? 0.6f : 1f);
+                        float scratches = s.paintScratches * (inside ? 0.3f : 1f), dust = s.paintDust * (inside ? 0.5f : 1f);
+                        float mud = inside ? 0f : s.paintMud * (frame ? 1.6f : 1f), spots = inside ? 0f : s.paintSpots;
                         float[] warp = A((u, v) => Fbm(u, v, 6, 6, 3, seed + 1));
                         float[] big = Z(A((u, v) => Fbm(u, v, 3, 3, 4, seed + 4)));
                         float[] zone = Z(A((u, v) => Fbm(u, v, 2, 2, 3, seed + 9)));
@@ -309,21 +315,36 @@ namespace Breaker.EditorTools
                         float[] pits = Z(A((u, v) => Fbm(u, v, 48, 48, 3, seed + 6)));
                         float[] streak = Z(A((u, v) => Fbm(u, v, 40, 2, 4, seed + 7)));
                         float[] tone = A((u, v) => Fbm(u, v, 20, 20, 3, seed + 8));
-                        float chipCov = 0.03f + 0.12f * chips, rustCov = 0.01f + 0.16f * rust;
+                        float[] film = Z(A((u, v) => Fbm(u, v, 4, 4, 4, seed + 10)));
+                        float[] speck = Z(A((u, v) => Fbm(u, v, 80, 80, 2, seed + 11)));
+                        float[] mudWhere = Z(A((u, v) => Fbm(u, v, 3, 3, 3, seed + 12)));
+                        float[] freck = Z(A((u, v) => Fbm(u, v, 110, 110, 2, seed + 13)));
+                        float chipCov = 0.008f + 0.12f * chips, rustCov = 0.16f * rust;
                         float tChip = Quantile(c, 1f - chipCov), tBare = Quantile(c, 1f - chipCov * 0.45f);
                         var score = new float[c.Length];
                         for (int i = 0; i < c.Length; i++) score[i] = 0.65f * c[i] + 0.35f * rn[i] * 1.4f;
-                        float tRust = Quantile(score, 1f - (chipCov * 0.5f + rustCov));
-                        l.Chip = Step(c, tChip, 0.08f); l.Bare = Step(c, tBare, 0.08f); l.Rust = Step(score, tRust, 0.18f);
-                        l.Streak = new float[c.Length]; l.Grime = new float[c.Length]; l.Shade = new float[c.Length]; l.Height = new float[c.Length]; l.RustTone = tone;
+                        float tRust = Quantile(score, 1f - (chipCov * 0.35f * Mathf.Min(1f, rust * 4f) + rustCov));
+                        l.Chip = Step(c, tChip, 0.08f); l.Bare = Step(c, tBare, 0.08f); l.Rust = Step(score, tRust, 0.3f);
+                        // Branch scrapes: bundles of long, nearly level scratches; and a scatter of short ones every way.
+                        int count = Mathf.RoundToInt(360f * scratches);
+                        l.Scratch = Scratches(n, Mathf.RoundToInt(count * 0.5f), seed + 20, 0f, 14f, 0.06f, 0.32f, 0.9f * px, 4, 0.7f);
+                        Max(l.Scratch, Scratches(n, Mathf.RoundToInt(count * 0.5f), seed + 21, 0f, 180f, 0.008f, 0.06f, 0.8f * px, 1, 0.8f));
+                        l.Spot = Rings(n, Mathf.RoundToInt(140f * spots), seed + 22, 3f * px, 9f * px, 1.1f * px, 0.15f);
+                        l.Streak = Zero(); l.Grime = Zero(); l.Shade = Zero(); l.Height = Zero(); l.Dust = Zero(); l.Mud = Zero(); l.Freckle = Zero();
+                        l.RustTone = tone;
                         for (int i = 0; i < c.Length; i++)
                         {
                             l.Streak[i] = streaks * Sat((streak[i] - 0.9f) / 0.9f);
                             l.Grime[i] = grime * Sat(0.45f + 0.35f * big[i]);
                             l.Shade[i] = big[i];
+                            l.Dust[i] = dust * Sat(0.45f + 0.35f * film[i]);
+                            l.Mud[i] = mud * Sat((speck[i] - 1.9f) / 0.4f) * Sat((mudWhere[i] - 0.2f) / 0.6f) * 1.5f;
+                            l.Freckle[i] = Mathf.Min(1f, rust * 3f) * Sat((freck[i] - 2.5f) / 0.35f) * Sat(zone[i] + 0.6f);
                             l.Height[i] = 0.5f + 0.004f * peel[i] + 0.006f * big[i] - 0.045f * l.Chip[i] - 0.03f * l.Bare[i]
-                                          + l.Rust[i] * (0.03f + 0.022f * Mathf.Clamp(pits[i], -2f, 2f));
+                                          + l.Rust[i] * (0.03f + 0.022f * Mathf.Clamp(pits[i], -2f, 2f))
+                                          - 0.012f * l.Scratch[i] + 0.012f * l.Mud[i] + 0.006f * l.Freckle[i] + 0.002f * l.Spot[i];
                         }
+                        Dents(l.Height, n, Mathf.RoundToInt(10f * s.paintDents * (inside ? 0.3f : 1f)), seed + 23, 18f * px, 60f * px, 0.035f);
                         break;
                     }
                     case Surface.Steel:
@@ -333,15 +354,23 @@ namespace Breaker.EditorTools
                         float[] fine = Z(A((u, v) => Fbm(u, v, 110, 110, 2, seed + 3)));
                         float[] pits = Z(A((u, v) => Fbm(u, v, 48, 48, 3, seed + 4)));
                         float[] tone = A((u, v) => Fbm(u, v, 20, 20, 3, seed + 5));
+                        float[] brush = Z(A((u, v) => Fbm(u, v, 2, 180, 2, seed + 6)));      // brushed / rolled marks, one way
+                        float[] oil = Z(A((u, v) => Fbm(u, v, 4, 4, 4, seed + 7)));
+                        float[] film = Z(A((u, v) => Fbm(u, v, 5, 5, 3, seed + 8)));
                         var score = new float[a.Length];
                         for (int i = 0; i < a.Length; i++) score[i] = 0.6f * a[i] + 0.4f * b[i];
-                        float tRust = Quantile(score, 1f - (0.06f + 0.5f * s.steelRust));
-                        l.Rust = Step(score, tRust, 0.25f); l.RustTone = tone;
-                        l.Grime = new float[a.Length]; l.Shade = b; l.Height = new float[a.Length];
+                        float tRust = Quantile(score, 1f - (0.04f + 0.4f * s.steelRust));
+                        l.Rust = Step(score, tRust, 0.3f); l.RustTone = tone;
+                        l.Scratch = Scratches(n, Mathf.RoundToInt(260f * s.paintScratches), seed + 20, 0f, 180f, 0.01f, 0.1f, 0.8f * px, 2, 0.9f);
+                        l.Grime = Zero(); l.Shade = Zero(); l.Height = Zero(); l.Oil = Zero(); l.Dust = Zero();
                         for (int i = 0; i < a.Length; i++)
                         {
-                            l.Grime[i] = 0.6f * Sat(0.3f - 0.35f * a[i]);              // oily where it is not rusty
-                            l.Height[i] = 0.5f + 0.006f * fine[i] + l.Rust[i] * (0.025f + 0.02f * Mathf.Clamp(pits[i], -2f, 2f));
+                            l.Shade[i] = 0.7f * b[i] + 0.3f * brush[i];
+                            l.Oil[i] = 0.8f * Sat((oil[i] - 0.7f) / 0.5f) * (1f - l.Rust[i]);
+                            l.Grime[i] = 0.5f * Sat(0.3f - 0.35f * a[i]);
+                            l.Dust[i] = s.paintDust * Sat(0.4f + 0.35f * film[i]) * (1f - l.Oil[i]);
+                            l.Height[i] = 0.5f + 0.006f * fine[i] + 0.002f * brush[i] - 0.01f * l.Scratch[i]
+                                          + l.Rust[i] * (0.025f + 0.02f * Mathf.Clamp(pits[i], -2f, 2f));
                         }
                         break;
                     }
@@ -351,17 +380,22 @@ namespace Breaker.EditorTools
                         float[] grain = Z(A((u, v) => Fbm(u, v, fabric ? 220 : 140, fabric ? 220 : 140, 2, seed + 1)));
                         float[] wear = Z(A((u, v) => Fbm(u, v, 3, 3, 4, seed + 2)));
                         float[] dust = Z(A((u, v) => Fbm(u, v, 5, 5, 4, seed + 3)));
-                        float[] crackLine = rubber || fabric ? null : Z(A((u, v) => Fbm(u, v, 9, 9, 4, seed + 4)));
-                        float[] crackWhere = rubber || fabric ? null : Z(A((u, v) => Fbm(u, v, 4, 4, 3, seed + 5)));
-                        l.Wear = new float[grain.Length]; l.Dust = new float[grain.Length]; l.Crack = new float[grain.Length];
-                        l.Shade = grain; l.Height = new float[grain.Length];
+                        float[] crackLine = fabric ? null : Z(A((u, v) => Fbm(u, v, rubber ? 36 : 9, rubber ? 36 : 9, 3, seed + 4)));
+                        float[] crackWhere = fabric ? null : Z(A((u, v) => Fbm(u, v, 4, 4, 3, seed + 5)));
+                        float[] pill = fabric ? Z(A((u, v) => Fbm(u, v, 300, 300, 1, seed + 6))) : null;
+                        // Scuffs from boots and hands, and on the dash a few rings where a mug of tea stood.
+                        l.Scratch = Scratches(n, Mathf.RoundToInt((fabric ? 0f : 140f) * s.dashScuffs), seed + 20, 0f, 180f, 0.008f, 0.05f, 1.3f * px, 2, 0.8f);
+                        l.Stain = Rings(n, rubber ? 0 : Mathf.RoundToInt((fabric ? 4f : 7f) * s.dashScuffs), seed + 21, 16f * px, 30f * px, 1.8f * px, fabric ? 0.6f : 0.25f);
+                        l.Wear = Zero(); l.Dust = Zero(); l.Crack = Zero();
+                        l.Shade = grain; l.Height = Zero();
                         for (int i = 0; i < grain.Length; i++)
                         {
                             l.Wear[i] = s.dashWear * Sat(0.4f * wear[i] - 0.1f);
                             l.Dust[i] = s.dashWear * Sat(0.35f + 0.3f * dust[i]);
-                            if (crackLine != null)
-                                l.Crack[i] = Sat(1f - Mathf.Abs(crackLine[i]) / 0.05f) * Sat((crackWhere[i] - 1.1f) / 0.4f) * s.dashWear * 2f;
-                            l.Height[i] = 0.5f + (fabric ? 0.012f : rubber ? 0.006f : 0.008f) * grain[i] - 0.02f * l.Crack[i];
+                            if (crackLine != null)                                     // hairline cracks in old plastic, crazing in old rubber
+                                l.Crack[i] = Sat(1f - Mathf.Abs(crackLine[i]) / (rubber ? 0.07f : 0.05f)) * Sat((crackWhere[i] - (rubber ? 0.6f : 1.1f)) / 0.4f) * s.dashWear * 2f;
+                            float bump = pill != null ? 0.006f * Sat(pill[i] - 1.5f) : 0f;
+                            l.Height[i] = 0.5f + (fabric ? 0.012f : rubber ? 0.006f : 0.008f) * grain[i] - 0.02f * l.Crack[i] - 0.006f * l.Scratch[i] + bump;
                         }
                         break;
                     }
@@ -377,7 +411,8 @@ namespace Breaker.EditorTools
                 int n = _n;
                 var px = new Color32[n * n];
                 Color rustDark = new Color(0.2f, 0.1f, 0.06f), rustLight = new Color(0.44f, 0.23f, 0.1f), primer = new Color(0.45f, 0.45f, 0.42f),
-                      bare = new Color(0.52f, 0.52f, 0.53f), grime = new Color(0.17f, 0.15f, 0.12f), dust = new Color(0.52f, 0.48f, 0.42f);
+                      bare = new Color(0.52f, 0.52f, 0.53f), grime = new Color(0.17f, 0.15f, 0.12f), dust = new Color(0.55f, 0.5f, 0.43f),
+                      mud = new Color(0.24f, 0.19f, 0.13f), tea = new Color(0.32f, 0.2f, 0.1f);
                 float lum = tint.r * 0.3f + tint.g * 0.59f + tint.b * 0.11f;
                 Color faded = Color.Lerp(tint, new Color(lum, lum, lum) * 1.25f + new Color(0.08f, 0.08f, 0.08f), 0.6f);
                 Parallel.For(0, n, y =>
@@ -395,14 +430,22 @@ namespace Breaker.EditorTools
                                 c = Color.Lerp(tint, faded, s.paintFade * Sat(0.55f + 0.3f * l.Shade[i]));
                                 c = Color.Lerp(c, primer, l.Chip[i]);
                                 c = Color.Lerp(c, bare, l.Bare[i]);
-                                c = Color.Lerp(c, Color.Lerp(rustDark, rustLight, l.RustTone[i]), l.Rust[i]);
-                                c = Color.Lerp(c, Color.Lerp(rustDark, grime, 0.5f), 0.45f * l.Streak[i]);
-                                c = Color.Lerp(c, grime, 0.45f * l.Grime[i] + 0.3f * cavity);
+                                c = Color.Lerp(c, Color.Lerp(rustDark, rustLight, l.RustTone[i]), 0.8f * l.Rust[i]);          // thin rust lets some paint through
+                                c = Color.Lerp(c, Color.Lerp(rustDark, grime, 0.5f), 0.3f * l.Streak[i]);
+                                c = Color.Lerp(c, grime, 0.3f * l.Grime[i] + 0.2f * cavity);
+                                c = Color.Lerp(c, dust, 0.25f * l.Dust[i]);
+                                c = Color.Lerp(c, Color.Lerp(c, primer, 0.5f) * 1.15f, 0.55f * l.Scratch[i]);                 // the clear coat scraped dull
+                                c = Color.Lerp(c, c * 1.08f + new Color(0.03f, 0.03f, 0.03f), 0.5f * l.Spot[i]);               // dried drops
+                                c = Color.Lerp(c, Color.Lerp(rustDark, rustLight, 0.4f), 0.85f * l.Freckle[i]);
+                                c = Color.Lerp(c, mud, 0.9f * Sat(l.Mud[i]));
                                 break;
                             case Surface.Steel:
                                 c = tint * (0.85f + 0.12f * l.Shade[i]);
                                 c = Color.Lerp(c, grime, 0.5f * l.Grime[i]);
-                                c = Color.Lerp(c, Color.Lerp(rustDark, rustLight, l.RustTone[i]), l.Rust[i]);
+                                c = Color.Lerp(c, grime * 0.6f, 0.6f * l.Oil[i]);
+                                c = Color.Lerp(c, Color.Lerp(rustDark, rustLight, 0.6f * l.RustTone[i]), 0.75f * l.Rust[i]);
+                                c = Color.Lerp(c, bare * 1.2f, 0.7f * l.Scratch[i] * (1f - l.Rust[i]));
+                                c = Color.Lerp(c, dust, 0.2f * l.Dust[i]);
                                 c = Color.Lerp(c, grime, 0.25f * cavity);
                                 break;
                             default:
@@ -410,6 +453,8 @@ namespace Breaker.EditorTools
                                 c = Color.Lerp(c, dust, (surface == Surface.Rubber ? 0.4f : 0.3f) * l.Dust[i]);
                                 c = Color.Lerp(c, c * 1.12f, l.Wear[i] * 0.5f);
                                 c = Color.Lerp(c, c * 0.45f, l.Crack[i]);
+                                c = Color.Lerp(c, c * 1.35f + new Color(0.03f, 0.03f, 0.03f), 0.5f * l.Scratch[i]);            // scuffs
+                                c = Color.Lerp(c, Color.Lerp(c, tea, 0.6f), 0.55f * l.Stain[i]);
                                 break;
                         }
                         c.a = 1f;
@@ -440,19 +485,24 @@ namespace Breaker.EditorTools
                                 smooth = Mathf.Lerp(smooth, 0.5f, l.Bare[i]);
                                 smooth = Mathf.Lerp(smooth, 0.12f, l.Rust[i]);
                                 smooth *= 1f - 0.5f * l.Grime[i];
+                                smooth -= 0.15f * l.Dust[i] + 0.18f * l.Scratch[i] + 0.05f * l.Spot[i];
+                                smooth = Mathf.Lerp(smooth, 0.12f, Sat(l.Mud[i]) + l.Freckle[i]);
                                 break;
                             case Surface.Steel:
-                                metal = 0.8f * (1f - l.Rust[i]);
+                                metal = 0.8f * (1f - l.Rust[i]) + 0.2f * l.Scratch[i];
                                 smooth = Mathf.Lerp(0.42f + 0.2f * l.Grime[i], 0.1f, l.Rust[i]);
+                                smooth = Mathf.Lerp(smooth, 0.7f, l.Oil[i]);
+                                smooth = Mathf.Lerp(smooth, 0.6f, l.Scratch[i] * (1f - l.Rust[i]));
+                                smooth -= 0.12f * l.Dust[i];
                                 break;
                             case Surface.Fabric:
                                 metal = 0f; smooth = 0.08f;
                                 break;
                             case Surface.Rubber:
-                                metal = 0f; smooth = 0.22f - 0.12f * l.Dust[i];
+                                metal = 0f; smooth = 0.22f - 0.12f * l.Dust[i] - 0.08f * l.Scratch[i] - 0.1f * l.Crack[i];
                                 break;
                             default:
-                                metal = 0f; smooth = 0.32f + 0.3f * l.Wear[i] - 0.18f * l.Dust[i] - 0.2f * l.Crack[i];
+                                metal = 0f; smooth = 0.32f + 0.3f * l.Wear[i] - 0.18f * l.Dust[i] - 0.2f * l.Crack[i] - 0.1f * l.Scratch[i] + 0.1f * l.Stain[i];
                                 break;
                         }
                         float ao = 1f - 0.55f * cavity;
@@ -514,6 +564,111 @@ namespace Breaker.EditorTools
                 }
                 return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             }
+        }
+
+        // ------------------------------------------------------------------ marks drawn into the tile
+
+        /// <summary>
+        /// Scratches: <paramref name="count"/> strokes (each a bundle of up to <paramref name="bundle"/> near-parallel
+        /// lines), at <paramref name="angle"/> ± <paramref name="spread"/> degrees, a share of the tile long, broken in
+        /// places and fading at the ends. Wraps round the tile.
+        /// </summary>
+        private static float[] Scratches(int n, int count, int seed, float angle, float spread, float minLen, float maxLen, float width, int bundle, float strength)
+        {
+            var f = new float[n * n];
+            var rnd = new System.Random(seed);
+            float R() => (float)rnd.NextDouble();
+            for (int k = 0; k < count; k++)
+            {
+                var start = new Vector2(R() * n, R() * n);
+                float a = (angle + (R() * 2f - 1f) * spread) * Mathf.Deg2Rad;
+                int lines = 1 + rnd.Next(Mathf.Max(1, bundle));
+                float len = Mathf.Lerp(minLen, maxLen, R() * R()) * n;              // mostly short, a few long
+                float bend = (R() - 0.5f) * 0.6f / Mathf.Max(1f, len);
+                for (int b = 0; b < lines; b++)
+                {
+                    float off = (b - (lines - 1) * 0.5f) * (2f + R() * 4f) * (width + 0.5f);
+                    float ang = a + (R() - 0.5f) * 0.04f, mine = len * (0.6f + 0.4f * R()), power = strength * (0.35f + 0.65f * R());
+                    var dir = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+                    var side = new Vector2(-dir.y, dir.x);
+                    int gapSeed = rnd.Next();
+                    int steps = Mathf.CeilToInt(mine * 2f);
+                    for (int st = 0; st <= steps; st++)
+                    {
+                        float t = (float)st / Mathf.Max(1, steps), along = t * mine;
+                        if (((int)(along / 9f) * 31 + gapSeed) % 7 == 0) continue;     // broken in places
+                        Vector2 p = start + side * (off + bend * along * along) + dir * along;
+                        Splat(f, n, p, width * (0.7f + 0.3f * Mathf.Sin(t * Mathf.PI)), power * Mathf.Sqrt(Mathf.Sin(t * Mathf.PI)));
+                    }
+                }
+            }
+            return f;
+        }
+
+        /// <summary>Rings (dried drops, a mug's foot): thin circles with a faint fill.</summary>
+        private static float[] Rings(int n, int count, int seed, float minR, float maxR, float thick, float fill)
+        {
+            var f = new float[n * n];
+            var rnd = new System.Random(seed);
+            for (int k = 0; k < count; k++)
+            {
+                float cx = (float)rnd.NextDouble() * n, cy = (float)rnd.NextDouble() * n;
+                float r = Mathf.Lerp(minR, maxR, (float)rnd.NextDouble()), power = 0.5f + 0.5f * (float)rnd.NextDouble();
+                int box = Mathf.CeilToInt(r + thick + 1f);
+                for (int dy = -box; dy <= box; dy++)
+                    for (int dx = -box; dx <= box; dx++)
+                    {
+                        float d = Mathf.Sqrt(dx * dx + dy * dy);
+                        float w = Sat(1f - Mathf.Abs(d - r) / thick) + (d < r ? fill * (0.6f + 0.4f * d / r) : 0f);
+                        if (w <= 0f) continue;
+                        int i = Wrap((int)cy + dy, n) * n + Wrap((int)cx + dx, n);
+                        f[i] = Mathf.Max(f[i], Sat(w) * power);
+                    }
+            }
+            return f;
+        }
+
+        /// <summary>Shallow dents pressed into a height field: smooth bowls of a random size.</summary>
+        private static void Dents(float[] h, int n, int count, int seed, float minR, float maxR, float depth)
+        {
+            var rnd = new System.Random(seed);
+            for (int k = 0; k < count; k++)
+            {
+                float cx = (float)rnd.NextDouble() * n, cy = (float)rnd.NextDouble() * n;
+                float r = Mathf.Lerp(minR, maxR, (float)rnd.NextDouble()), d = depth * (0.4f + 0.6f * (float)rnd.NextDouble());
+                float sx = 0.6f + 0.8f * (float)rnd.NextDouble();                   // not all round
+                int box = Mathf.CeilToInt(r * Mathf.Max(1f, sx) + 1f);
+                for (int dy = -box; dy <= box; dy++)
+                    for (int dx = -box; dx <= box; dx++)
+                    {
+                        float q = Mathf.Sqrt(dx * dx / (sx * sx) + dy * dy) / r;
+                        if (q >= 1f) continue;
+                        float bowl = (1f - q * q) * (1f - q * q);
+                        h[Wrap((int)cy + dy, n) * n + Wrap((int)cx + dx, n)] -= d * bowl;
+                    }
+            }
+        }
+
+        private static void Splat(float[] f, int n, Vector2 p, float r, float a)
+        {
+            if (a <= 0f) return;
+            int box = Mathf.CeilToInt(r + 1f), x0 = Mathf.FloorToInt(p.x), y0 = Mathf.FloorToInt(p.y);
+            for (int dy = -box; dy <= box; dy++)
+                for (int dx = -box; dx <= box; dx++)
+                {
+                    float ex = x0 + dx + 0.5f - p.x, ey = y0 + dy + 0.5f - p.y;
+                    float w = Sat(1f - Mathf.Sqrt(ex * ex + ey * ey) / Mathf.Max(0.5f, r));
+                    if (w <= 0f) continue;
+                    int i = Wrap(y0 + dy, n) * n + Wrap(x0 + dx, n);
+                    f[i] = Mathf.Max(f[i], a * w);
+                }
+        }
+
+        private static int Wrap(int v, int n) => ((v % n) + n) % n;
+
+        private static void Max(float[] into, float[] other)
+        {
+            for (int i = 0; i < into.Length; i++) into[i] = Mathf.Max(into[i], other[i]);
         }
 
         // ------------------------------------------------------------------ noise that tiles
