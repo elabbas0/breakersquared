@@ -4,7 +4,7 @@ Target: a **free demo of 2–3 hours to finish** (story of three days; 4+ hours 
 and plays like a small finished game rather than a test ground. It ships on itch.io first, then Game Jolt and IndieDB,
 and later a Steam page with a demo (Next Fest).
 
-Estimated effort for a solo developer: **12–14 weeks** (the 2-hour story adds about two weeks of content over a short demo) (character animation, §6A, runs as a parallel stream written by Claude), in the phases below. Phases 3 and 4 (art) can overlap with
+Estimated effort for a solo developer: **13–15 weeks** (the 2-hour story adds about two weeks of content over a short demo) (character animation, §6A, runs as a parallel stream written by Claude), in the phases below. Phases 3 and 4 (art) can overlap with
 phases 1 and 2 (code).
 
 ---
@@ -1028,6 +1028,7 @@ Claude authors motion the way a technical animator would write it, using known p
 | **Outside** | walk / jog / turn / start / stop on slopes, frost and mud; slip and catch; stumble; full fall and get-up; breath puffs timed with breathing; shiver and rub hands when standing still in the cold; fob press with the arm half-raised toward the truck |
 | **Vehicle** | open door; climb in with grab handle and steps (rework of the current climb); sit and settle; hands on wheel (`WheelHands`), gear lever, parking brake lever, switches reached by IK; look over shoulder when reversing; climb out and close door |
 | **Work** | carry a stake on the shoulder; **drive it in with a mallet** (physical swings, the stake sinks per hit); pull the winch cable; hook it to an anchor; signal a driver (wave, "come on" beckon) |
+| **Crash** | thrown against the seat and belt; hands knocked off the wheel and grabbing back; braced arms before a hit; climbing out of a window after a rollover |
 | **Rescue** | collapse (needs faint: knees go, then full ragdoll; trauma: straight to ragdoll); lie unconscious (breathing motion); kneel and check breathing; bandage; give a drink to a lying person; **fireman's carry** and **drag by the jacket** (body jointed to the carrier, still physical); lift into a passenger seat or onto a truck bed; set down by a stove; wake up groggy (unsteady stand, hand to head) |
 | **Co-op** | wave hello on arrival at the hut; nod; point; head and mouth movement while talking on voice (jaw bone driven by microphone amplitude) |
 
@@ -1069,6 +1070,138 @@ Claude cannot open Unity, so quality is checked in four ways:
 
 ---
 
+## 6B. Crashes and damage: a fake soft body (weeks 9–12, parallel stream)
+
+**Problem (found in your multiplayer test):** collisions feel plain because:
+1. **Nothing happens on impact.** No vehicle script reacts to a collision: no sound, no sparks, no damage, no jolt
+   for the driver.
+2. **Simple body shapes.** Each truck is a few boxes, so a glancing hit feels like two crates sliding.
+3. **Remote vehicles are pulled back.** Your copy of the other player's truck is constantly steered toward their
+   machine's position (`NetVehicle`: pull 2.5/s, snap past 4 m or 35°). A contact between two trucks is resolved
+   differently on each machine and then pulled away, so neither player feels the other's mass, and a big hit turns
+   into a soft push or a teleport.
+
+**Goal:** BeamNG-like *looks* (dents, crumpled bonnets, hanging doors, shattered glass, parts that fall off) and
+*consequences* (a leaking radiator, a bent wheel), **without** a real soft-body sim, which would cost 10–50× the CPU.
+It is a **fake soft body**: a rigid body for the physics, a deformable mesh for the eyes, and part health for the
+mechanics.
+
+### 6B.1 Collisions that feel like trucks
+- **Better collision shapes:** a convex hull per real part (bumper, bonnet, cab, bed, chassis rails, fuel tanks,
+  steps, about 8–14 per vehicle). The Blender scripts already build the models part by part, so `export_unity.py`
+  exports a simplified hull per part (`col_*` objects) and the prefab builder turns each into a convex
+  `MeshCollider` tagged with its part id. Hits then know *what* they hit.
+- **Materials:** metal-on-metal friction ≈ 0.35 and restitution ≈ 0.05 (trucks don't bounce), rubber bumpers a little
+  softer. Mass and inertia come from the configs as now, so **GROG (heavy) really shoves BANZ (light)**.
+- **Impact reading:** `VehicleImpacts` collects every contact per physics tick. From the impulse it computes the
+  impact energy and sorts it: `Scrape` (sliding contact), `Bump`, `Crash`, `Severe`. Each class drives sound,
+  effects, damage and injury.
+
+### 6B.2 Multiplayer collisions that are real
+- **The remote copy becomes a solid, moving obstacle during contact:** while two vehicles touch (and for 0.5 s after),
+  the remote copy stops being pulled and is driven as a kinematic body on the owner's predicted path, so your own
+  truck hits something heavy and moving, not a ghost being pulled away.
+- **Impulse exchange:** each owner sends the impulse its vehicle *gave* to the other ("I hit you with J at point P,
+  tick T"). The other owner applies it to its own vehicle, scaled by how much of it its local physics has not
+  already produced. Both trucks react on both machines with the correct mass ratio.
+- **Heavy, long contacts** (pushing a stuck truck with another, a winch-plus-push): the existing architecture rule
+  applies. Ownership of both vehicles moves to one peer while they are in contact, so a single physics scene solves
+  it (the same mechanism planned for the winch).
+- **Damage stays identical on every machine:** dents and detachments are driven by **`ImpactEvent`s** (vehicle,
+  part, local point, impulse, seed) sent reliably by the owner. Every game applies the same deterministic
+  deformation, so a dent looks the same for every player and is saved.
+
+### 6B.3 The fake soft body: dents you can see
+- **Deformation lattice per part:** each body panel (bonnet, doors, wings, bumpers, cab shell, bed sides) is
+  embedded in a coarse lattice (for example 6×4×4 control points). An impact pushes the lattice points near it along
+  the impulse direction with a smooth cosine fall-off; mesh vertices follow by trilinear interpolation. The result is
+  **smooth, believable dents** at any mesh resolution, cheaply.
+- **Depth:** from impact energy ÷ part stiffness (a bumper is stiff, a door skin soft, the chassis rails very stiff),
+  with a maximum crush per part (a bonnet can fold 40 cm, a door 15 cm), and **accumulating**: three small hits
+  make a big dent.
+- **Speed:** the deformation runs as a Burst job on the part's vertices (< 0.5 ms for a typical hit), then normals
+  are recomputed. LOD meshes are deformed through the same lattice, so dents survive distance.
+- **Collision shapes adapt only coarsely:** a crushed part's hull is scaled down along the crush direction (cheap). Mesh
+  colliders are never re-cooked per hit.
+- **Scratches and paint:** sliding contact paints a scratch mask in UV space (a render texture, like the mud masks),
+  which reveals the **primer and bare-metal layers the texture pipeline already makes** (§6). Fresh scrapes are
+  shiny and go dull and rusty over in-game days.
+- **Glass:** windscreens and windows crack in stages (a crack mask spreading from the impact point), then shatter
+  (shard particles and a hole). Ties to the rest: **wind noise and cold get into the cab** (warmth, §4.7), and rain
+  comes in.
+- **Lamps:** a broken lens goes dark (`VehicleElectrics`), a dangling lamp flickers.
+
+### 6B.4 Parts that break off
+Every hinged or bolted part has **health**. When it reaches zero:
+- **Doors:** the hinge is bent first, so the door won't close fully and swings and flops while driving
+  (`VehicleParts` hinge, already modelled). Then it detaches.
+- **Bonnet:** pops open and flaps, then tears off.
+- **Bumpers, mirrors, mudguards, steps, exhaust stack, wipers, the roof rack and the spare wheel:** come off as
+  **real rigidbodies** with their mesh and a convex collider, and stay in the world (a cap of about 40 loose parts per
+  map, the oldest removed first, never while in view).
+- **Cargo straps** snap on severe hits, so the load shifts or falls off (`VehicleCargo`), and you have to go back for it.
+
+### 6B.5 Mechanical damage (it changes the driving)
+| Hit where | Damage | You notice |
+|---|---|---|
+| Front | radiator leak | coolant temperature climbs (the cold-start coolant model), steam from the grille, then overheating and power loss |
+| A wheel / axle | bent steering or wheel | the truck **pulls to one side**, the steering wheel sits off-centre, a wobble at speed |
+| Underside / rocks | suspension damage | a sagging corner, less travel, a knock over bumps |
+| Side / rear | fuel tank puncture | a fuel trail and a falling gauge (a chance to leak dry far from a pump) |
+| Severe front | engine damage | less power, rough running, harder starting |
+| Any wheel hit hard | puncture or bead loss | a flat (the tyre hooks `StiffnessScale`/`RadiusScale` in `WheelSim`) |
+
+- **Repairs in the demo:** at the **depot workshop** for money (§4.3), fully. In the field, a few quick fixes:
+  - tape a radiator leak (slows it);
+  - fill coolant from a jerrycan or water bottle;
+  - tie a hanging door shut.
+
+  The full tools-and-repair system stays M6.
+- **Settings ▸ Gameplay ▸ Damage:** `Visual only` / `Normal` (default) / `Realistic` (more fragile, more mechanical).
+
+### 6B.6 Crash feel ("juice")
+- **Sound:** layered impact sounds by material and energy (thud, crunch, metal tear, glass, then debris rattling down),
+  a long metal screech for scrapes, and creaks from a damaged cab over bumps. Through FMOD, from CC0 libraries
+  (freesound.org CC0) and recordings.
+- **Effects:** sparks on metal scrapes (more at night, which looks great), dust and dirt bursts, glass shards, fluid
+  sprays (coolant steam, a fuel mist).
+- **The body takes it:**
+  - **Camera:** the first-person head is thrown by the impact (an impulse into the head-sway spring) with a brief
+    blur and ringing ears on severe hits.
+  - **Driver:** the physical body (§6A) is jolted against the seat, and the hands come off the wheel for a moment.
+  - **Vitals:** the heart rate spikes (§4.9).
+  - **Rumble:** the gamepad rumbles by impact energy.
+- **Injury (§4.8):** a severe crash can bruise, injure or knock the driver out. A **seatbelt** (a cab interaction:
+  buckle, unbuckle) greatly reduces that. Unbelted in a rollover means the body can be thrown around the cab (the
+  ragdoll stays inside the cab's colliders).
+- **Rollovers** get extra attention: roof crush, glass, the doors jamming (you climb out of the window), and a
+  winch or push from another vehicle to get it back on its wheels.
+
+### 6B.7 Ties to the rest
+- **Anomalies (§4.6):** a fresh dent in the roof in the morning that nobody made; handprints in the scratches.
+- **Rescue (§4.8):** a crash far from the clinic is the most natural way the rescue loop starts.
+- **Money (§4.3):** damage is the main way a careless crew pays.
+- **Results card (§4.2):** "damage taken" and "parts lost" are listed.
+
+### 6B.8 Implementation and checks
+- **Pure C#** (`Breaker.Vehicle.Damage`, EditMode tests): the lattice deformation (no NaNs, dent depth monotonic in
+  energy, maximum crush respected, deterministic from a seed), impact classification, part health and the mechanical
+  damage table.
+- **Unity side:** `VehicleImpacts` (contacts → events), `VehicleDeform` (Burst job, mesh update), `DetachablePart`,
+  `GlassDamage`, a scratch-mask render texture, and the `ImpactEvent` net message with save data.
+- **Visual check without Unity:** the same deformation code runs on the exported truck mesh in a dotnet tool, and
+  Blender renders before/after contact sheets, the same loop as for animation (§6A.6).
+- **Schedule:**
+
+| Week | Crashes and damage |
+|---|---|
+| 9 | Per-part collision hulls from the Blender exports, materials, `VehicleImpacts`, crash sounds and sparks, camera and body jolt |
+| 10 | Multiplayer: kinematic contact mode for remote copies, impulse exchange, `ImpactEvent`s |
+| 11 | Deformation lattice + Burst job, scratches, glass stages, detachable parts, hanging doors |
+| 12 | Mechanical damage, workshop repair, field fixes, seatbelt and crash injury, rollovers, tuning |
+
+---
+
 ## 7. Phase 6: Store page, playtest, launch (weeks 10–14)
 
 **Price (decided):** the **demo is free**; the full game is planned at **$5**.
@@ -1097,7 +1230,7 @@ Claude cannot open Unity, so quality is checked in four ways:
 
 ## 8. Schedule
 
-Character animation runs alongside these weeks as its own stream (see the table in §6A.7). The 2-hour story adds
+Character animation (§6A.7) and crashes and damage (§6B.8) run alongside these weeks as their own streams. The 2-hour story adds
 **weeks 13–14** for days 2 and 3: power-line and mast set pieces (poles, cable drum, transformer, generator, fallen
 tree), long-load handling, the vehicle-to-vehicle winch anchor and double pull, rain softening the tracks, the
 coverage switch, side jobs, the company photos, and their voice lines. Day 1 stays the first target, so the release
