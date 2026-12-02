@@ -88,7 +88,7 @@ namespace Breaker.Vehicle
                     Local = door != null ? door.AnchorLocal : transform.InverseTransformPoint(st.position + transform.right * (side * 0.85f) - transform.up * 0.35f),
                     State = () => Net.PeerIn(s) >= 0 ? "state.occupied" : door != null ? (door.IsOpen ? "state.open" : "state.closed") : null,
                     Usable = () => Net.PeerIn(s) < 0,
-                    PrimaryKey = seat == 0 ? "act.drive" : "act.ride", PrimaryHint = "F",
+                    PrimaryKey = seat == 0 ? "act.drive" : "act.ride", PrimaryHint = Controls.Use.Key,
                     Primary = () => { if (Player != null) Player.Enter(Net, s); },      // the door is worked by PlayerRig once the seat is really taken
                 };
                 if (door != null)
@@ -145,70 +145,70 @@ namespace Breaker.Vehicle
 
             InteractionPoint p = At(bones, "int.ignition", "steering_wheel", new Vector3(0.17f, -0.11f, 0.04f), null, Vector3.zero);
             p.State = () => vc != null && vc.Sim != null && vc.Sim.Engine.Running ? "state.running" : vc != null && vc.Ignition ? "state.on" : "state.off";
-            p.PrimaryKey = "act.key"; p.PrimaryHint = "I"; p.Primary = () => Ask(VehicleCommand.Ignition);
-            p.HoldKey = "act.start"; p.SecondaryHint = "T"; p.Hold = () => Ask(VehicleCommand.Starter);
+            p.PrimaryKey = "act.key"; p.PrimaryHint = Controls.Ignition.Key; p.Primary = () => Ask(VehicleCommand.Ignition);
+            p.HoldKey = "act.start"; p.SecondaryHint = Controls.Starter.Key; p.Hold = () => Ask(VehicleCommand.Starter);
             Points.Add(p);
 
             if (el != null)
             {
                 p = At(bones, "int.lights", "steering_wheel", new Vector3(-0.24f, -0.06f, 0.10f), null, Vector3.zero);
                 p.State = () => el.Lights == LightSwitch.Off ? "state.lights_off" : (int)el.Lights == 1 ? "state.lights_park" : "state.lights_low";
-                p.PrimaryKey = "act.next"; p.PrimaryHint = "K"; p.Primary = () => Ask(VehicleCommand.Lights);
-                p.SecondaryKey = "act.high_beam"; p.SecondaryHint = "J"; p.Secondary = () => Ask(VehicleCommand.HighBeam);
+                p.PrimaryKey = "act.next"; p.PrimaryHint = Controls.Lights.Key; p.Primary = () => Ask(VehicleCommand.Lights);
+                p.SecondaryKey = "act.high_beam"; p.SecondaryHint = Controls.HighBeam.Key; p.Secondary = () => Ask(VehicleCommand.HighBeam);
                 Points.Add(p);
 
                 p = At(bones, "int.turn", "stalk_turn", new Vector3(-0.05f, 0.02f, 0f), "steering_wheel", new Vector3(-0.21f, 0.05f, 0.02f));
                 p.State = () => el.Turn < 0 ? "state.left" : el.Turn > 0 ? "state.right" : "state.off";
-                p.PrimaryKey = "act.left"; p.PrimaryHint = "Z"; p.Primary = () => Ask(VehicleCommand.TurnLeft);
-                p.SecondaryKey = "act.right"; p.SecondaryHint = "X"; p.Secondary = () => Ask(VehicleCommand.TurnRight);
+                p.PrimaryKey = "act.left"; p.PrimaryHint = Controls.TurnLeft.Key; p.Primary = () => Ask(VehicleCommand.TurnLeft);
+                p.SecondaryKey = "act.right"; p.SecondaryHint = Controls.TurnRight.Key; p.Secondary = () => Ask(VehicleCommand.TurnRight);
                 Points.Add(p);
 
                 p = At(bones, "int.hazard", "steering_wheel", new Vector3(0.33f, 0.03f, 0.14f), null, Vector3.zero);
                 p.State = () => el.Hazard ? "state.on" : "state.off";
-                p.PrimaryKey = "act.toggle"; p.PrimaryHint = "B"; p.Primary = () => Ask(VehicleCommand.Hazard);
+                p.PrimaryKey = "act.toggle"; p.PrimaryHint = Controls.Hazard.Key; p.Primary = () => Ask(VehicleCommand.Hazard);
                 Points.Add(p);
 
                 p = At(bones, "int.dome", "steering_wheel", new Vector3(0.30f * lhd, 0.62f, -0.25f), null, Vector3.zero);
                 p.DriverOnly = true;
                 p.State = () => el.Dome ? "state.on" : "state.off";
-                p.PrimaryKey = "act.toggle"; p.PrimaryHint = "O"; p.Primary = () => Ask(VehicleCommand.Dome);
+                p.PrimaryKey = "act.toggle"; p.PrimaryHint = Controls.Dome.Key; p.Primary = () => Ask(VehicleCommand.Dome);
                 Points.Add(p);
             }
             if (cab != null)
             {
                 p = At(bones, "int.wipers", "stalk_wiper", new Vector3(0.05f, 0.02f, 0f), "steering_wheel", new Vector3(0.21f, 0.05f, 0.02f));
                 p.State = () => cab.Wipers ? "state.on" : "state.off";
-                p.PrimaryKey = "act.toggle"; p.PrimaryHint = "V"; p.Primary = () => Ask(VehicleCommand.Wipers);
+                p.PrimaryKey = "act.toggle"; p.PrimaryHint = Controls.Wipers.Key; p.Primary = () => Ask(VehicleCommand.Wipers);
                 Points.Add(p);
 
                 p = At(bones, "int.park", "handbrake", new Vector3(0f, 0.10f, 0f), "steering_wheel", new Vector3(0.42f, -0.35f, -0.25f));
                 p.State = () => cab.ParkBrake ? "state.applied" : "state.released";
-                p.PrimaryKey = "act.toggle"; p.PrimaryHint = "SPACE"; p.Primary = () => Ask(VehicleCommand.ParkBrake);
+                p.PrimaryKey = "act.toggle"; p.PrimaryHint = Controls.ParkBrake.Key; p.Primary = () => Ask(VehicleCommand.ParkBrake);
                 Points.Add(p);
             }
 
             p = At(bones, "int.gear", "gear_lever", new Vector3(0f, 0.38f, 0f), "steering_wheel", new Vector3(0.40f, -0.25f, 0f));
             p.State = () => Driver == null ? null : Driver.Mode == DrivingMode.Automatic ? "mode.auto" : Driver.Mode == DrivingMode.Assisted ? "mode.assisted" : "mode.manual";
-            p.PrimaryKey = "act.up"; p.PrimaryHint = "E"; p.Primary = () => Ask(VehicleCommand.ShiftUp);
-            p.SecondaryKey = "act.down"; p.SecondaryHint = "Q"; p.Secondary = () => Ask(VehicleCommand.ShiftDown);
+            p.PrimaryKey = "act.up"; p.PrimaryHint = Controls.ShiftUp.Key; p.Primary = () => Ask(VehicleCommand.ShiftUp);
+            p.SecondaryKey = "act.down"; p.SecondaryHint = Controls.ShiftDown.Key; p.Secondary = () => Ask(VehicleCommand.ShiftDown);
             Points.Add(p);
 
             p = At(bones, "int.mode", "gear_lever", new Vector3(-0.14f, 0.22f, 0.10f), "steering_wheel", new Vector3(0.28f, -0.28f, 0.08f));
             p.State = () => Driver == null ? null : Driver.Mode == DrivingMode.Automatic ? "mode.auto" : Driver.Mode == DrivingMode.Assisted ? "mode.assisted" : "mode.manual";
-            p.PrimaryKey = "act.next"; p.PrimaryHint = "C"; p.Primary = () => Ask(VehicleCommand.DrivingMode);
+            p.PrimaryKey = "act.next"; p.PrimaryHint = Controls.Mode.Key; p.Primary = () => Ask(VehicleCommand.DrivingMode);
             Points.Add(p);
 
             p = At(bones, "int.transfer", "transfer_lever", new Vector3(0f, 0.28f, 0f), "gear_lever", new Vector3(0.16f, 0.24f, -0.10f));
             p.State = () => vc == null ? null : vc.DiffLock ? "state.locked" : vc.Transfer == TransferMode.FourLow ? "state.low" : "state.high";
-            p.PrimaryKey = "act.range"; p.PrimaryHint = "1 / 3"; p.Primary = () => Ask(VehicleCommand.Range);
-            p.SecondaryKey = "act.diff"; p.SecondaryHint = "L"; p.Secondary = () => Ask(VehicleCommand.DiffLock);
+            p.PrimaryKey = "act.range"; p.PrimaryHint = Controls.RangeHigh.Key + " / " + Controls.RangeLow.Key; p.Primary = () => Ask(VehicleCommand.Range);
+            p.SecondaryKey = "act.diff"; p.SecondaryHint = Controls.DiffLock.Key; p.Secondary = () => Ask(VehicleCommand.DiffLock);
             Points.Add(p);
 
             if (Net.Ctis != null)
             {
                 p = At(bones, "int.ctis", "steering_wheel", new Vector3(0.46f, -0.04f, 0.14f), null, Vector3.zero);
-                p.PrimaryKey = "act.more_air"; p.PrimaryHint = "H"; p.Primary = () => Ask(VehicleCommand.CtisMore);
-                p.SecondaryKey = "act.less_air"; p.SecondaryHint = "G"; p.Secondary = () => Ask(VehicleCommand.CtisLess);
+                p.PrimaryKey = "act.more_air"; p.PrimaryHint = Controls.MoreAir.Key; p.Primary = () => Ask(VehicleCommand.CtisMore);
+                p.SecondaryKey = "act.less_air"; p.SecondaryHint = Controls.LessAir.Key; p.Secondary = () => Ask(VehicleCommand.CtisLess);
                 Points.Add(p);
             }
 
@@ -225,7 +225,7 @@ namespace Breaker.Vehicle
                     Interior = true,
                     State = () => Net.Vehicle != null && Mathf.Abs(Net.Vehicle.ForwardSpeed) > 0.5f ? "state.moving" : null,
                     Usable = () => Mine && Player.CurrentSeat == s && (Net.Vehicle == null || Mathf.Abs(Net.Vehicle.ForwardSpeed) <= 0.5f),
-                    PrimaryKey = "act.get_out", PrimaryHint = "F", Primary = () => { if (Mine && Player.CurrentSeat == s) Player.Leave(); },
+                    PrimaryKey = "act.get_out", PrimaryHint = Controls.Use.Key, Primary = () => { if (Mine && Player.CurrentSeat == s) Player.Leave(); },
                 });
             }
         }

@@ -24,7 +24,8 @@ namespace Breaker.Vehicle
             ["menu.maps"] = "CHOOSE A MAP", ["menu.no_maps"] = "NO MAPS ARE BUILT IN. BUILD ONE FROM BREAKER > MAPS.",
             ["menu.loading"] = "LOADING", ["menu.load_failed"] = "THAT MAP COULD NOT BE LOADED",
             ["menu.not_started"] = "NOT STARTED", ["menu.runs"] = "RUNS", ["menu.paid"] = "PAID", ["menu.test_ground"] = "TEST GROUND",
-            ["menu.paused"] = "PAUSED", ["menu.recover"] = "RECOVER VEHICLE", ["menu.resume"] = "RESUME", ["menu.main_menu"] = "MAIN MENU", ["menu.online"] = "THE GAME GOES ON: YOU ARE PLAYING WITH SOMEONE",
+            ["menu.paused"] = "PAUSED", ["set.controls"] = "CONTROLS", ["set.controls.how"] = "CHOOSE A CONTROL, THEN PRESS ITS NEW KEY. ESC LEAVES IT AS IT IS.",
+            ["set.controls.next"] = "NEXT PAGE", ["set.controls.reset"] = "ALL BACK TO DEFAULT", ["menu.recover"] = "RECOVER VEHICLE", ["menu.resume"] = "RESUME", ["menu.main_menu"] = "MAIN MENU", ["menu.online"] = "THE GAME GOES ON: YOU ARE PLAYING WITH SOMEONE",
             ["menu.hint"] = "UP / DOWN  SELECT      LEFT / RIGHT  CHANGE      ENTER  CHOOSE      ESC  BACK",
             ["set.volume"] = "MASTER VOLUME", ["set.quality"] = "GRAPHICS", ["set.fullscreen"] = "FULL SCREEN", ["set.vsync"] = "VSYNC",
             ["set.mouse"] = "MOUSE SENSITIVITY", ["set.fov"] = "FIELD OF VIEW", ["set.text"] = "TEXT SIZE", ["set.contrast"] = "HIGH CONTRAST",
@@ -120,7 +121,7 @@ namespace Breaker.Vehicle
         /// The settings screen. Every change is put into effect and saved at once. <paramref name="lookChanged"/> is
         /// called when text size or contrast changes, because the menu itself then has to be drawn again.
         /// </summary>
-        public static MenuScreen Settings(Action back, Action lookChanged)
+        public static MenuScreen Settings(Action back, Action lookChanged, Action controls = null)
         {
             var s = new MenuScreen(T("menu.settings"), null) { Back = back };
             void Done() { GameSettings.Apply(); GameSettings.Save(); }
@@ -150,7 +151,33 @@ namespace Breaker.Vehicle
             s.AddValue(T("set.motion"), () => OnOff(UiTheme.ReducedMotion),
                 d => { UiTheme.ReducedMotion = !UiTheme.ReducedMotion; PlayerPrefs.Save(); });
 
+            if (controls != null) s.Add(T("set.controls"), controls);
             s.Add(T("menu.back"), back);
+            s.Select(0);
+            return s;
+        }
+
+        /// <summary>
+        /// One page of Settings > Controls: every control of a group with the key it is on. Choosing a row waits
+        /// for the new key (Escape leaves it). <paramref name="page"/> shows another page; the last row but one
+        /// puts every control back as shipped.
+        /// </summary>
+        public static MenuScreen ControlsPage(int page, Action back, Action<int> showPage)
+        {
+            string[] groups = Controls.Groups;
+            page = ((page % groups.Length) + groups.Length) % groups.Length;
+            MenuScreen s = null;
+            s = new MenuScreen(T("set.controls") + "  ·  " + groups[page], T("set.controls.how")) { Back = back };
+            foreach (Controls.Control c in Controls.In(groups[page]))
+            {
+                Controls.Control control = c;
+                MenuRow row = s.Add(control.Label, () => { Controls.Rebind(control, () => s.Refresh()); s.Refresh(); });
+                row.Read = () => control.Key;
+            }
+            s.Add(T("set.controls.next"), () => showPage(page + 1), $"{page + 1} / {groups.Length}");
+            s.Add(T("set.controls.reset"), () => { Controls.Reset(); s.Refresh(); });
+            s.Add(T("menu.back"), back);
+            s.Refresh();
             s.Select(0);
             return s;
         }
@@ -262,6 +289,12 @@ namespace Breaker.Vehicle
             return item;
         }
 
+        /// <summary>Draw every row again (something the rows show has changed under them).</summary>
+        public void Refresh()
+        {
+            for (int i = 0; i < Items.Count; i++) Draw(i);
+        }
+
         public void Select(int index)
         {
             if (Items.Count == 0) { Selected = -1; return; }
@@ -323,7 +356,7 @@ namespace Breaker.Vehicle
 
         public void Step(MenuScreen screen)
         {
-            if (screen == null) return;
+            if (screen == null || Controls.Rebinding != null) return;       // the next key belongs to the control being set
             Keyboard kb = Keyboard.current;
             Gamepad gp = Gamepad.current;
 

@@ -127,33 +127,34 @@ namespace Breaker.Vehicle
 
             if (kb != null)
             {
-                kThrottle = kb.wKey.isPressed || kb.upArrowKey.isPressed ? 1f : 0f;
-                kBrake = kb.sKey.isPressed || kb.downArrowKey.isPressed ? 1f : 0f;
-                kSteer = (kb.dKey.isPressed || kb.rightArrowKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed || kb.leftArrowKey.isPressed ? 1f : 0f);
-                kClutch = kb.leftShiftKey.isPressed ? 1f : 0f;
+                // Every key is a control the player can move (Settings > Controls): see Controls.
+                kThrottle = Controls.Throttle.Down ? 1f : 0f;
+                kBrake = Controls.Brake.Down ? 1f : 0f;
+                kSteer = (Controls.SteerRight.Down ? 1f : 0f) - (Controls.SteerLeft.Down ? 1f : 0f);
+                kClutch = Controls.Clutch.Down ? 1f : 0f;
 
-                input.Starter = kb.tKey.isPressed;
-                if (kb.eKey.wasPressedThisFrame) input.ShiftUp++;
-                if (kb.qKey.wasPressedThisFrame) input.ShiftDown++;
-                input.ToggleIgnition = kb.iKey.wasPressedThisFrame;
-                input.ToggleDiffLock = kb.lKey.wasPressedThisFrame;
-                if (kb.cKey.wasPressedThisFrame) { Mode = (DrivingMode)(((int)Mode + 1) % 3); ModeStamp++; }
-                if (kb.digit1Key.wasPressedThisFrame) input.SelectTransfer = (int)TransferMode.TwoHigh;     // high range
-                if (kb.digit3Key.wasPressedThisFrame) input.SelectTransfer = (int)TransferMode.FourLow;     // low range (only when stopped)
+                input.Starter = Controls.Starter.Down;
+                if (Controls.ShiftUp.Pressed) input.ShiftUp++;
+                if (Controls.ShiftDown.Pressed) input.ShiftDown++;
+                input.ToggleIgnition = Controls.Ignition.Pressed;
+                input.ToggleDiffLock = Controls.DiffLock.Pressed;
+                if (Controls.Mode.Pressed) { Mode = (DrivingMode)(((int)Mode + 1) % 3); ModeStamp++; }
+                if (Controls.RangeHigh.Pressed) input.SelectTransfer = (int)TransferMode.TwoHigh;     // high range
+                if (Controls.RangeLow.Pressed) input.SelectTransfer = (int)TransferMode.FourLow;     // low range (only when stopped)
                 // Developer builds only: players recover a truck from the pause menu, and pay for it (VehicleRecovery).
                 if (BreakerBuild.Dev && kb.backspaceKey.wasPressedThisFrame) _vehicle.ResetVehicle(true);
                 if (BreakerBuild.Dev && kb.f5Key.wasPressedThisFrame) _vehicle.ResetVehicle(false);
                 if (Ctis != null)
                 {
-                    if (kb.commaKey.wasPressedThisFrame || kb.gKey.wasPressedThisFrame || kb.pageDownKey.wasPressedThisFrame) Ctis.StepMode(-1);    // less air
-                    if (kb.periodKey.wasPressedThisFrame || kb.hKey.wasPressedThisFrame || kb.pageUpKey.wasPressedThisFrame) Ctis.StepMode(1);    // more air
+                    if (Controls.LessAir.Pressed) Ctis.StepMode(-1);    // less air
+                    if (Controls.MoreAir.Pressed) Ctis.StepMode(1);    // more air
                 }
 
                 if (Cabin != null)
                 {
                     // Parking-brake handle: a tap throws it over (on or off); holding it pulls it back gradually for a
                     // gentle stop on the spring brakes, and it springs forward again when let go short of the latch.
-                    if (kb.spaceKey.isPressed)
+                    if (Controls.ParkBrake.Down)
                     {
                         _spaceHeld += dt;
                         if (_spaceHeld > 0.22f && !Cabin.ParkBrake)
@@ -170,19 +171,19 @@ namespace Breaker.Vehicle
                         _spaceMetering = false;
                         Cabin.ParkHold = 0f;
                     }
-                    if (kb.vKey.wasPressedThisFrame) Cabin.Wipers = !Cabin.Wipers;
+                    if (Controls.Wipers.Pressed) Cabin.Wipers = !Cabin.Wipers;
                 }
                 if (Electrics != null)
                 {
-                    if (kb.kKey.wasPressedThisFrame) Electrics.Lights = (LightSwitch)(((int)Electrics.Lights + 1) % 3);
-                    if (kb.jKey.wasPressedThisFrame) Electrics.HighBeam = !Electrics.HighBeam;
-                    if (kb.nKey.wasPressedThisFrame) Electrics.Fog = !Electrics.Fog;
-                    if (kb.mKey.wasPressedThisFrame) Electrics.DriveLamps = !Electrics.DriveLamps;
-                    if (kb.oKey.wasPressedThisFrame) Electrics.Dome = !Electrics.Dome;
-                    if (kb.pKey.wasPressedThisFrame) Electrics.Search = !Electrics.Search;
-                    if (kb.bKey.wasPressedThisFrame) Electrics.Hazard = !Electrics.Hazard;
-                    if (kb.zKey.wasPressedThisFrame) Electrics.Turn = Electrics.Turn < 0 ? 0 : -1;
-                    if (kb.xKey.wasPressedThisFrame) Electrics.Turn = Electrics.Turn > 0 ? 0 : 1;
+                    if (Controls.Lights.Pressed) Electrics.Lights = (LightSwitch)(((int)Electrics.Lights + 1) % 3);
+                    if (Controls.HighBeam.Pressed) Electrics.HighBeam = !Electrics.HighBeam;
+                    if (Controls.Fog.Pressed) Electrics.Fog = !Electrics.Fog;
+                    if (Controls.DriveLamps.Pressed) Electrics.DriveLamps = !Electrics.DriveLamps;
+                    if (Controls.Dome.Pressed) Electrics.Dome = !Electrics.Dome;
+                    if (Controls.Search.Pressed) Electrics.Search = !Electrics.Search;
+                    if (Controls.Hazard.Pressed) Electrics.Hazard = !Electrics.Hazard;
+                    if (Controls.TurnLeft.Pressed) Electrics.Turn = Electrics.Turn < 0 ? 0 : -1;
+                    if (Controls.TurnRight.Pressed) Electrics.Turn = Electrics.Turn > 0 ? 0 : 1;
                 }
             }
 

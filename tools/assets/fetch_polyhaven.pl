@@ -49,7 +49,8 @@ sub get {
 my @credits;
 for my $id (@textures) {
     my $j = api($id);
-    for my $map (qw(Diffuse nor_gl arm)) {
+    # Displacement is the height of the surface: the terrain blends its layers by it (gravel in the cracks of rock, mud in the low spots).
+    for my $map (qw(Diffuse nor_gl arm Displacement)) {
         my $f = $j->{$map}{'1k'}{jpg} or next;
         (my $name = $f->{url}) =~ s{.*/}{};
         get($f->{url}, "$root/Textures/$id/$name");

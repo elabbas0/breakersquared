@@ -316,13 +316,13 @@ namespace Breaker.Vehicle
 
             if (Winch != null && kb != null)
             {
-                if (kb.rKey.wasPressedThisFrame)
+                if (Controls.WinchHook.Pressed)
                 {
                     bool was = Winch.Hooked;
                     bool now = Winch.Toggle();
                     Say(now ? "WINCH ON" : was ? "WINCH OFF" : "NOTHING TO HOOK", 3f);
                 }
-                Winch.Wind = kb.uKey.isPressed ? 1f : kb.yKey.isPressed ? -1f : 0f;
+                Winch.Wind = Controls.WinchIn.Down ? 1f : Controls.WinchOut.Down ? -1f : 0f;
             }
 
             bool still = Mathf.Abs(v.ForwardSpeed) < 0.4f;
@@ -343,9 +343,9 @@ namespace Breaker.Vehicle
                     if (_offersFor != SiteHere || _offersTruck != v || _offers.Count == 0) { MakeOffers(SiteHere, TruckName); _offersFor = SiteHere; _offersTruck = v; }
                     if (kb != null)
                     {
-                        if (kb.digit4Key.wasPressedThisFrame) Choose(0);
-                        else if (kb.digit5Key.wasPressedThisFrame) Choose(1);
-                        else if (kb.digit6Key.wasPressedThisFrame) Choose(2);
+                        if (Controls.Load1.Pressed) Choose(0);
+                        else if (Controls.Load2.Pressed) Choose(1);
+                        else if (Controls.Load3.Pressed) Choose(2);
                     }
                 }
                 else if (_offers.Count > 0) { _offers.Clear(); _offersFor = -1; }

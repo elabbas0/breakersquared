@@ -59,13 +59,20 @@ namespace Breaker.EditorTools
         /// <summary>HDRP's mask map (metal, occlusion, detail, smoothness) from Poly Haven's packed occlusion/roughness/metal.</summary>
         private static Texture2D MaskFromArm(string id)
         {
-            string outPath = $"{NatureDir}/Textures/{id}_mask.png";
+            // With the photograph of the surface height (displacement) to hand, it goes in the blue channel, where the
+            // terrain reads it to blend layers by height. A mask made before that was fetched is left alone and a new one written beside it.
+            string dispPath = $"{PhDir}/Textures/{id}/{id}_disp_1k.jpg";
+            bool tall = File.Exists(dispPath);
+            string outPath = $"{NatureDir}/Textures/{id}_{(tall ? "maskh" : "mask")}.png";
             if (File.Exists(outPath)) return AssetDatabase.LoadAssetAtPath<Texture2D>(outPath);
             Texture2D arm = Decode($"{PhDir}/Textures/{id}/{id}_arm_1k.jpg");
             if (arm == null) return null;
             Color[] px = arm.GetPixels();
-            for (int i = 0; i < px.Length; i++) px[i] = new Color(px[i].b, px[i].r, 0.5f, 1f - px[i].g);
             int w = arm.width, h = arm.height;
+            Texture2D disp = tall ? Decode(dispPath) : null;
+            Color[] high = disp != null && disp.width == w && disp.height == h ? disp.GetPixels() : null;
+            for (int i = 0; i < px.Length; i++) px[i] = new Color(px[i].b, px[i].r, high != null ? high[i].r : 0.5f, 1f - px[i].g);
+            if (disp != null) Object.DestroyImmediate(disp);
             Object.DestroyImmediate(arm);
             return WritePng(outPath, px, w, h, false, false);
         }
@@ -642,6 +649,10 @@ namespace Breaker.EditorTools
             if (n.Terrain != null)
             {
                 n.Terrain.EnableKeyword("_TERRAIN_8_LAYERS");            // eight ground layers, not the four it draws by default
+                // Layers meet by height, not by cross-fade: where two overlap, the one standing higher shows.
+                n.Terrain.EnableKeyword("_TERRAIN_BLEND_HEIGHT");
+                n.Terrain.SetFloat("_EnableHeightBlend", 1f);
+                n.Terrain.SetFloat("_HeightTransition", 0.12f);
                 n.Terrain.enableInstancing = true;
                 EditorUtility.SetDirty(n.Terrain);
             }

@@ -225,7 +225,7 @@ namespace Breaker.Vehicle
                 row.RegisterCallback<PointerLeaveEvent>(_ => row.style.backgroundColor = UiTheme.PanelSoft);
                 row.RegisterCallback<ClickEvent>(_ => Game.Choose(index));
 
-                Label cap = MenuUi.Text((4 + i).ToString(), 12f, MenuUi.Dark, true);
+                Label cap = MenuUi.Text((i == 0 ? Controls.Load1 : i == 1 ? Controls.Load2 : Controls.Load3).Key, 12f, MenuUi.Dark, true);
                 cap.style.backgroundColor = UiTheme.Ink;
                 cap.style.paddingLeft = 7f; cap.style.paddingRight = 7f; cap.style.paddingTop = 3f; cap.style.paddingBottom = 3f;
                 cap.style.marginRight = 10f;
@@ -296,7 +296,7 @@ namespace Breaker.Vehicle
             {
                 _keysShown = keys;
                 _keys.Clear();
-                if (keys == "hooked") { _keys.Add(KeyWord("U", "IN")); _keys.Add(KeyWord("Y", "OUT")); _keys.Add(KeyWord("R", "OFF")); }
+                if (keys == "hooked") { _keys.Add(KeyWord(Controls.WinchIn.Key, "IN")); _keys.Add(KeyWord(Controls.WinchOut.Key, "OUT")); _keys.Add(KeyWord(Controls.WinchHook.Key, "OFF")); }
             }
             _keys.style.display = keys == "" ? DisplayStyle.None : DisplayStyle.Flex;
         }

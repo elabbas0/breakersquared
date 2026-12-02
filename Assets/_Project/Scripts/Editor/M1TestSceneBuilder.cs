@@ -1,3 +1,4 @@
+#if !BREAKER_DEMO   // the first test scene uses the developer overlay, which a demo build does not have
 using System.Collections.Generic;
 using System.IO;
 using Breaker.DebugTools;
@@ -655,3 +656,4 @@ namespace Breaker.EditorTools
         }
     }
 }
+#endif

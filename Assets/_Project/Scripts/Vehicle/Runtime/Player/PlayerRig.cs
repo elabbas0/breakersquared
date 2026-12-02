@@ -189,9 +189,9 @@ namespace Breaker.Vehicle
                 }
             }
             bool stopped = Seated && Current.Vehicle != null && Mathf.Abs(Current.Vehicle.ForwardSpeed) < 0.5f;
-            Prompt = Seated ? (stopped ? "F  get out" : "") : _candidate != null ? $"F  {(_candidateSeat == 0 ? "drive" : "ride in")} {_candidate.DisplayName}" : "";
+            Prompt = Seated ? (stopped ? $"{Breaker.Vehicle.Controls.Use.Key}  get out" : "") : _candidate != null ? $"{Breaker.Vehicle.Controls.Use.Key}  {(_candidateSeat == 0 ? "drive" : "ride in")} {_candidate.DisplayName}" : "";
 
-            bool use = (kb != null && kb.fKey.wasPressedThisFrame) || (gp != null && gp.buttonNorth.wasPressedThisFrame && !Driving);
+            bool use = (kb != null && Breaker.Vehicle.Controls.Use.Pressed) || (gp != null && gp.buttonNorth.wasPressedThisFrame && !Driving);
             if (use)
             {
                 if (Seated) Take(Current, CurrentSeat, false);
@@ -233,10 +233,10 @@ namespace Breaker.Vehicle
             bool run = false, jump = false;
             if (kb != null)
             {
-                move.x = (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
-                move.y = (kb.wKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed ? 1f : 0f);
-                run = kb.leftShiftKey.isPressed;
-                jump = kb.spaceKey.wasPressedThisFrame;
+                move.x = (Breaker.Vehicle.Controls.Right.Down ? 1f : 0f) - (Breaker.Vehicle.Controls.Left.Down ? 1f : 0f);
+                move.y = (Breaker.Vehicle.Controls.Forward.Down ? 1f : 0f) - (Breaker.Vehicle.Controls.Back.Down ? 1f : 0f);
+                run = Breaker.Vehicle.Controls.Run.Down;
+                jump = Breaker.Vehicle.Controls.Jump.Pressed;
             }
             if (gp != null)
             {

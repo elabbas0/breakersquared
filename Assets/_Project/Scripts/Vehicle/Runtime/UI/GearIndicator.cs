@@ -33,6 +33,8 @@ namespace Breaker.Vehicle
 
         private void Start()
         {
+            // Where the interface has its own gear read-out (BreakerHud), this older one drawn with IMGUI stands down.
+            if (FindFirstObjectByType<BreakerHud>() != null) { enabled = false; return; }
             _panel = RoundedRect(64, 14, new Color(0.035f, 0.037f, 0.04f, 0.78f));
             if (Vehicle != null && Vehicle.Sim != null)
             {

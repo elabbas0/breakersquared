@@ -33,7 +33,7 @@ namespace Breaker.Vehicle
 
         private void Update()
         {
-            Keyboard kb = Keyboard.current;
+            Keyboard kb = BreakerBuild.Dev ? Keyboard.current : null;       // scrubbing the clock is a developer tool
             if (kb != null)
             {
                 float dt = Time.unscaledDeltaTime;

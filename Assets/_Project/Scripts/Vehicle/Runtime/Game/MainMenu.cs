@@ -121,11 +121,16 @@ namespace Breaker.Vehicle
             Show(s);
         }
 
+        private void ShowControls(int page)
+        {
+            Show(MenuUi.ControlsPage(page, () => ShowSettings(0), ShowControls));
+        }
+
         private void ShowSettings(int selected)
         {
             MenuScreen s = null;
             // Text size and contrast change the menu itself: draw all of it again and come back to the same row.
-            s = MenuUi.Settings(ShowMain, () => { int at = s.Selected; Rebuild(); ShowSettings(at); });
+            s = MenuUi.Settings(ShowMain, () => { int at = s.Selected; Rebuild(); ShowSettings(at); }, () => ShowControls(0));
             s.Select(selected);
             Show(s);
         }

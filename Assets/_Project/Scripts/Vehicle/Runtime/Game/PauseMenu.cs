@@ -163,10 +163,15 @@ namespace Breaker.Vehicle
             Show(s);
         }
 
+        private void ShowControls(int page)
+        {
+            Show(MenuUi.ControlsPage(page, () => ShowSettings(0), ShowControls));
+        }
+
         private void ShowSettings(int selected)
         {
             MenuScreen s = null;
-            s = MenuUi.Settings(ShowPause, () => { int at = s.Selected; Rebuild(); ShowSettings(at); });
+            s = MenuUi.Settings(ShowPause, () => { int at = s.Selected; Rebuild(); ShowSettings(at); }, () => ShowControls(0));
             s.Select(selected);
             Show(s);
         }

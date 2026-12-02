@@ -347,7 +347,7 @@ namespace Breaker.Vehicle
             }
 
             bool menu = net != null && net.MenuOpen;
-            bool alt = kb != null && kb.leftAltKey.isPressed;
+            bool alt = kb != null && Controls.Point.Down;
             Player.FreeCursor = alt || menu;
             bool free = UnityEngine.Cursor.lockState != CursorLockMode.Locked;
             float w = _root.resolvedStyle.width, h = _root.resolvedStyle.height;
@@ -372,7 +372,9 @@ namespace Breaker.Vehicle
             }
             // The keys are named for a few seconds when you get in or out, then the screen is left alone.
             if (Player.Seated != _hintSeated || _hintUntil == 0f) { _hintSeated = Player.Seated; _hintUntil = Time.unscaledTime + 9f; }
-            _hint.text = menu || Player.Orbit || Time.unscaledTime > _hintUntil ? "" : UiStrings.Get(Player.Seated ? (BreakerBuild.Dev ? "hint.seat" : "hint.seat.play") : "hint.foot");
+            _hint.text = menu || Player.Orbit || Time.unscaledTime > _hintUntil ? "" : (Player.Seated
+                ? $"{Controls.Use.Key}  GET OUT      {Controls.Point.Key}  POINT      " + (BreakerBuild.Dev ? "TAB  LOOK FROM OUTSIDE" : "ESC  MENU")
+                : $"{Controls.Use.Key}  GET IN      {Controls.Point.Key}  POINT      {Controls.Read.Key}  READ");
             if (!UiTheme.ReducedMotion) _spin += dt * 70f;
             _overlay.MarkDirtyRepaint();
         }

@@ -66,7 +66,7 @@ namespace Breaker.Vehicle
             _prompt.style.position = Position.Absolute;
             _prompt.style.left = 0f; _prompt.style.right = 0f; _prompt.style.bottom = 120f;
             _prompt.style.alignItems = Align.Center;
-            _prompt.Add(JobHud.KeyWord("E", "READ"));
+            _prompt.Add(JobHud.KeyWord(Controls.Read.Key, "READ"));
             _layer.Add(_prompt);
 
             var holder = MenuUi.Fill(new VisualElement { pickingMode = PickingMode.Ignore });
@@ -138,7 +138,7 @@ namespace Breaker.Vehicle
             if (_open != null && (!_open.isActiveAndEnabled || (_open.transform.position - eye).magnitude > _open.Range * 1.7f)) _open = null;
 
             Keyboard kb = Keyboard.current;
-            if (kb != null && kb.eKey.wasPressedThisFrame)
+            if (kb != null && Controls.Read.Pressed)
             {
                 if (_open != null) _open = null;
                 else if (aimed != null)
