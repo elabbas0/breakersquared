@@ -28,3 +28,11 @@ from the side with the camera stood off (`unity.pl play`, `game orbit on …`, `
 - [x] Phone out: fingertips show at the left edge only, the thumb at the right, the screen clear.
 - [ ] Standing turn and walking backwards look right. (Not looked at in this pass.)
 - [ ] The other player's body seen walking. (Needs the two-machine test.)
+
+## 4. Skin
+
+The model's skin was pale with a sheen: under the hut lamp or a cold sky the hands in front of the eyes went
+white, like gloves. It is a weathered outdoor tone now, darker, redder and matt (`PlayerBody.Weather`).
+
+- [x] Hands holding the phone read as skin in daylight (seen 2026-12-02).
+- [x] Under the hut lamp they are tan, not white.

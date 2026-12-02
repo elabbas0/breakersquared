@@ -180,7 +180,7 @@ namespace Breaker.Vehicle
             foreach (Renderer r in _planRoot.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
             foreach (Animator a in _showRoot.GetComponentsInChildren<Animator>(true)) a.enabled = false;
             foreach (Animator a in _planRoot.GetComponentsInChildren<Animator>(true)) a.enabled = false;
-            foreach (SkinnedMeshRenderer smr in _showRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { smr.updateWhenOffscreen = true; _skins.Add(smr); }
+            foreach (SkinnedMeshRenderer smr in _showRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { smr.updateWhenOffscreen = true; _skins.Add(smr); Weather(smr); }
             _showRoot.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             _planRoot.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             _scale = _planRoot.lossyScale.y;
@@ -389,6 +389,30 @@ namespace Breaker.Vehicle
             Vector3 mid = root + dir * (la * cos) + side * (la * sin);
             upper.rotation = Quaternion.FromToRotation(lower.position - root, mid - root) * upper.rotation;
             lower.rotation = Quaternion.FromToRotation(end.position - lower.position, root + dir * dist - lower.position) * lower.rotation;
+        }
+
+        /// <summary>
+        /// Skin as it comes with the model is pale and has a sheen: under a lamp or a cold sky the hands in front of
+        /// the eyes went white, like gloves. A driver who works outdoors: darker, redder, and matt.
+        /// </summary>
+        private static void Weather(SkinnedMeshRenderer smr)
+        {
+            Material[] mats = smr.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null) continue;
+                string n = mats[i].name.ToLowerInvariant();
+                bool skin = n.Contains("skin"), nail = n.Contains("nail");
+                if (!skin && !nail) continue;
+                var m = new Material(mats[i]) { name = mats[i].name, hideFlags = HideFlags.HideAndDontSave };
+                Color c = (skin ? new Color(0.36f, 0.195f, 0.125f) : new Color(0.44f, 0.27f, 0.21f)).gamma;
+                m.SetColor("_BaseColor", c);
+                m.SetColor("_Color", c);
+                m.SetFloat("_Smoothness", skin ? 0.22f : 0.4f);
+                m.SetFloat("_Glossiness", skin ? 0.22f : 0.4f);
+                mats[i] = m;
+            }
+            smr.sharedMaterials = mats;
         }
 
         private static float Ease(float t) => t <= 0f ? 0f : t >= 1f ? 1f : t * t * (3f - 2f * t);
