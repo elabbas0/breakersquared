@@ -4,7 +4,7 @@ Target: a **30–45 minute free demo** of the 3 km Lake Country map, playable **
 and plays like a small finished game rather than a test ground. It ships on itch.io first, then Game Jolt and IndieDB,
 and later a Steam page with a demo (Next Fest).
 
-Estimated effort for a solo developer: **10–12 weeks**, in the phases below. Phases 3 and 4 (art) can overlap with
+Estimated effort for a solo developer: **10–12 weeks** (character animation, §6A, runs as a parallel stream written by Claude), in the phases below. Phases 3 and 4 (art) can overlap with
 phases 1 and 2 (code).
 
 ---
@@ -489,6 +489,149 @@ reference the scripted bake has to match for GROG and BANZ.
 
 ---
 
+## 6A. Character animation: fluid, physical, and made entirely in code (weeks 2–10, parallel stream)
+
+**Requirement:** a full ragdoll character whose every motion (walking, sitting, sipping tea, climbing into a cab,
+falling) is fluid and believable, **authored entirely by Claude**: no hand-keyed animation, no mocap session, no
+artist.
+
+### 6A.1 What exists (`PlayerBody`)
+Nothing is played back. Every frame a pose is planned on an invisible copy of the skeleton (hips, planted feet, IK
+legs and arms, a spine that leans into the walk). The visible skeleton follows: hips and legs exactly, while spine,
+chest, head and arms are rigidbodies on `ConfigurableJoint`s with muscles pulling toward the plan. A hard hit lets
+every muscle go and the body becomes a ragdoll, which stands up again when it comes to rest. There is a climb
+in/out, hands on the wheel (`WheelHands`), and a remote copy for the other player.
+
+That architecture is right. It is the standard **active-ragdoll** shape (a kinematic target plus physical
+followers). What it lacks is **target motion that is rich enough**, **legs that can be physical too**, and **a way to
+check quality without a human watching**.
+
+### 6A.2 Architecture: three layers
+
+```
+ 1. MOTION SOURCES (what the body wants to do)        — authored as code + data by Claude
+    · Locomotion generator (walk/jog/turn/start/stop/slope/stairs/slip), procedural
+    · Action clips in effector space (sit, sip, pour, take keys, phone, door, climb, hammer…), keyframed as data
+    · Base mocap layer (optional, CC0/free CMU BVH, retargeted by script): natural walk and idle micro-motion
+    · Additive layers: breathing, weight shifts, shiver, look-at with eye/head lead, hand grasp
+ 2. POSE SOLVER (one target pose per frame)            — pure C#, testable outside Unity
+    · Blend tree / layer stack → effector targets → full-body IK (FABRIK + two-bone analytic for limbs,
+      spine as a chain with stiffness), joint limits, foot/hand contact constraints
+ 3. PHYSICAL BODY (what is drawn)                      — Unity physics
+    · Full-body active ragdoll: every major bone a body on a joint, PD "muscles" tracking the target
+    · Balance controller keeps legs physical but standing; per-limb stiffness profiles per action
+    · Contacts: hands and feet pinned by joints while holding or standing; held objects jointed to the hand
+```
+
+**Pure C# core.** Locomotion, action evaluation, IK and the stiffness schedule go into a new engine-free assembly,
+`Breaker.Character.Motion` (like `Vehicle.Sim`). It takes a skeleton description plus inputs and produces a pose.
+That makes it testable with `dotnet test` and renderable outside Unity (§6A.6).
+
+### 6A.3 Making motion that looks real, without a human animator
+Claude authors motion the way a technical animator would write it, using known principles turned into code:
+
+- **Effector-space keyframes, not joint angles.** Clips are short JSON/ScriptableObject tracks of *where the hand,
+  feet, hips and head go* relative to **anchors** (the mug handle, the kettle, the hook, the door grab handle, the
+  bench, the steering wheel). IK fills in the joints. This retargets automatically to any seat, mug or truck, and it
+  is how a reasoning author can place motion precisely ("hand 4 cm under the handle, wrist rolled 70°").
+- **Natural trajectories:** minimum-jerk curves for reaches (how human arms actually move), arcs instead of straight
+  lines, ease-in/out from critically damped springs, never linear interpolation.
+- **The 12 animation principles as rules in code:**
+  - anticipation: a small counter-move before a reach or step;
+  - follow-through and overlap: the physics layer gives it for free (arms and head lag and settle);
+  - secondary motion: jacket hem, cap, phone strap;
+  - slow-in and slow-out;
+  - timing from real durations (a sip ≈ 2.2 s, sitting down ≈ 1.4 s).
+- **Locomotion from biomechanics, not loops:**
+  - cadence and stride length from speed (human gait data);
+  - the pelvis bobs 4–5 cm, tilts and rotates per step;
+  - counter-rotation of the shoulders with arm swing at the opposite phase;
+  - heel strike → foot flat → toe-off with toe roll;
+  - foot placement predicted from velocity and terrain, then planted with no sliding;
+  - lean into acceleration and slopes;
+  - turn-in-place with a pivot foot;
+  - starts and stops that take 1–2 steps to settle;
+  - short, flat-footed steps on ice and mud with arms out for balance.
+- **Life in stillness (the hut needs this most):** breathing in the chest and shoulders, a weight shift every
+  4–9 s, idle hand fidgets around the mug, head and eye look-at that picks interesting targets (the other player, the
+  window, the ringing phone) with saccades and the eyes leading the head, plus blinks once the face has eyelids
+  (§6A.5).
+- **Optional mocap base layer:** the **CMU Graphics Lab Motion Capture Database** (free for any use, including
+  commercial) has walks, idles, sitting and drinking. A Blender script (`tools/blender/driver/retarget_bvh.py`)
+  retargets chosen BVH files to the driver skeleton and bakes them to the same effector format. They are used as a
+  *base* that the procedural layers sit on, which instantly adds human irregularity. Claude chooses the takes,
+  writes the retarget and cleans up contacts; no human work. (Decision §9 #8.)
+
+### 6A.4 Full-body active ragdoll
+- **All 15 major bones physical** (today only 7): legs, feet and pelvis join the spine and arms. The planned hips
+  and feet stay as **targets plus contact joints** while a foot is planted, so feet still never slide. Once
+  something pushes harder than the contact can hold, the body really stumbles.
+- **Balance controller:** keep the centre of mass over the support polygon by adjusting hip and ankle targets, and
+  take a recovery step when it drifts out (the simple, robust SIMBICON-style strategy). Small pushes such as a truck
+  door, the other player bumping into you or a gust become a sway or a step, not a fall.
+- **Stiffness profiles per action:** sitting with tea gives a loose spine, stiff arm holding the mug and soft legs.
+  Walking on ice gives stiff legs and loose arms. Climbing gives stiff grips. Knocked down sets every profile to
+  zero for full ragdoll, then the **get-up** chooses face-up or face-down, blends from the ragdoll pose to the get-up
+  target, and ramps the muscles back up.
+- **Holding things:** the mug, kettle, phone, keys, stake, mallet and winch hook are jointed to the hand (fixed
+  joint with a break force). Fingers close procedurally until they touch the object's collider, so the grip fits any
+  object.
+- **Engine:** evaluate `ArticulationBody` (reduced coordinates, much stiffer and more stable drives for ragdolls)
+  against the current `ConfigurableJoint` setup with a benchmark scene in week 2, and pick the stabler one. It stays
+  on the 100 Hz physics tick.
+- **Multiplayer:** remote bodies run the *same* motion sources from replicated intents (action id + anchor id +
+  start time, the locomotion inputs), so they look identical at low bandwidth. Only while ragdolled is the full pose
+  sent (hips + 14 compressed bone rotations at 20 Hz).
+
+### 6A.5 The animation list for the demo
+
+| Where | Motions |
+|---|---|
+| **Hut** | sit down / stand up from the bench; hold mug (idle); **sip**; blow on hot tea; put down / pick up; walk to the stove; **refill from the kettle** (two hands: lift, pour with steam, set back); **clink mugs**; warm hands at the stove; look at the photos and map; take keys from the hook; door open with shoulder against the wind |
+| **Phone** | take out of jacket pocket; look at the screen; thumb key presses (synced to UI input); raise to ear; talking gestures with the free hand; put away; one-handed phone while seated at the wheel |
+| **Outside** | walk / jog / turn / start / stop on slopes, frost and mud; slip and catch; stumble; full fall and get-up; breath puffs timed with breathing; shiver and rub hands when standing still in the cold; fob press with the arm half-raised toward the truck |
+| **Vehicle** | open door; climb in with grab handle and steps (rework of the current climb); sit and settle; hands on wheel (`WheelHands`), gear lever, parking brake lever, switches reached by IK; look over shoulder when reversing; climb out and close door |
+| **Work** | carry a stake on the shoulder; **drive it in with a mallet** (physical swings, the stake sinks per hit); pull the winch cable; hook it to an anchor; signal a driver (wave, "come on" beckon) |
+| **Co-op** | wave hello on arrival at the hut; nod; point; head and mouth movement while talking on voice (jaw bone driven by microphone amplitude) |
+
+The driver model gets three additions in `build_driver.py`: a **jaw bone**, **eyelid** shape keys, and **finger
+colliders** in the skeleton contract. `check_driver.py` is updated to assert them.
+
+### 6A.6 How Claude checks quality without playing the game
+Claude cannot open Unity, so quality is checked in four ways:
+1. **Numbers in EditMode tests (pure C#):**
+   - foot sliding < 1 cm per step;
+   - no joint-limit violations;
+   - jerk below a threshold (no pops);
+   - centre of mass inside the support polygon when standing;
+   - hand reaches its anchor within 1 cm at the contact frame;
+   - no self-penetration between limb capsules;
+   - gait cadence and stride within human ranges for each speed.
+2. **Rendered filmstrips:** a dotnet tool runs the motion core and writes pose sequences (`.json`).
+   `render_driver.py` gains `--motion file.json`, which poses the driver in Blender and renders a **contact sheet**
+   (12–24 frames side by side, front and side view) plus a short MP4. Claude reviews the images directly and
+   iterates, the same loop as for the truck models.
+3. **Physics checks in the Unity CI job** (PlayMode tests once the licence secret is set): drop the body, push it,
+   sit it down, and assert that it settles, gets up and does not jitter (bone velocity RMS below a threshold after
+   1 s).
+4. **Your eyes, once per milestone:** a 2-minute screen recording of a fixed checklist route (hut → tea → phone →
+   keys → truck → walk on ice → fall). Notes on anything that "looks wrong" go back to Claude as tuning input.
+
+### 6A.7 Order of work
+| Week | Animation |
+|---|---|
+| 2 | `Breaker.Character.Motion` assembly, skeleton description, IK solver, tests; filmstrip renderer; ArticulationBody vs ConfigurableJoint benchmark |
+| 3 | Locomotion generator v2 (biomechanical gait, starts/stops/turns, slopes); balance controller; full-body physical legs |
+| 4 | Hut set: sit/stand, hold, sip, put down, refill, clink, idle life (breathing, weight shift, look-at) |
+| 5 | Phone set; keys and fob; held-object joints and procedural finger grip |
+| 6 | Vehicle set: door, climb in/out rework, levers and switches by IK, look-over-shoulder |
+| 7 | Outside set: cold idle (shiver, rub hands, breath timing), ice/mud gait, slip/stumble/fall, get-up |
+| 8 | Work set: stake + mallet, winch cable, signalling; jaw/eyelids/talking |
+| 9 | Network intent sync for remote bodies; ragdoll pose replication |
+| 10 | Polish pass from your recordings; performance (4 bodies ≤ 0.6 ms physics on the target PC) |
+
+---
+
 ## 7. Phase 6: Store page, playtest, launch (weeks 10–12)
 
 - **Closed playtest** (5–10 people, itch restricted page or Steam Playtest): watch where they get stuck in stage 1
@@ -504,6 +647,8 @@ reference the scripted bake has to match for GROG and BANZ.
 ---
 
 ## 8. Schedule
+
+Character animation runs alongside these weeks as its own stream (see the table in §6A.7).
 
 | Week | Code | Art / content |
 |---|---|---|
@@ -531,3 +676,5 @@ reference the scripted bake has to match for GROG and BANZ.
 6. **Voice:** record friends, hire a voice actor (≈ $100–300), or start with subtitles and placeholder sound only?
 7. **Face-to-face voice:** allow normal voice chat within a few metres (in the hut and when standing together), or
    keep the original rule of no proximity voice, so the phone (and later the walkie-talkie) is the only voice?
+8. **Mocap base layer:** may the animation stream use the free CMU motion-capture database as a base under the
+   procedural motion (retargeted and cleaned by script), or must every motion be generated purely from code?
