@@ -54,6 +54,7 @@ namespace Breaker.EditorTools
                     "The map " + name + " is already built.\n\nBuilding it again replaces the scene and everything generated for it. Anything placed or changed by hand in that scene is lost.", "Rebuild it", "Keep it")) return false;
             if (ask && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
             MapName = name;
+            PhoneAssets.Ensure();
             MapSeed = seed;
             Country = MapBiome.Taiga;
             EnsureFolder(Root + "/Generated");

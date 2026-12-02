@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using Breaker.Net;
 using UnityEngine;
-using UnityEngine.UIElements;
 
 namespace Breaker.Vehicle
 {
@@ -92,10 +91,12 @@ namespace Breaker.Vehicle
     }
 
     /// <summary>
-    /// The driver's mobile: an old candybar handset with a small green screen. It rings when someone calls (the
-    /// phone key answers; the call is heard as subtitles until voices are recorded), it beeps twice for a text,
-    /// and taken out (the phone key) it shows the time, the signal, the last text and the notes: the list of what
-    /// there is to do today, ticked off as it gets done. A call or a text can only arrive with at least one bar.
+    /// The driver's mobile: an old candybar handset with a small green screen, a real thing in the hand
+    /// (<see cref="PhoneHandset"/>), never a panel on the HUD. It rings when someone calls and comes up to be
+    /// looked at (the phone key answers, and it goes to the ear; the call is heard as subtitles until voices are
+    /// recorded), it beeps twice for a text, and taken out (the phone key) it shows the time, the signal, the last
+    /// text and the list of what there is to do today, ticked off as it gets done. A call or a text can only
+    /// arrive with at least one bar.
     /// <para>One per scene, made by <see cref="DeliveryGame"/>. The story (<see cref="StoryDirector"/>) is the
     /// only caller so far.</para>
     /// </summary>
@@ -112,10 +113,20 @@ namespace Breaker.Vehicle
         public bool InCall { get; private set; }
         public int Unread { get; private set; }
 
+        /// <summary>Who is ringing or on the line.</summary>
+        public string Caller => _caller;
+        /// <summary>The last text to come in, or a missed call.</summary>
+        public string LastText => _lastText;
+        public float CallSeconds { get; private set; }
+        /// <summary>It has come up by itself to be looked at: it is ringing, or a text has just arrived.</summary>
+        public bool Glancing => (Ringing && Coverage.Bars > 0) || _glance > 0f;
+        /// <summary>Changes whenever the notes do.</summary>
+        public int NotesStamp { get; private set; }
+        public TimeOfDay Clock { get; private set; }
+
         private DeliveryGame _game;
-        private BreakerHud _hud;
-        private VisualElement _layer, _handset, _edge;
-        private Label _status, _body, _notes, _edgeText;
+        private PhoneHandset _handset;
+        private float _glance, _lookForClock;
         private string _lastText = "", _caller = "";
         private readonly Queue<string> _waitingTexts = new Queue<string>();
         private string _ringing;
@@ -123,7 +134,6 @@ namespace Breaker.Vehicle
         private float _ringFor, _measureIn;
         private AudioSource _sound;
         private AudioClip _ring, _beep;
-        private static readonly Color Screen = new Color(0.46f, 0.60f, 0.36f), Pixel = new Color(0.07f, 0.12f, 0.06f), Case = new Color(0.09f, 0.10f, 0.12f);
 
         private void Awake()
         {
@@ -138,7 +148,7 @@ namespace Breaker.Vehicle
 
         private void OnDestroy()
         {
-            _layer?.RemoveFromHierarchy();
+            if (_handset != null) Destroy(_handset.gameObject);
             if (Instance == this) Instance = null;
         }
 
@@ -180,16 +190,19 @@ namespace Breaker.Vehicle
         {
             Notes.Clear();
             foreach (string line in lines) Notes.Add(new Note { Text = line });
+            NotesStamp++;
         }
 
         public void Tick(int index)
         {
             if (index >= 0 && index < Notes.Count) Notes[index].Done = true;
+            NotesStamp++;
         }
 
         private IEnumerator Speak(string id)
         {
             InCall = true;
+            CallSeconds = 0f;
             _sound.Stop();
             foreach (DialogueLines.Line line in DialogueLines.Call(id))
             {
@@ -205,65 +218,17 @@ namespace Breaker.Vehicle
             after?.Invoke();
         }
 
-        // ------------------------------------------------------------------ the handset on screen
-
-        private void Build()
-        {
-            _layer = MenuUi.Fill(new VisualElement { pickingMode = PickingMode.Ignore });
-
-            _handset = new VisualElement { pickingMode = PickingMode.Ignore };
-            _handset.style.position = Position.Absolute;
-            _handset.style.left = 44f; _handset.style.bottom = 150f;
-            _handset.style.width = 250f;
-            _handset.style.backgroundColor = Case;
-            _handset.style.paddingLeft = 12f; _handset.style.paddingRight = 12f; _handset.style.paddingTop = 14f; _handset.style.paddingBottom = 26f;
-            _handset.style.borderTopLeftRadius = 18f; _handset.style.borderTopRightRadius = 18f; _handset.style.borderBottomLeftRadius = 26f; _handset.style.borderBottomRightRadius = 26f;
-            var screen = new VisualElement { pickingMode = PickingMode.Ignore };
-            screen.style.backgroundColor = Screen;
-            screen.style.paddingLeft = 8f; screen.style.paddingRight = 8f; screen.style.paddingTop = 6f; screen.style.paddingBottom = 8f;
-            _status = MenuUi.Text("", 11f, Pixel, true);
-            _status.style.letterSpacing = 1f;
-            screen.Add(_status);
-            _body = MenuUi.Text("", 11f, Pixel, true);
-            _body.style.whiteSpace = WhiteSpace.Normal;
-            _body.style.marginTop = 6f;
-            _body.style.letterSpacing = 0.5f;
-            screen.Add(_body);
-            _notes = MenuUi.Text("", 11f, Pixel, true);
-            _notes.style.whiteSpace = WhiteSpace.Normal;
-            _notes.style.marginTop = 8f;
-            _notes.style.letterSpacing = 0.5f;
-            screen.Add(_notes);
-            _handset.Add(screen);
-            Label maker = MenuUi.Text("KESTREL 33", 9f, new Color(1f, 1f, 1f, 0.35f), true);
-            maker.style.letterSpacing = 3f;
-            maker.style.marginTop = 8f;
-            maker.style.unityTextAlign = TextAnchor.UpperCenter;
-            _handset.Add(maker);
-            _layer.Add(_handset);
-
-            // With the phone in the pocket: a mark at the edge of the screen when it wants attention.
-            _edge = new VisualElement { pickingMode = PickingMode.Ignore };
-            _edge.style.position = Position.Absolute;
-            _edge.style.left = 44f; _edge.style.bottom = 150f;
-            _edge.style.backgroundColor = UiTheme.Panel;
-            _edge.style.paddingLeft = 10f; _edge.style.paddingRight = 10f; _edge.style.paddingTop = 6f; _edge.style.paddingBottom = 6f;
-            _edgeText = MenuUi.Text("", 12f, UiTheme.Ink, true);
-            _edgeText.style.letterSpacing = 1.5f;
-            _edge.Add(_edgeText);
-            _layer.Add(_edge);
-        }
-
-        private static string BarsText(int bars) => bars <= 0 ? "NO SIGNAL" : new string('|', bars) + new string('.', 4 - bars);
-
         private void Update()
         {
-            if (_layer == null) Build();
-            if (_hud == null) _hud = FindFirstObjectByType<BreakerHud>();
-            UIDocument doc = _hud != null ? _hud.GetComponent<UIDocument>() : null;
-            VisualElement root = doc != null ? doc.rootVisualElement : null;
-            if (root == null) return;
-            if (_layer.parent != root) root.Add(_layer);
+            if (_handset == null)
+            {
+                _handset = new GameObject("Phone handset").AddComponent<PhoneHandset>();
+                _handset.Phone = this;
+            }
+            _lookForClock -= Time.deltaTime;
+            if (Clock == null && _lookForClock <= 0f) { _lookForClock = 2f; Clock = FindFirstObjectByType<TimeOfDay>(); }
+            if (InCall) CallSeconds += Time.deltaTime;
+            _glance -= Time.deltaTime;
 
             _measureIn -= Time.deltaTime;
             if (_measureIn <= 0f && _game != null) { _measureIn = 0.5f; Coverage.Measure(_game.Here()); }
@@ -273,6 +238,7 @@ namespace Breaker.Vehicle
             {
                 _lastText = _waitingTexts.Dequeue();
                 Unread++;
+                _glance = 7f;
                 _sound.PlayOneShot(_beep);
             }
 
@@ -295,6 +261,7 @@ namespace Breaker.Vehicle
                     _sound.loop = false;
                     _lastText = $"1 MISSED CALL: {_caller}";
                     Unread++;
+                    _glance = 4f;
                     Action after = _afterCall;
                     _afterCall = null;
                     after?.Invoke();
@@ -305,25 +272,6 @@ namespace Breaker.Vehicle
                 Out = !Out;
                 if (Out) Unread = 0;
             }
-
-            NetSession net = NetSession.Instance;
-            bool hidden = !_hud.enabled || (net != null && net.MenuOpen);
-            _layer.style.display = hidden ? DisplayStyle.None : DisplayStyle.Flex;
-            if (hidden) return;
-
-            _handset.style.display = Out ? DisplayStyle.Flex : DisplayStyle.None;
-            bool edge = !Out && (Ringing && Coverage.Bars > 0 || InCall || Unread > 0);
-            _edge.style.display = edge ? DisplayStyle.Flex : DisplayStyle.None;
-            if (edge) _edgeText.text = Ringing ? $"{_caller} CALLING     {Controls.PhoneKey.Key}  ANSWER" : InCall ? $"ON THE PHONE  ·  {_caller}" : $"{Unread} NEW     {Controls.PhoneKey.Key}  PHONE";
-            if (!Out) return;
-
-            TimeOfDay clock = FindFirstObjectByType<TimeOfDay>();
-            int hh = clock != null ? Mathf.FloorToInt(clock.Hours) : 0, mm = clock != null ? Mathf.FloorToInt((clock.Hours - hh) * 60f) : 0;
-            _status.text = $"{hh:00}:{mm:00}      {BarsText(Coverage.Bars)}";
-            _body.text = Ringing ? $"{_caller}\nCALLING" : InCall ? $"{_caller}\nON THE LINE" : _lastText.Length > 0 ? _lastText : "NO MESSAGES";
-            var sb = new System.Text.StringBuilder();
-            foreach (Note n in Notes) sb.Append(n.Done ? "[X] " : "[ ] ").Append(n.Text).Append('\n');
-            _notes.text = sb.Length > 0 ? "NOTES\n" + sb.ToString().TrimEnd() : "";
         }
     }
 }

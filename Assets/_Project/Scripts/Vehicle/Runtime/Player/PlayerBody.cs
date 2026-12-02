@@ -73,6 +73,10 @@ namespace Breaker.Vehicle
         private static readonly int[] Limp = { ThighL, ShinL, ThighR, ShinR }, LimpFrom = { Hips, ThighL, Hips, ThighR };
 
         /// <summary>This is the body of the other player: it goes where the session says they are, and is always seen whole.</summary>
+        /// <summary>The right hand has something in it (the phone): the arm reaches for <see cref="HoldWrist"/>, elbow towards <see cref="HoldElbow"/>, instead of the wheel or hanging.</summary>
+        [System.NonSerialized] public bool Holding;
+        [System.NonSerialized] public Vector3 HoldWrist, HoldElbow;
+
         [System.NonSerialized] public bool Remote;
         [System.NonSerialized] public Vector3 RemoteFeet;
         [System.NonSerialized] public float RemoteYaw;
@@ -783,7 +787,12 @@ namespace Breaker.Vehicle
             for (int a = 0; a < 2; a++)
             {
                 float curl = 0.25f;
-                if (atWheel && hands != null && hands.HandPose(a == 0 ? -1 : 1, out Vector3 wrist, out Quaternion rot, out float grip))
+                if (a == 1 && Holding && !_down && _show[UpArmR] != null && _show[ForeR] != null && _show[HandR] != null)
+                {
+                    Reach(_show[UpArmR], _show[ForeR], _show[HandR], HoldWrist, HoldElbow);
+                    curl = 0.6f;
+                }
+                else if (atWheel && hands != null && hands.HandPose(a == 0 ? -1 : 1, out Vector3 wrist, out Quaternion rot, out float grip))
                 {
                     int upper = a == 0 ? UpArmL : UpArmR, fore = a == 0 ? ForeL : ForeR, hand = a == 0 ? HandL : HandR;
                     float side = a == 0 ? -1f : 1f;

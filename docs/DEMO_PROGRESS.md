@@ -29,8 +29,9 @@ Items marked *needs you* cannot be done from code alone.
   network backend of week 4 (your Epic Developer Portal setup). Never tested over a real connection.
 
 ## Week 4 — the hut, the keys, whose vehicle is whose
-- Written: a walk-in truckers' hut at the depot (stove, table, benches, mugs, window, key board), built by the map
-  builder; everyone spawns by its table. Keys on the board (`KeyBoard`, `CrewKeys`): the ring you take is your
+- Written: a walk-in truckers' hut at the depot, built by the map builder to the brief in
+  `design/levels/truckers-hut.md` (weatherboard and tin outside; inside a pot-belly stove, a table for four under
+  a lamp, shelves, the district map, coats and boots, the key board by the door); everyone spawns by its table. Keys on the board (`KeyBoard`, `CrewKeys`): the ring you take is your
   vehicle and your role; only its key holder can drive it, anyone can ride. Taking keys or pressing the fob key
   flashes the vehicle's hazards and main beam three times and shows `YOUR TRUCK · NAME` over it for 20 s.
   A general look-and-press-E interaction for things in the world (`WorldUse`).
@@ -50,8 +51,10 @@ Items marked *needs you* cannot be done from code alone.
   progress saved per map. The longest bridge is built with its middle span out (`StoryBridge`), with BRIDGE OUT
   boards, and the washout is a place loads can be taken to. The scout car can plant twelve route stakes.
 - Needs you: rebuild the demo map and pack it again (the hut, the broken bridge and the washout are builder work).
-- Different from the plan: the phone is drawn on the interface, not a handset in the hand with a rendered screen;
-  there is no voice yet (subtitles only, a ringtone and a text beep); answering late does not join mid-call.
+- The phone is a handset in the hand (`PhoneHandset`): a dot screen drawn from what the phone knows, held up to be
+  read, glanced at when it rings or a text comes, at the ear on a call; the right arm reaches for it. Nothing of it
+  is on the interface. Never seen running: how the hand sits on it needs a look in play.
+- Different from the plan: there is no voice yet (subtitles only, a ringtone and a text beep); answering late does not join mid-call.
 - Not done: voicemail, the reply softkeys, help texts when stuck or at dusk, calls between players, quick texts,
   stakes on the compass and sent to the other player, the story on the guest's machine, the results card, days 2–3.
 
@@ -110,4 +113,4 @@ Items marked *needs you* cannot be done from code alone.
 2. **Play day 1 once**, start to finish. Weeks 2 to 10 were written without the game being run; the pure parts are
    unit-tested (27 tests), the rest only compiles.
 3. **Two PCs** for the network test week, and your Epic Developer Portal setup if the plan's backend is to be used.
-4. Art and sound the plan lists (vehicle textures, the handset, props, recorded and generated voices) are not code.
+4. Art and sound the plan lists (vehicle textures, props, recorded and generated voices) are not code.
