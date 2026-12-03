@@ -16,3 +16,16 @@ genre's clichés), and scratchy or dripping horror type.
 `make_concepts.py` regenerates every SVG here (`python3 make_concepts.py`). Concepts only: no colour, kit or final
 masters yet. The wordmark letters (B R E A K ²) are custom geometry on a 200-unit cap height, so there is no font
 licence to worry about.
+
+## Round 2: symbols from the game's world
+
+Round 1 was all letters and numerals. Round 2 draws on the world instead (mud, radio, the mast, the forest, the
+unease), each concept fusing two halves of the game. All three score 100 in `svg_audit.py` (angles snapped to 15°/60°).
+
+| | Concept | Idea | Notes |
+|---|---|---|---|
+| D | **Mud voice** (abstract) | A voice on the radio whose waveform bars are cut like tyre-tread lugs. | Reads first as a waveform; podcast logos use waveforms too |
+| E | **The mast is a spruce** (pictorial), recommended | A lattice radio mast whose braces are a spruce's branches, its light on top. | Distinctive; the mast is the story's goal on day 3 |
+| F | **Something in the trees** (pictorial) | A dark spruce with two small lights low down, looking back. | The lights disappear below 32 px; can read as cute instead of eerie |
+
+Files in `round2/`; `make_round2.py` regenerates them (it reuses the wordmark from `../make_concepts.py`).
