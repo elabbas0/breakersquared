@@ -134,6 +134,43 @@ def arc(cx, cz, r, a0, a1, step=10):
     return [(cx + r * math.cos(math.radians(a)), cz + r * math.sin(math.radians(a))) for a in range(a0, a1 + 1, step)]
 
 
+# Wheel wells: the space over each wheel, up into the arch and in to a wall clear of the springs, kept empty of cabin and
+# bay parts (well_cut) and lined (wheel_tub_*), so the arch shows the wheel, the spring and the axle, not a panel.
+TUB_IN = 0.33                     # the wells' inner walls, just inboard of the coil and leaf springs (0.34-0.53)
+TUB_OUT = BODY_HALF_W - 0.02      # out to the body side, behind the flares
+TUB_A = (18, 162)                 # the liner's arc, down to the body bottom (SILL_Z) either side of the wheel
+WELLS = [(AXLE_X[ai], ARCH_R[ai] + 0.015, s) for ai in (0, 1) for s in (1, -1)]
+
+
+def _bounds(ob):
+    ps = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
+    return Vector(map(min, *ps)), Vector(map(max, *ps))
+
+
+def well_cut(ob):
+    """Cut every wheel well's space out of `ob` (a closed primitive), where it reaches into one."""
+    for x, r_liner, s in WELLS:
+        r = r_liner + 0.021            # to the liner's far side, so the cut faces sit behind it
+        y0, y1 = sorted((s * (TUB_IN + 0.006), s * 1.2))     # from inside the inner wall, so its cut faces are hidden too
+        lo, hi = _bounds(ob)
+        if hi.x < x - r or lo.x > x + r or hi.y < y0 or lo.y > y1 or lo.z > HUB_Z + r:
+            continue
+        boolean(ob, K.prism("well", [(x + r, HUB_Z - 0.4)] + arc(x, HUB_Z, r, 0, 180, 6) + [(x - r, HUB_Z - 0.4)], y0, y1, PAINT, axis="y"))
+    return ob
+
+
+def wheel_tub(name, x, r, s, inner_mat):
+    """A well's liner: the arch roof and the inner wall, chassis black toward the wheel and `inner_mat` on the far side."""
+    a0, a1 = TUB_A
+    ring = lambda r0, r1: arc(x, HUB_Z, r1, a0, a1, 4) + arc(x, HUB_Z, r0, a0, a1, 4)[::-1]
+    span = sorted((s * TUB_IN, s * TUB_OUT))
+    wall = lambda d0, d1: sorted((s * (TUB_IN + d0), s * (TUB_IN + d1)))
+    return K.join(name, [K.prism("roof", ring(r, r + 0.008), *span, FRAME_BLACK, axis="y"),
+                         K.prism("roof_in", ring(r + 0.008, r + 0.02), *span, inner_mat, axis="y"),
+                         K.prism("wall", arc(x, HUB_Z, r + 0.02, a0, a1, 4), *wall(0.006, 0.012), FRAME_BLACK, axis="y"),
+                         K.prism("wall_in", arc(x, HUB_Z, r + 0.02, a0, a1, 4), *wall(0.0, 0.006), inner_mat, axis="y")])
+
+
 def scaled_wheel(name):
     rim = W.build_rim(name.replace("tire", "rim"), (RIM_PAINT, DARK, RUBBER), with_ctis=False)
     tire = W.build_tire(name, RUBBER)
@@ -157,7 +194,7 @@ rails += [K.box("body_mount", (x - 0.05, x + 0.05), (s * RAIL_Y - 0.03, s * (RAI
 add(K.join("frame_rails", rails), "frame")
 add(K.join("gearbox", [K.box("box", (-0.42, -1.05), (-0.15, 0.15), (0.46, 0.70), ENGINE, 0.04), K.box("transfer", (-1.05, -1.32), (-0.20, 0.15), (0.44, 0.66), ENGINE, 0.04),
                        K.box("mount", (-0.66, -0.58), (-RAIL_Y, RAIL_Y), (0.44, 0.50), FRAME_BLACK, 0.005)]), "frame")
-add(K.join("fuel_tank", [K.box("t", (-2.95, -3.50), (-0.05, 0.60), (0.44, 0.60), DARK, 0.03), K.box("strap", (-3.22, -3.18), (-0.05, 0.62), (0.43, 0.61), STEEL, 0.003)]), "frame")
+add(K.join("fuel_tank", [K.box("t", (-3.13, -3.55), (-0.05, 0.60), (0.44, 0.60), DARK, 0.03), K.box("strap", (-3.22, -3.18), (-0.05, 0.62), (0.43, 0.61), STEEL, 0.003)]), "frame")
 add(K.join("exhaust", [K.tube("pipe", [(0.05, -0.28, 0.52), (-0.90, -0.30, 0.42), (-1.80, -0.30, 0.42)], 0.028, STEEL, 8), K.cyl("cat", (-1.00, -0.30, 0.42), (-1.40, -0.30, 0.42), 0.06, STEEL, 14),
                        K.cyl("silencer", (-2.20, -0.32, 0.44), (-2.85, -0.32, 0.44), 0.085, STEEL, 16),
                        K.tube("mid", [(-1.80, -0.30, 0.42), (-2.20, -0.32, 0.44)], 0.028, STEEL, 8),
@@ -555,18 +592,19 @@ add(K.join("engine_mounts", [K.box("mount", (x - 0.04, x + 0.04), (s * 0.15, s *
 # =============================================================================================== INTERIOR (first person)
 FLOOR_Z = 0.62
 IN_W = BELT_HALF_W - 0.045            # inner half-width at the waist
-floor = K.join("cab_floor", [K.box("floor", (-0.45, REAR_X + 0.06), (-IN_W, IN_W), (FLOOR_Z - 0.03, FLOOR_Z), PAINT_IN, 0.004),
+floor = K.join("cab_floor", [well_cut(K.box("floor", (-0.45, REAR_X + 0.06), (-IN_W, IN_W), (FLOOR_Z - 0.03, FLOOR_Z), PAINT_IN, 0.004)),
                              K.prism("tunnel", [(-0.45, 0.15), (-1.95, 0.15), (-1.95, 0.0), (-0.45, 0.0)], 0, 1, PAINT_IN) if False else K.box("tunnel", (-0.45, -1.95), (-0.15, 0.15), (FLOOR_Z, FLOOR_Z + 0.17), PAINT_IN, 0.05),
                              K.box("firewall", (-0.45, -0.42), (-IN_W, IN_W), (FLOOR_Z, 1.22), PAINT_IN, 0.004),
-                             K.box("toe_board", (-0.44, -0.58), (-IN_W, IN_W), (FLOOR_Z, FLOOR_Z + 0.12), PAINT_IN, 0.02)] +
-               [K.box("arch_box", (AXLE_X[1] + 0.50, AXLE_X[1] - 0.50), (s * 0.55, s * IN_W), (FLOOR_Z, HUB_Z + 0.52), TRIM, 0.03) for s in (1, -1)])
+                             K.box("toe_board", (-0.44, -0.58), (-IN_W, IN_W), (FLOOR_Z, FLOOR_Z + 0.12), PAINT_IN, 0.02)])
 add(floor, "body")
+for x, r, s in WELLS:     # the wells' liners: a trimmed hump in the cabin over the rear wheels, bay paint in front
+    add(wheel_tub(f"wheel_tub_{'F' if x == AXLE_X[0] else 'R'}{'L' if s > 0 else 'R'}", x, r, s, PAINT_IN if x == AXLE_X[0] else TRIM), "body")
 mats = [K.box("mat", (-0.60, -1.40), (s * 0.18, s * 0.66), (FLOOR_Z, FLOOR_Z + 0.008), FLOORMAT, 0.004) for s in (1, -1)]
 mats += [K.box("mat_rear", (-1.75, -2.10), (s * 0.18, s * 0.66), (FLOOR_Z, FLOOR_Z + 0.008), FLOORMAT, 0.004) for s in (1, -1)]
-mats += [K.box("cargo_mat", (-2.80, REAR_X + 0.08), (-0.55, 0.55), (FLOOR_Z, FLOOR_Z + 0.01), FLOORMAT, 0.004)]
+mats += [well_cut(K.box("cargo_mat", (-2.80, REAR_X + 0.08), (-0.55, 0.55), (FLOOR_Z, FLOOR_Z + 0.01), FLOORMAT, 0.004))]
 mats += [K.box("carpet_tunnel", (-0.45, -1.95), (-0.16, 0.16), (FLOOR_Z + 0.17, FLOOR_Z + 0.175), FLOORMAT, 0.02)]
 add(K.join("floor_mats", mats), pb(floor))
-add(K.join("tie_downs", [K.tube("loop", [(x - 0.03, s * 0.54, FLOOR_Z + 0.01), (x, s * 0.54, FLOOR_Z + 0.05), (x + 0.03, s * 0.54, FLOOR_Z + 0.01)], 0.006, STEEL, 6) for x in (-2.85, -3.45) for s in (1, -1)]), pb(floor))
+add(K.join("tie_downs", [K.tube("loop", [(x - 0.03, s * y, FLOOR_Z + 0.01), (x, s * y, FLOOR_Z + 0.05), (x + 0.03, s * y, FLOOR_Z + 0.01)], 0.006, STEEL, 6) for x, y in ((-2.85, 0.28), (-3.45, 0.54)) for s in (1, -1)]), pb(floor))
 
 # headliner, pillars, visors, mirror
 lin = [K.box("headliner", (SCREEN_TOP[0] - 0.06, REAR_X + 0.10), (-(ROOF_HALF_W - 0.06), ROOF_HALF_W - 0.06), (ROOF_Z - 0.06, ROOF_Z - 0.045), HEADLINER, 0.02)]
@@ -574,7 +612,7 @@ for s in (1, -1):
     lin += [K.tube("a_pillar", [(sx(1.25) - 0.03, s * (GREEN(1.25) - 0.03), 1.25), (sx(1.62) - 0.03, s * (GREEN(1.62) - 0.03), 1.62)], 0.035, TRIM, 8),
             K.box("b_pillar", (FRONT_DOOR_X[1] - 0.01, REAR_DOOR_X[0] + 0.01), (s * (GREEN(1.4) - 0.05), s * (GREEN(1.4) - 0.02)), (FLOOR_Z + 0.05, ROOF_Z - 0.05), TRIM, 0.01),
             K.box("c_pillar", (REAR_DOOR_X[1] - 0.01, -2.40), (s * (GREEN(1.4) - 0.05), s * (GREEN(1.4) - 0.02)), (BELT_Z - 0.05, ROOF_Z - 0.05), TRIM, 0.01),
-            K.box("quarter_trim", (-2.30, REAR_X + 0.06), (s * (IN_W - 0.02), s * IN_W), (FLOOR_Z + 0.02, BELT_Z + 0.02), TRIM, 0.01),
+            well_cut(K.box("quarter_trim", (-2.30, REAR_X + 0.06), (s * (IN_W - 0.02), s * IN_W), (FLOOR_Z + 0.02, BELT_Z + 0.02), TRIM, 0.01)),
             K.box("visor", (sx(1.62) - 0.04, sx(1.62) - 0.14), (s * 0.16, s * 0.50), (ROOF_Z - 0.066, ROOF_Z - 0.056), HEADLINER, 0.004),
             K.tube("grab", [(-1.55, s * (GREEN(1.55) - 0.04), 1.58), (-1.55, s * (GREEN(1.6) - 0.07), 1.61), (-1.30, s * (GREEN(1.6) - 0.07), 1.61), (-1.30, s * (GREEN(1.55) - 0.04), 1.58)], 0.011, TRIM, 6),
             K.box("dome_lamp", (-1.75, -1.90), (-0.08, 0.08), (ROOF_Z - 0.07, ROOF_Z - 0.055), GLASS_LAMP, 0.01)]
@@ -588,14 +626,14 @@ for s, sn in ((1, "L"), (-1, "R")):
     for door, (x0, x1) in ((f"door_{sn}", FRONT_DOOR_X), (f"rear_door_{sn}", REAR_DOOR_X)):
         y_in = s * (BODY_HALF_W - 0.045)
         yy = lambda d: s * (BODY_HALF_W - 0.045 - d)
-        card = [K.box("card", (x0 - 0.03, x1 + 0.03), (y_in, yy(0.02)), (SILL_Z + 0.07, BELT_Z - 0.01), TRIM, 0.015),
+        card = [well_cut(K.box("card", (x0 - 0.03, x1 + 0.03), (y_in, yy(0.02)), (SILL_Z + 0.07, BELT_Z - 0.01), TRIM, 0.015)),
                 K.box("card_insert", (x0 - 0.10, x1 + 0.10), (yy(0.02), yy(0.026)), (0.86, 1.08), CLOTH, 0.01),
                 K.box("cap", (x0 - 0.03, x1 + 0.03), (y_in + s * 0.01, yy(0.05)), (BELT_Z - 0.03, BELT_Z + 0.005), DASH, 0.012),
                 K.box("armrest", (x1 + 0.08, x1 + 0.42), (yy(0.02), yy(0.085)), (0.93, 0.98), VINYL, 0.018),
                 K.box("pull_cup", (x1 + 0.12, x1 + 0.26), (yy(0.05), yy(0.07)), (0.985, 1.03), DASH, 0.01),
                 K.box("handle_bezel", (x0 - 0.10, x0 - 0.20), (yy(0.02), yy(0.03)), (1.06, 1.10), CHROME, 0.006),
                 K.cyl("lock_knob", (x0 - 0.22, yy(0.01), BELT_Z - 0.03), (x0 - 0.22, yy(0.01), BELT_Z + 0.02), 0.006, BLACK, 8),
-                K.box("pocket", (x0 - 0.06, x1 + 0.06), (yy(0.02), yy(0.06)), (0.68, 0.78), DASH, 0.01),
+                well_cut(K.box("pocket", (x0 - 0.06, x1 + 0.06), (yy(0.02), yy(0.06)), (0.68, 0.78), DASH, 0.01)),
                 K.cyl("speaker", (x0 - 0.16, yy(0.02), 0.73), (x0 - 0.16, yy(0.028), 0.73), 0.065, BLACK, 20)]
         wc = Vector((x1 + 0.30 if door.startswith("door") else x1 + 0.25, yy(0.03), 1.04))
         card += [K.cyl("winder_hub", tuple(wc), tuple(wc + Vector((0, -s * 0.025, 0))), 0.018, CHROME, 12),
@@ -620,18 +658,19 @@ def seat(name, y, xf, xb, top, recline_deg=16.0, width=0.50, headrest=True):
     back += [K.box("pleat", (xb + 0.02, xb + 0.026), (y - hw + 0.07, y + hw - 0.07), (top + z - 0.004, top + z + 0.004), VINYL, 0.002) for z in (0.14, 0.27, 0.40)]     # and across the back
     back += [K.box("back_shell", (xb - 0.10, xb - 0.12), (y - hw + 0.01, y + hw - 0.01), (top, top + 0.55), DASH, 0.01)]
     if headrest:
-        back += [K.box("headrest", (xb - 0.02, xb - 0.12), (y - 0.13, y + 0.13), (top + 0.62, top + 0.80), VINYL, 0.035)]
-        back += [K.cyl("post", (xb - 0.07, y + side * 0.07, top + 0.52), (xb - 0.07, y + side * 0.07, top + 0.63), 0.006, CHROME, 8) for side in (1, -1)]
+        back += [K.box("headrest", (xb - 0.02, xb - 0.12), (y - 0.13, y + 0.13), (top + 0.56, top + 0.72), VINYL, 0.035)]     # clear of the headliner
+        back += [K.cyl("post", (xb - 0.07, y + side * 0.07, top + 0.50), (xb - 0.07, y + side * 0.07, top + 0.58), 0.006, CHROME, 8) for side in (1, -1)]
     b = K.join(name + "_back", back)
     K.transform(b, K.rot_about((xb, y, top), (0, 1, 0), math.radians(-recline_deg)))
-    base = [K.box("riser", (xf - 0.04, xb + 0.02), (y - hw + 0.08, y + hw - 0.08), (FLOOR_Z, top - 0.10), DARK, 0.01)]
+    base = [well_cut(K.box("riser", (xf - 0.04, xb + 0.02), (y - hw + 0.08, y + hw - 0.08), (FLOOR_Z, top - 0.10), DARK, 0.01))]
     base += [K.box("rail", (xf + 0.05, xb - 0.05), (y + side * 0.17 - 0.015, y + side * 0.17 + 0.015), (FLOOR_Z, FLOOR_Z + 0.03), STEEL, 0.003) for side in (1, -1)]
     return K.join(name, parts + [b] + base)
 
 
 seats = [seat("seat_driver", SEAT_Y, -1.02, SEAT_BACK_X, SEAT_H), seat("seat_passenger", -SEAT_Y, -1.02, SEAT_BACK_X, SEAT_H)]
 seats += [seat("bench_rear", 0.0, -2.00, -2.42, SEAT_H - 0.02, recline_deg=20.0, width=1.30, headrest=False)]
-seats += [K.box("bench_headrest", (-2.55, -2.62), (y - 0.12, y + 0.12), (1.52, 1.66), VINYL, 0.03) for y in (0.42, 0.0, -0.42)]
+seats += [K.box("bench_headrest", (-2.55, -2.62), (y - 0.12, y + 0.12), (1.42, 1.56), VINYL, 0.03) for y in (0.42, 0.0, -0.42)]     # on posts, clear of the headliner
+seats += [K.cyl("bench_post", (-2.585, y + d, 1.33), (-2.585, y + d, 1.43), 0.006, CHROME, 8) for y in (0.42, 0.0, -0.42) for d in (-0.07, 0.07)]
 for s in (1, -1):     # belts down the B-pillars, buckles by the cushions
     seats += [K.tube("belt", [(FRONT_DOOR_X[1] + 0.01, s * (GREEN(1.5) - 0.06), 1.52), (SEAT_BACK_X + 0.08, s * (SEAT_Y + 0.10), 1.25), (SEAT_BACK_X + 0.12, s * (SEAT_Y - 0.20), SEAT_H - 0.02)], 0.004, BLACK, 4),
               K.box("buckle", (SEAT_BACK_X + 0.10, SEAT_BACK_X + 0.16), (s * 0.13, s * 0.15), (SEAT_H - 0.04, SEAT_H + 0.06), BLACK, 0.006)]

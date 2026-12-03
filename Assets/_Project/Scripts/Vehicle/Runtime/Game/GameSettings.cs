@@ -65,8 +65,12 @@ namespace Breaker.Vehicle
             MasterVolume = Mathf.Clamp01(PlayerPrefs.GetFloat("settings.volume", 1f));
             // Never chosen: start at a level this machine can carry (by the memory on its graphics card), not at whatever the build shipped with.
             int levels = Mathf.Max(1, QualitySettings.names.Length);
+            // The levels are found by name: the list runs from the richest (High Fidelity, 0) down to Performant.
+            // Integrated graphics report shared memory, so they are judged by that too.
+            int Named(string n, int otherwise) { int i = RenderBudget.QualityIndex(n); return i >= 0 ? i : otherwise; }
+            bool integrated = SystemInfo.graphicsDeviceName.IndexOf("Intel", StringComparison.OrdinalIgnoreCase) >= 0 && SystemInfo.graphicsDeviceName.IndexOf("Arc A", StringComparison.OrdinalIgnoreCase) < 0;
             int fit = !PlayerPrefs.HasKey("settings.quality") && !Application.isEditor
-                ? (SystemInfo.graphicsMemorySize >= 7000 ? levels - 1 : SystemInfo.graphicsMemorySize >= 3500 ? Mathf.Min(levels - 1, levels / 2) : 0)
+                ? (integrated || SystemInfo.graphicsMemorySize < 3500 ? Named("Performant", levels - 1) : SystemInfo.graphicsMemorySize < 7000 ? Named("Balanced", 0) : Named("High", 0))
                 : QualitySettings.GetQualityLevel();
             Quality = Mathf.Clamp(PlayerPrefs.GetInt("settings.quality", fit), 0, levels - 1);
             Fullscreen = PlayerPrefs.GetInt("settings.fullscreen", Screen.fullScreen ? 1 : 0) == 1;
@@ -96,6 +100,7 @@ namespace Breaker.Vehicle
             if (levels > 0 && QualitySettings.GetQualityLevel() != Mathf.Clamp(Quality, 0, levels - 1))
                 QualitySettings.SetQualityLevel(Mathf.Clamp(Quality, 0, levels - 1), true);
             QualitySettings.vSyncCount = VSync ? 1 : 0;        // after the level: changing level brings that level's own vsync with it
+            RenderBudget.Apply();
 
 #if !UNITY_EDITOR
             // In the editor the game view is not a window of ours to resize.

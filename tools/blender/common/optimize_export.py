@@ -8,6 +8,8 @@ Per mesh, on the rest shape (before the armature):
   2. bounded reduction   edge-collapse at the smallest ratio of a ladder for which the two-sided surface deviation from the
                          original (original points -> reduced surface and reduced points -> original surface) stays
                          under the tolerance. Skin weights follow the collapse and are re-limited to 4 and normalised.
+  3. mend               on the mesh exported: slivers of no area and doubled faces go, and faces turned against their
+                         neighbours are turned back (fix_faults.py).
 The tolerance is absolute (millimetres), so a flat panel collapses to almost nothing while a tyre lug, a lamp bowl
 or lettering keeps what its shape needs; a blanket ratio does the opposite. Lenses, glass and gauge faces are only
 cleaned. `--audit` reports the topology problems found (non-manifold edges, zero-area faces, doubles, loose
@@ -25,6 +27,9 @@ import bmesh
 import numpy as np
 from mathutils import Matrix
 from mathutils.bvhtree import BVHTree
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fix_faults import mend          # noqa: E402
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 BLEND, OUT, NAME = args[0], args[1], args[2]
@@ -142,7 +147,7 @@ def limit_weights(ob):
     bpy.ops.object.vertex_group_normalize_all(lock_active=False)
 
 
-report, problems, remaining = {}, {}, {}
+report, problems, remaining, mended = {}, {}, {}, {}
 objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
 shared = {}
 for ob in objs:
@@ -179,6 +184,9 @@ for ob in objs:
             dev, ratio = max(dev, best[1]), best[2]
             if skinned: limit_weights(ob)
     bpy.data.meshes.remove(ref)
+    # The collapse and the triangulation can leave slivers of no area, doubled faces and faces turned against their
+    # neighbours (they show as holes or dark patches): mend them on the mesh that is exported.
+    mended[ob.name] = mend(ob)
     left = audit(ob.data)
     if any(left[k] for k in ("non_manifold_edges", "zero_area_faces", "loose_verts")):
         remaining[ob.name] = {k: v for k, v in left.items() if v and k not in ("open_edges", "duplicate_verts")}
@@ -192,7 +200,7 @@ print(json.dumps({k: v for k, v in summary.items() if not k.startswith("topology
 print("topology problems found in", len(problems), "objects, remaining after clean-up in", len(remaining), ":", json.dumps(dict(list(remaining.items())[:6])))
 for n, r in sorted(report.items(), key=lambda kv: -kv[1]["after"])[:12]:
     print(f"  {n:28s} {r['before']:8d} -> {r['cleaned']:8d} -> {r['after']:8d}   dev {r['deviation_mm']:.2f} mm")
-json.dump(dict(summary=summary, objects=report), open(os.path.join(OUT, "optimize_report.json"), "w"), indent=1)
+json.dump(dict(summary=summary, objects=report, mended=mended), open(os.path.join(OUT, "optimize_report.json"), "w"), indent=1)
 if not AUDIT:
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, NAME + "_game.blend"))
     bpy.ops.object.select_all(action="SELECT")

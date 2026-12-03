@@ -388,6 +388,40 @@ namespace Breaker.EditorTools
                     // game results: the end-of-day card, as day one shows it, with made-up figures
                     Breaker.Vehicle.DayResults.Show("DAY ONE  ·  THE VILLAGE IS CUT OFF", new[] { "TIME ON THE JOB      6 H 12 M", "RECOVERIES PAID FOR      0", "EARNED      1,840", "NOBODY LOST" }, 3);
                     return "ok";
+                case "perf":
+                    // game perf | game perf reset | game perf off|on <what> [value]: frame time and what costs it (PerfProbe)
+                    return PerfProbe.Run(a);
+                case "guide":
+                    // game guide: the guide line's state and the mirror probes, for checking them
+                    {
+                        var sb = new System.Text.StringBuilder("ok");
+                        var gp = UnityEngine.Object.FindFirstObjectByType<Breaker.Vehicle.GuidePath>();
+                        var net = Breaker.Vehicle.RoadNetwork.Instance;
+                        var story = Breaker.Vehicle.StoryDirector.Instance;
+                        var dg = UnityEngine.Object.FindFirstObjectByType<Breaker.Vehicle.DeliveryGame>();
+                        sb.Append($" guide {(gp != null ? gp.enabled.ToString() : "none")} roads {(net != null ? net.Count : -1)} goal {(story != null ? story.Goal : -9)}");
+                        if (gp != null)
+                        {
+                            var mr = gp.GetComponent<MeshRenderer>(); var mf = gp.GetComponent<MeshFilter>();
+                            sb.Append($" shown {(mr != null && mr.enabled)} verts {(mf != null && mf.sharedMesh != null ? mf.sharedMesh.vertexCount : -1)} bounds {(mr != null ? mr.bounds.center.ToString("0") : "-")}");
+                        }
+                        if (net != null && dg != null)
+                        {
+                            Vector3 here = dg.Here();
+                            int nr = net.Nearest(here, 400f);
+                            sb.Append($" here {here:0} nearestRoad {(nr >= 0 ? Vector3.Distance(here, net.At(nr)).ToString("0") : "none")}");
+                            if (story != null && story.Goal >= 0)
+                            {
+                                var route = new System.Collections.Generic.List<Vector3>();
+                                net.Route(here, dg.SiteAt(story.Goal), 140f, route);
+                                sb.Append($" goalAt {dg.SiteAt(story.Goal):0} route {route.Count} reachable {net.Reachable} pts {(route.Count > 0 ? route[0].ToString("0") : "-")} {(route.Count > 10 ? route[10].ToString("0") : "-")} {(route.Count > 25 ? route[25].ToString("0") : "-")}");
+                            }
+                        }
+                        { var vm = UnityEngine.Object.FindFirstObjectByType<Breaker.Vehicle.VehicleMirrors>(); sb.Append($" mirrors {(vm != null ? vm.Report : "none")}"); }
+                        foreach (var p in UnityEngine.Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.PlanarReflectionProbe>(FindObjectsSortMode.None))
+                            sb.Append($" | probe {p.transform.parent?.name} pos {p.transform.position:0.00} fwd {p.transform.forward:0.00} tex {(p.realtimeTexture != null ? p.realtimeTexture.width.ToString() : "null")} box {p.settings.influence.boxSize:0.00}");
+                        return sb.ToString();
+                    }
                 case "vehicles":
                     // game vehicles: each vehicle, where it stands, which way it faces, and how far it can go ahead and back
                     {
@@ -587,6 +621,20 @@ namespace Breaker.EditorTools
                     case "rebuild-menu":
                         MenuSceneBuilder.Build();
                         result = "ok";
+                        break;
+                    case "bake-roads":
+                        result = RoadBake.Bake();
+                        break;
+                    case "prop-lods":
+                        // A far level of detail into each scanned prop's prefab (WorldProps; run tools/blender/common/prop_lod.py first)
+                        result = WorldProps.AddLods();
+                        break;
+                    case "render-settings":
+                        result = RenderTuning.Apply();
+                        break;
+                    case "build-bench":
+                        string benchProblem = CiBuild.BuildBench();
+                        result = benchProblem == null ? "ok" : "failed: " + benchProblem;
                         break;
                     case "build-demo":
                         string problem = CiBuild.BuildDemo("build/Demo/breaker2.exe");

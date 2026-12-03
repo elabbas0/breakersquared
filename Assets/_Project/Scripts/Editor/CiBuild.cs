@@ -92,6 +92,24 @@ namespace Breaker.EditorTools
         }
 
         /// <summary>Build the demo to <paramref name="exe"/>. Returns null if it built, or what stopped it.</summary>
+        /// <summary>A build for measuring (run it with -perfbench): the menu and the demo map into build/Bench, reusing the build cache, leaving build/Demo alone. Null when it built.</summary>
+        public static string BuildBench()
+        {
+            const string exe = "build/Bench/breaker2.exe";
+            Directory.CreateDirectory(Path.GetDirectoryName(exe));
+            BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { MenuScene, DemoScene },
+                locationPathName = exe,
+                target = BuildTarget.StandaloneWindows64,
+                targetGroup = BuildTargetGroup.Standalone,
+                options = BuildOptions.None,
+                extraScriptingDefines = new[] { DemoDefine },
+            });
+            Debug.Log($"[breaker²] Bench {report.summary.result}: {report.summary.totalTime.TotalMinutes:0.0} min → {exe}");
+            return report.summary.result == BuildResult.Succeeded ? null : $"The build ended as {report.summary.result} with {report.summary.totalErrors} error(s).";
+        }
+
         public static string BuildDemo(string exe)
         {
             List<string> missing = DemoMissing();
