@@ -8,9 +8,9 @@
    "lens": "lens_low_L",
    "bulb": "bulb_low_L",
    "position": [
-    0.72,
-    0.62,
-    1.055
+    0.688,
+    0.575,
+    0.88
    ],
    "facing": [
     1.0,
@@ -24,29 +24,13 @@
    "lens": "lens_turn_FL",
    "bulb": "bulb_turn_FL",
    "position": [
-    0.72,
-    0.756,
-    1.055
+    0.595,
+    0.7225,
+    0.88
    ],
    "facing": [
-    1.0,
-    0.0,
-    0.0
-   ]
-  },
-  {
-   "id": "fog_L",
-   "function": "fog",
-   "lens": "lens_fog_L",
-   "bulb": "bulb_fog_L",
-   "position": [
-    0.923,
-    0.75,
-    0.73
-   ],
-   "facing": [
-    1.0,
-    0.0,
+    0.287,
+    0.958,
     0.0
    ]
   },
@@ -56,9 +40,9 @@
    "lens": "lens_park_L",
    "bulb": "bulb_park_L",
    "position": [
-    0.9185,
-    0.55,
-    0.77
+    0.739,
+    0.6,
+    0.6075
    ],
    "facing": [
     1.0,
@@ -72,9 +56,9 @@
    "lens": "lens_stop_L",
    "bulb": "bulb_stop_L",
    "position": [
-    -4.091,
-    0.7325,
-    1.085
+    -3.5985,
+    0.74,
+    1.005
    ],
    "facing": [
     -1.0,
@@ -88,9 +72,9 @@
    "lens": "lens_turn_RL",
    "bulb": "bulb_turn_RL",
    "position": [
-    -4.099,
-    0.7325,
-    0.93
+    -3.5985,
+    0.74,
+    0.86
    ],
    "facing": [
     -1.0,
@@ -104,9 +88,9 @@
    "lens": "lens_reverse_L",
    "bulb": "bulb_reverse_L",
    "position": [
-    -4.265,
-    0.61,
-    0.655
+    -3.735,
+    0.65,
+    0.585
    ],
    "facing": [
     -1.0,
@@ -120,9 +104,9 @@
    "lens": "lens_low_R",
    "bulb": "bulb_low_R",
    "position": [
-    0.72,
-    -0.62,
-    1.055
+    0.688,
+    -0.575,
+    0.88
    ],
    "facing": [
     1.0,
@@ -136,29 +120,13 @@
    "lens": "lens_turn_FR",
    "bulb": "bulb_turn_FR",
    "position": [
-    0.72,
-    -0.756,
-    1.055
+    0.595,
+    -0.7225,
+    0.88
    ],
    "facing": [
-    1.0,
-    0.0,
-    0.0
-   ]
-  },
-  {
-   "id": "fog_R",
-   "function": "fog",
-   "lens": "lens_fog_R",
-   "bulb": "bulb_fog_R",
-   "position": [
-    0.923,
-    -0.75,
-    0.73
-   ],
-   "facing": [
-    1.0,
-    0.0,
+    0.287,
+    -0.958,
     0.0
    ]
   },
@@ -168,9 +136,9 @@
    "lens": "lens_park_R",
    "bulb": "bulb_park_R",
    "position": [
-    0.9185,
-    -0.55,
-    0.77
+    0.739,
+    -0.6,
+    0.6075
    ],
    "facing": [
     1.0,
@@ -184,9 +152,9 @@
    "lens": "lens_stop_R",
    "bulb": "bulb_stop_R",
    "position": [
-    -4.091,
-    -0.7325,
-    1.085
+    -3.5985,
+    -0.74,
+    1.005
    ],
    "facing": [
     -1.0,
@@ -200,9 +168,9 @@
    "lens": "lens_turn_RR",
    "bulb": "bulb_turn_RR",
    "position": [
-    -4.099,
-    -0.7325,
-    0.93
+    -3.5985,
+    -0.74,
+    0.86
    ],
    "facing": [
     -1.0,
@@ -216,9 +184,9 @@
    "lens": "lens_reverse_R",
    "bulb": "bulb_reverse_R",
    "position": [
-    -4.265,
-    -0.61,
-    0.655
+    -3.735,
+    -0.65,
+    0.585
    ],
    "facing": [
     -1.0,

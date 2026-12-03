@@ -70,6 +70,7 @@ namespace Breaker.EditorTools
                 new VehicleParts.Spec { Bone = "tailgate", LabelKey = "ext.tailgate", Axis = Vector3.right, OpenAngle = -95f, Seat = -1 },
                 new VehicleParts.Spec { Bone = "roof_hatch", LabelKey = "ext.roof_hatch", Axis = Vector3.right, OpenAngle = -60f, Seat = -1 },
                 new VehicleParts.Spec { Bone = "glovebox_lid", LabelKey = "ext.glovebox", Axis = Vector3.right, OpenAngle = -80f, Seat = -1 },
+                new VehicleParts.Spec { Bone = "engine_lid", LabelKey = "ext.engine_cover", Axis = Vector3.right, OpenAngle = -75f, Seat = -1 },
             },
         };
 
@@ -95,6 +96,7 @@ namespace Breaker.EditorTools
                 new VehicleParts.Spec { Bone = "door_L", LabelKey = "ext.driver_door", Axis = Vector3.up, OpenAngle = 70f, Seat = 0 },
                 new VehicleParts.Spec { Bone = "door_R", LabelKey = "ext.passenger_door", Axis = Vector3.up, OpenAngle = -70f, Seat = 1 },
                 new VehicleParts.Spec { Bone = "tailgate", LabelKey = "ext.tailgate", Axis = Vector3.right, OpenAngle = -95f, Seat = -1 },
+                new VehicleParts.Spec { Bone = "engine_lid", LabelKey = "ext.engine_cover", Axis = Vector3.right, OpenAngle = -75f, Seat = -1 },
             },
             // Where this cab has its controls (build_tatra_813.py; x right, y up, z forward from the bone). The console is
             // ahead of and below the big flat wheel, the switches in a row along its bottom edge; the levers stand on the
@@ -115,29 +117,31 @@ namespace Breaker.EditorTools
             },
         };
 
-        // tools/blender/landcruiser_78: a light 4x4 on two rigid axles.
+        // tools/blender/banz_scout: a compact four-door 4x4 wagon on two rigid axles.
         private static readonly Truck Banz = new Truck
         {
             Id = 2, Name = "BANZ", ModelPath = Root + "/Art/Vehicles/Banz/banz_game.fbx", TextureDir = Root + "/Art/Vehicles/Banz/Textures",
-            PrefabPath = Root + "/Prefabs/Vehicles/Banz.prefab", ConfigName = "Vehicle_Banz", Wheelbase12 = 2.980f,
+            PrefabPath = Root + "/Prefabs/Vehicles/Banz.prefab", ConfigName = "Vehicle_Banz", Wheelbase12 = 2.625f,
             Axle1 = "axle_1", Axle2 = "axle_2", AxleLast = "axle_2", WheelL = "wheel_FL", WheelR = "wheel_FR",
             WheelNames = new[] { "FL", "FR", "RL", "RR" },
-            DriverEye = new Vector3(-0.42f, 1.52f, -1.42f), PassengerEye = new Vector3(0.42f, 1.52f, -1.42f),
+            DriverEye = new Vector3(-0.37f, 1.48f, -1.43f), PassengerEye = new Vector3(0.37f, 1.48f, -1.43f),
             Colliders = new[]
             {
-                ("Col_Frame", new Vector3(0f, 0.62f, -1.65f), new Vector3(0.90f, 0.30f, 4.7f)), ("Col_Body", new Vector3(0f, 1.30f, -1.70f), new Vector3(1.72f, 1.40f, 4.75f)),
-                ("Col_Bumper", new Vector3(0f, 0.70f, 0.84f), new Vector3(1.80f, 0.28f, 0.12f)),
+                ("Col_Frame", new Vector3(0f, 0.50f, -1.50f), new Vector3(0.90f, 0.20f, 4.30f)), ("Col_Body", new Vector3(0f, 0.86f, -1.47f), new Vector3(1.62f, 0.66f, 4.28f)),
+                ("Col_Cabin", new Vector3(0f, 1.44f, -2.02f), new Vector3(1.50f, 0.52f, 3.18f)), ("Col_Bumper", new Vector3(0f, 0.63f, 0.69f), new Vector3(1.60f, 0.30f, 0.10f)),
+                ("Col_RearBumper", new Vector3(0f, 0.57f, -3.70f), new Vector3(1.64f, 0.22f, 0.08f)),
             },
-            ExhaustOutlet = new Vector3(0.80f, 0.50f, -3.70f), ExhaustDirection = new Vector3(0.8f, -0.3f, -0.5f), EnginePosition = new Vector3(0f, 0.9f, 0.1f),
-            ColumnTiltDeg = 62f, SpeedoMaxKmh = 180f, TachoMaxRpm = 6000f, NeedleAxis = new Vector3(0f, -0.177f, 0.984f), HubHeight = 0.380f, WheelScale = BanzTyreRadius / BanzModelTyreRadius,
+            ExhaustOutlet = new Vector3(0.55f, 0.40f, -3.70f), ExhaustDirection = new Vector3(0.3f, -0.1f, -0.95f), EnginePosition = new Vector3(0f, 0.78f, 0f),
+            ColumnTiltDeg = 64f, SpeedoMaxKmh = 180f, TachoMaxRpm = 6000f, NeedleAxis = new Vector3(0f, -0.367f, 0.930f), HubHeight = 0.360f, WheelScale = BanzTyreRadius / BanzModelTyreRadius,
             UpshiftRpm = new Vector2(1900f, 3500f), DownshiftRpm = new Vector2(1100f, 1500f),
             Parts = new[]
             {
                 new VehicleParts.Spec { Bone = "door_L", LabelKey = "ext.driver_door", Axis = Vector3.up, OpenAngle = 68f, Seat = 0 },
                 new VehicleParts.Spec { Bone = "door_R", LabelKey = "ext.passenger_door", Axis = Vector3.up, OpenAngle = -68f, Seat = 1 },
                 new VehicleParts.Spec { Bone = "hood", LabelKey = "ext.hood", Axis = Vector3.right, OpenAngle = -55f, Seat = -1 },
-                new VehicleParts.Spec { Bone = "rear_door_L", LabelKey = "ext.rear_door_l", Axis = Vector3.up, OpenAngle = 100f, Seat = -1 },
-                new VehicleParts.Spec { Bone = "rear_door_R", LabelKey = "ext.rear_door_r", Axis = Vector3.up, OpenAngle = -100f, Seat = -1 },
+                new VehicleParts.Spec { Bone = "rear_door_L", LabelKey = "ext.rear_door_l", Axis = Vector3.up, OpenAngle = 70f, Seat = -1 },
+                new VehicleParts.Spec { Bone = "rear_door_R", LabelKey = "ext.rear_door_r", Axis = Vector3.up, OpenAngle = -70f, Seat = -1 },
+                new VehicleParts.Spec { Bone = "tailgate", LabelKey = "ext.tailgate", Axis = Vector3.right, OpenAngle = -95f, Seat = -1 },
             },
         };
 
@@ -218,6 +222,28 @@ namespace Breaker.EditorTools
             {
                 EditorUtility.ClearProgressBar();
             }
+        }
+
+        /// <summary>Rebuilds one vehicle's prefab (import settings, configs, prefab) from its model, by name (HAULER/FORILLA, GROG, BANZ);
+        /// the scenes that place it pick the change up. Returns an error, or null.</summary>
+        public static string RebuildVehicle(string name)
+        {
+            Truck pick = null;
+            foreach (Truck truck in new[] { Forilla, Grog, Banz })
+                if (string.Equals(truck.Name, name, System.StringComparison.OrdinalIgnoreCase)) pick = truck;
+            if (pick == null) return "no vehicle called " + name;
+            if (!File.Exists(pick.ModelPath)) return "model missing: " + pick.ModelPath;
+            try
+            {
+                Surfaces surf = CreateSurfaces();
+                T = pick;
+                ConfigureModelImport();
+                VehicleConfig cfg = T == Grog ? CreateGrogConfig() : T == Banz ? CreateBanzConfig() : CreateConfigs();
+                GameObject prefab = BuildPrefab(cfg, surf.Database);
+                AssetDatabase.SaveAssets();
+                return prefab != null ? null : "the prefab could not be built (see the Console)";
+            }
+            finally { T = Forilla; }
         }
 
         [MenuItem("Breaker/Hauler/Reset Hauler Configs To Code Defaults", priority = 20)]
@@ -597,17 +623,17 @@ namespace Breaker.EditorTools
             });
         }
 
-        /// <summary>BANZ (Land Cruiser 78): 2.7 t on two rigid axles, a 4.2 l diesel six and a five-speed box.</summary>
-        // BANZ as fitted out for the mud: tyres two sizes up, and the body lifted to clear them.
-        private const float BanzModelTyreRadius = 0.403f, BanzTyreRadius = 0.462f, BanzLift = 0.05f;
+        /// <summary>BANZ: a compact four-door wagon, about 2 t laden, on two rigid axles; the diesel six and five-speed box of the earlier BANZ.</summary>
+        // BANZ as fitted out for the mud: tyres a size up (the model wears 31x10.5 R15), and the body lifted a little to clear them.
+        private const float BanzModelTyreRadius = 0.372f, BanzTyreRadius = 0.395f, BanzLift = 0.03f;
 
         private static VehicleConfig CreateBanzConfig()
         {
             VehicleConfig hauler = CreateConfigs();
             TireConfig tire = LoadAndSet<TireConfig>(ConfigDir + "/Tire_Banz.asset", t =>
             {
-                TireParams p = TireParams.HaulerOffroad;             // 36x11.5 R16 mud tyres (the model is drawn on 7.50 R16: the rig scales the wheels to match)
-                p.Radius = BanzTyreRadius; p.Width = 0.285f; p.RimRadius = 0.245f; p.ShoulderDrop = 0.010f; p.Mass = 44f;
+                TireParams p = TireParams.HaulerOffroad;             // 33x10.5 R15 mud tyres (the model is drawn on 31x10.5 R15: the rig scales the wheels to match)
+                p.Radius = BanzTyreRadius; p.Width = 0.27f; p.RimRadius = 0.205f; p.ShoulderDrop = 0.010f; p.Mass = 44f;
                 p.RadialStiffness = 215000f; p.RadialDamping = 750f; p.RimStiffness = 2200000f; p.NominalLoad = 7500f;
                 p.LowSpeedDamping = 26000f; p.PneumaticTrail = 0.03f; p.NominalPressure = 2.4f;
                 t.Params = p;
@@ -648,9 +674,9 @@ namespace Breaker.EditorTools
             drive.LowRangeRatio = 2.488f; drive.DrivelineDrag = 12f;
             return LoadAndSet<VehicleConfig>(ConfigDir + "/Vehicle_Banz.asset", v =>
             {
-                v.TotalMass = 2780f;
-                v.CenterOfMass = new Vector3(0f, 0.80f, -1.55f);
-                v.InertiaBoxSize = new Vector3(1.8f, 1.7f, 4.9f);
+                v.TotalMass = 2050f;                 // a compact wagon, laden
+                v.CenterOfMass = new Vector3(0f, 0.76f, -1.30f);
+                v.InertiaBoxSize = new Vector3(1.69f, 1.70f, 4.47f);
                 v.Engine = engine;
                 v.Transmission = trans;
                 v.Drivetrain = drive;
@@ -660,16 +686,16 @@ namespace Breaker.EditorTools
                 v.HighSpeedSteerFactor = 0.35f;
                 v.HighSpeedReference = 25f;
                 v.DragCoefficient = 0.6f;
-                v.FrontalArea = 3.2f;
+                v.FrontalArea = 2.7f;
                 v.SideDragCoefficient = 1.0f;
-                v.SideArea = 7.5f;
+                v.SideArea = 6.4f;
                 v.ForceApplicationHeight = 0.2f;
                 float top = T.HubHeight - BanzLift + front.Travel - 0.145f;      // hub at full bump (about 145 mm of static compression), the body lifted off the axles
                 v.Axles = new[]
                 {
-                    new AxleSetup { Name = "Front", PositionZ = 0f, HalfTrack = 0.7875f, StrutTopHeight = top, Tire = tire, Suspension = frontCfg, SteerFactor = 1f,
+                    new AxleSetup { Name = "Front", PositionZ = 0f, HalfTrack = 0.715f, StrutTopHeight = top, Tire = tire, Suspension = frontCfg, SteerFactor = 1f,
                                     DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 3200f, HandbrakeTorque = 0f },
-                    new AxleSetup { Name = "Rear", PositionZ = -2.980f, HalfTrack = 0.795f, StrutTopHeight = top, Tire = tire, Suspension = rearCfg, SteerFactor = 0f,
+                    new AxleSetup { Name = "Rear", PositionZ = -2.625f, HalfTrack = 0.7125f, StrutTopHeight = top, Tire = tire, Suspension = rearCfg, SteerFactor = 0f,
                                     DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 2600f, HandbrakeTorque = 3600f },
                 };
             });
@@ -789,6 +815,13 @@ namespace Breaker.EditorTools
             input.Cabin = cabin;
             input.Electrics = electrics;
 
+            var shake = root.AddComponent<EngineShake>();
+            shake.Vehicle = controller;
+            shake.Rig = rig;
+            shake.Cylinders = T == Banz ? 4 : T == Grog ? 12 : 8;
+            shake.IdleRpm = cfg.Engine.Params.IdleRpm;
+            if (T == Banz) { shake.LopeDeg = 0.35f; shake.TorqueRollDeg = 2.8f; }
+
             var audio = root.AddComponent<VehicleAudio>();
             audio.Vehicle = controller;
             audio.Cabin = cabin;
@@ -809,7 +842,7 @@ namespace Breaker.EditorTools
             exhaust.Direction = T.ExhaustDirection;
             audio.EnginePosition = T.EnginePosition;
             audio.ExhaustPosition = T.ExhaustOutlet;
-            if (T == Banz) { audio.CabPosition = new Vector3(0f, 1.4f, -1.4f); audio.CabBoxCentre = new Vector3(0f, 1.35f, -2.3f); audio.CabBoxSize = new Vector3(1.66f, 1.25f, 3.4f); }
+            if (T == Banz) { audio.CabPosition = new Vector3(0f, 1.4f, -1.4f); audio.CabBoxCentre = new Vector3(0f, 1.15f, -2.0f); audio.CabBoxSize = new Vector3(1.50f, 1.05f, 3.1f); }
             if (T == Grog) { audio.CabPosition = new Vector3(-0.3f, 2.1f, 0.2f); audio.CabBoxCentre = new Vector3(0f, 1.87f, 0.15f); audio.CabBoxSize = new Vector3(2.16f, 1.42f, 2.86f); }
 
             var net = root.AddComponent<Breaker.Net.NetVehicle>();

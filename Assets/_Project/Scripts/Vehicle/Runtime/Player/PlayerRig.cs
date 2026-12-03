@@ -162,8 +162,48 @@ namespace Breaker.Vehicle
         public static Vector2 DevMove;
         public static bool DevRun;
         public void DevPlace(Vector3 at) { if (!BreakerBuild.Dev) return; _body.enabled = false; transform.position = at; _body.enabled = true; _planar = Vector3.zero; _vertical = 0f; }
-        public void DevAim(float yaw, float pitch) { if (BreakerBuild.Dev) { _yaw = yaw; _pitch = pitch; } }
+        public void DevAim(float yaw, float pitch) { if (!BreakerBuild.Dev) return; if (Seated || Perched) { _seatYaw = yaw; _seatPitch = pitch; } else { _yaw = yaw; _pitch = pitch; } }
         public void DevOrbit(bool on, float yaw, float pitch, float distance) { if (BreakerBuild.Dev) { Orbit = on; OrbitYaw = yaw; OrbitPitch = pitch; OrbitDistance = distance; } }
+
+        /// <summary>A camera for pictures is in charge of the view (so the body is drawn whole, as from outside).</summary>
+        public bool DevCamOn => _devCam != 0;
+        private int _devCam;
+        private Vector3 _devCamAt, _devCamLook, _devCamRide;
+        private float _devCamFov, _devCamFovWas;
+        private bool _devCamReady;
+        /// <summary>
+        /// A camera for pictures (developer builds): 0 off; 1 still in the world at <paramref name="at"/> looking at
+        /// <paramref name="look"/>; 2 riding with the vehicle the player is in (both in its own space, with a little lag
+        /// like a camera car); 3 standing still at <paramref name="at"/> and turning to follow <paramref name="look"/> on
+        /// the vehicle (a drive-by). <paramref name="fov"/> 0 keeps the field of view.
+        /// </summary>
+        public void DevCamera(int mode, Vector3 at, Vector3 look, float fov)
+        {
+            if (!BreakerBuild.Dev || View == null) return;
+            if (_devCam == 0 && mode != 0) _devCamFovWas = View.fieldOfView;
+            if (mode == 0 && _devCam != 0) View.fieldOfView = _devCamFovWas;
+            _devCam = mode; _devCamAt = at; _devCamLook = look; _devCamFov = fov; _devCamReady = false;
+        }
+
+        private bool DevCameraView()
+        {
+            if (_devCam == 0 || !BreakerBuild.Dev) return false;
+            Transform v = Current != null ? Current.transform : null;
+            Vector3 at = _devCamAt, look = _devCamLook;
+            if (_devCam == 2 && v != null)
+            {
+                at = v.TransformPoint(_devCamAt);
+                if (!_devCamReady) _devCamRide = at;
+                _devCamRide = Vector3.Lerp(_devCamRide, at, 1f - Mathf.Exp(-7f * Time.deltaTime));
+                at = _devCamRide;
+                look = v.TransformPoint(_devCamLook);
+            }
+            else if (_devCam == 3 && v != null) look = v.TransformPoint(_devCamLook);
+            _devCamReady = true;
+            if ((look - at).sqrMagnitude > 1e-4f) View.transform.SetPositionAndRotation(at, Quaternion.LookRotation(look - at));
+            if (_devCamFov > 1f) View.fieldOfView = _devCamFov;
+            return true;
+        }
         private CharacterController _body;
         private Breaker.Vehicle.PlayerBody _shape;
         private bool HasBody { get { if (_shape == null) _shape = GetComponent<Breaker.Vehicle.PlayerBody>(); return _shape != null && _shape.enabled; } }
@@ -172,6 +212,12 @@ namespace Breaker.Vehicle
         private float _yaw, _pitch, _vertical, _seatYaw, _seatPitch;
         [Tooltip("How much the head of the driver is thrown about by the truck (0 = bolted to the seat, 1 = as written).")]
         [Range(0f, 2f)] public float HeadSway = 1f;
+        [Tooltip("Walking head bob: height of the rise and fall (m) at a walk and at a run.")]
+        public Vector2 BobHeight = new Vector2(0.022f, 0.042f);
+        [Tooltip("Walking head bob: side to side sway (m) at a walk and at a run.")]
+        public Vector2 BobSway = new Vector2(0.014f, 0.024f);
+        [Tooltip("Metres covered per step, at a walk and at a run: sets how fast the head rises and falls.")]
+        public Vector2 StepLength = new Vector2(0.72f, 1.25f);
         private Transform _headSeat;
         private Vector3 _headWas, _headVel, _headAcc, _headOff;
         private Vector3 _planar;
@@ -389,6 +435,7 @@ namespace Breaker.Vehicle
         private void LateUpdate()
         {
             if (View == null) return;
+            if (DevCameraView()) return;
             // Climbing into a cab, out of one, or lying on the ground, the eyes are wherever the body has them.
             if (!Orbit && HasBody && _shape.Eye(EyeHeight, out Vector3 eyeAt, out Quaternion eyeFacing))
             {
@@ -448,11 +495,37 @@ namespace Breaker.Vehicle
                 _roll.Step(0f, dt, BobFeel);
                 bool still = UiTheme.ReducedMotion || Busy;
                 if (still) { _bob.Snap(0f); _roll.Snap(0f); }
-                View.transform.SetPositionAndRotation(eyes + Vector3.up * _bob.Value, Quaternion.Euler(_pitch, _yaw, _roll.Value));
+                Vector3 gait = Gait(dt, still);
+                Quaternion look = Quaternion.Euler(_pitch + gait.z, _yaw, _roll.Value);
+                View.transform.SetPositionAndRotation(eyes + Vector3.up * (_bob.Value + gait.y) + Quaternion.Euler(0f, _yaw, 0f) * Vector3.right * gait.x, look);
             }
         }
 
         private Lively.Spring _bob, _roll;
+        private float _stridePhase, _strideAmp, _strideRun;
+
+        /// <summary>
+        /// The head over a walking body: lowest as each heel lands, highest as the body passes over the standing foot
+        /// (twice a stride), swaying toward the foot it stands on (once a stride), with a slight nod at each landing.
+        /// Grows with speed and fades out as the walker stops. Returns (sideways, up, nod degrees).
+        /// </summary>
+        private Vector3 Gait(float dt, bool still)
+        {
+            Vector3 v = _body != null ? _body.velocity : Vector3.zero;
+            float speed = new Vector2(v.x, v.z).magnitude;
+            bool grounded = _body == null || _body.isGrounded;
+            float run = Mathf.Clamp01((speed - WalkSpeed) / Mathf.Max(0.1f, RunSpeed - WalkSpeed));
+            _strideRun = Mathf.MoveTowards(_strideRun, run, dt * 3f);
+            float want = still || !grounded ? 0f : Mathf.Clamp01(speed / (WalkSpeed * 0.7f));
+            _strideAmp = Mathf.MoveTowards(_strideAmp, want, dt * (want > _strideAmp ? 3f : 5f));
+            float step = Mathf.Lerp(StepLength.x, StepLength.y, _strideRun);
+            _stridePhase = Mathf.Repeat(_stridePhase + speed / Mathf.Max(0.2f, step) * Mathf.PI * dt, Mathf.PI * 2f);
+            float s = Mathf.Sin(_stridePhase);
+            float up = (s * s - 0.5f) * Mathf.Lerp(BobHeight.x, BobHeight.y, _strideRun);
+            float side = Mathf.Sin(_stridePhase - 0.35f) * Mathf.Lerp(BobSway.x, BobSway.y, _strideRun);
+            float nod = Mathf.Cos(2f * _stridePhase) * Mathf.Lerp(0.35f, 0.7f, _strideRun);
+            return new Vector3(side, up, nod) * _strideAmp * HeadSway;
+        }
         private bool _stepsHeard;
         private int _heelSide = 1;
         private static readonly Lively.Feel BobFeel = new Lively.Feel(3.4f, 0.55f, 0f);
@@ -462,6 +535,9 @@ namespace Breaker.Vehicle
         {
             if (Seated || Perched || Orbit) return;
             _bob.Speed -= 0.11f + 0.12f * hard;
+            // Keep the stride in step with the feet: a heel lands where the head is lowest.
+            float landing = Mathf.Round(_stridePhase / Mathf.PI) * Mathf.PI;
+            _stridePhase += (landing - _stridePhase) * 0.5f;
             _heelSide = -_heelSide;
             _roll.Speed += _heelSide * (1.6f + 2f * hard);
         }

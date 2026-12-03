@@ -2,7 +2,7 @@
  "note": "bump travel (mm above the laden position) of the front wheels that stays clear of the body, per steering angle (deg, either direction)",
  "clear_travel_mm": {
   "0": 80,
-  "10": 60,
+  "10": 80,
   "20": 60,
   "32": 60
  }

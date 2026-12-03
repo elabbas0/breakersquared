@@ -211,6 +211,29 @@ namespace Breaker.Vehicle
             for (int i = 0; i < Wheels.Length; i++) Wheels[i].PrevStrutTopVelocity = Vector3.zero;
         }
 
+        /// <summary>Developer builds: stand the vehicle upright somewhere else, facing <paramref name="yaw"/> (the editor's remote, for pictures).</summary>
+        /// <summary>Dev only: the engine running at once (as after a good start), for the editor remote.</summary>
+        public void DevStartEngine()
+        {
+            if (!BreakerBuild.Dev || Sim == null || Sim.Engine.Running) return;
+            if (!Ignition) _input.ToggleIgnition = true;
+            Sim.Reset(true);
+        }
+
+        /// <summary>Dev only: stand the vehicle at <paramref name="pos"/> facing <paramref name="yaw"/>, at rest.</summary>
+        public void DevTeleport(Vector3 pos, float yaw)
+        {
+            if (!BreakerBuild.Dev || Sim == null) return;
+            Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
+            Body.position = pos;
+            Body.rotation = rot;
+            transform.SetPositionAndRotation(pos, rot);
+            Body.linearVelocity = Vector3.zero;
+            Body.angularVelocity = Vector3.zero;
+            Sim.Reset(Sim.Engine.Running);
+            for (int i = 0; i < Wheels.Length; i++) Wheels[i].PrevStrutTopVelocity = Vector3.zero;
+        }
+
         private void FixedUpdate()
         {
             if (Sim == null) return;

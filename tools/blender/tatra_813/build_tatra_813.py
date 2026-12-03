@@ -340,6 +340,7 @@ for s in (1, -1):
     boolean(shell, K.prism("screen_cut", [(sx(2.00) + 0.2, 2.00), (sx(2.00) - 0.2, 2.00), (sx(2.50) - 0.2, 2.50), (sx(2.50) + 0.2, 2.50)],
                            s * 0.05, s * 1.00, PAINT, axis="y", bev=0.03))
 boolean(shell, K.box("rear_cut", (CAB_REAR - 0.1, CAB_REAR + 0.1), (-0.70, 0.70), (2.00, 2.40), PAINT, 0.03))
+boolean(shell, K.box("engine_hole", (-0.33, 1.45), (-0.42, 0.42), (1.05, 1.30), PAINT))       # the engine stands up through the floor under its cover
 assert len(shell.data.polygons) > 150, "cab shell lost its openings"
 # Front doors [side]: cut out of the shell with their window, x 0.24..1.08, top 2.50. The bottom edge is the sill
 # ahead of the wheel and then follows the arch, 25 mm clear of the fender sheet, so the open door passes over it.
@@ -477,8 +478,10 @@ IVORY = M("int_ivory", (0.78, 0.74, 0.62), 0.4, mud=0, dirt=0.4)
 CHROME = M("int_chrome", (0.85, 0.85, 0.85), 0.12, metal=1.0, mud=0, dirt=0.3)
 BLACK = M("int_black", (0.02, 0.02, 0.022), 0.45, mud=0, dirt=0.3)
 FLOOR_Z, WELL_TOP, IN_W = CAB_SILL + 0.035, 1.50, CAB_HALF_W - 0.04
-floor_parts = [K.box("footwells", (1.47, 0.80), (-IN_W, IN_W), (FLOOR_Z - 0.03, FLOOR_Z), INTERIOR, 0.004),       # ahead of the wheels
-               K.box("floor", (0.83, -0.77), (-0.49, 0.49), (FLOOR_Z - 0.03, FLOOR_Z), INTERIOR, 0.004),          # between the arch boxes (the tyres are under the rest)
+floor_parts = [K.box("footwells", (1.47, 0.80), (0.44, IN_W), (FLOOR_Z - 0.03, FLOOR_Z), INTERIOR, 0.004),       # ahead of the wheels, either side of the engine
+               K.box("footwells", (1.47, 0.80), (-IN_W, -0.44), (FLOOR_Z - 0.03, FLOOR_Z), INTERIOR, 0.004),
+               K.box("floor", (0.83, -0.77), (0.44, 0.49), (FLOOR_Z - 0.03, FLOOR_Z), INTERIOR, 0.004),          # between the arch boxes (the tyres are under the rest)
+               K.box("floor", (0.83, -0.77), (-0.49, -0.44), (FLOOR_Z - 0.03, FLOOR_Z), INTERIOR, 0.004),
                K.box("kick", (1.47, 1.50), (-IN_W, IN_W), (FLOOR_Z, 1.92), INTERIOR, 0.004),
                K.box("rear_platform", (-0.80, CAB_REAR + 0.04), (-0.46, 0.46), (WELL_TOP - 0.03, WELL_TOP), INTERIOR, 0.004),
                K.box("rear_riser", (-0.80, -0.77), (-0.46, 0.46), (FLOOR_Z, WELL_TOP), INTERIOR, 0.004)]
@@ -489,7 +492,34 @@ for s in (1, -1):       # wheel-arch boxes: the seats stand on them [photo]
 floor = K.join("cab_floor", floor_parts)
 add(floor, "cab")
 cover = K.prism("engine_cover", [(-0.44, FLOOR_Z), (-0.44, 1.62), (-0.38, 1.71), (-0.24, 1.75), (0.24, 1.75), (0.38, 1.71), (0.44, 1.62), (0.44, FLOOR_Z)], -0.35, 1.47, LEATHER, axis="x", bev=0.012)
+boolean(cover, K.box("hollow", (-0.32, 1.44), (-0.41, 0.41), (FLOOR_Z - 0.10, 1.72), LEATHER))
+boolean(cover, K.box("opening", (-0.29, 0.60), (-0.30, 0.30), (1.66, 1.90), LEATHER))           # behind the levers
 add(cover, pb(floor))
+# The air-cooled V12 under it, on its own bone (the game rocks it on its mounts); its top shows when the lid is up.
+import kz_engine
+ENGINE_ALU = M("engine_alu", (0.55, 0.55, 0.54), 0.40, metal=0.85, dirt=0.8, mud=0)
+ENGINE_ACCENT = M("engine_accent", (0.75, 0.55, 0.04), 0.45, mud=0, dirt=0.6)
+rig.bone("engine", (0.25, 0, 1.02), "frame", note="engine on its mounts: the game rocks it with the firing pulses and the torque")
+add(K.join("engine_v12", kz_engine.v12_aircooled(0.78, -0.32, 1.02, dict(cast=ENGINE, alu=ENGINE_ALU, steel=STEEL, dark=DARK, plastic=PLASTIC_IN, hose=RUBBER, accent=ENGINE_ACCENT))), "engine")
+add(K.join("engine_mounts", [K.box("m", (x - 0.05, x + 0.05), (-0.20, 0.20), (BACKBONE_Z + BACKBONE_R - 0.02, 0.83), RUBBER, 0.008) for x in (0.65, -0.20)]), "frame")
+LID_X = (-0.285, 0.595)
+rig.bone("engine_lid", (LID_X[0], 0.0, 1.75), "cab", axis=(0, 1, 0), limits=dict(open_deg=(-75, 0)), note="engine cover lid: hinged along its rear edge, the front lifts")
+add(K.join("engine_cover_lid", [K.box("lid", LID_X, (-0.295, 0.295), (1.722, 1.752), LEATHER, 0.008),
+                                K.box("latch", (LID_X[1] - 0.03, LID_X[1] + 0.005), (-0.05, 0.05), (1.73, 1.77), CHROME, 0.004),
+                                K.box("hinge", (LID_X[0] - 0.01, LID_X[0] + 0.03), (-0.25, 0.25), (1.745, 1.756), CHROME)]), "engine_lid")
+# lived in: the day's delivery notes on the screen ledge, a thermos wedged by the console, a first-aid box and an
+# extinguisher on the back wall, a cloth thrown over the bench
+PAPER = M("int_paper", (0.78, 0.76, 0.68), 0.8, mud=0, dirt=0.5)
+REDP = M("int_red", (0.6, 0.03, 0.02), 0.4, mud=0)
+cb = Vector((1.415, -0.55, 1.93))
+lived = [K.box("clipboard", (cb.x - 0.05, cb.x + 0.05), (cb.y - 0.11, cb.y + 0.11), (cb.z, cb.z + 0.006), GREY, 0.003)]
+lived += [K.transform(K.box("sheet", (cb.x - 0.045, cb.x + 0.045), (cb.y - 0.10, cb.y + 0.10), (cb.z + 0.006 + 0.0012 * k, cb.z + 0.0068 + 0.0012 * k), PAPER), K.rot_about(tuple(cb), (0, 0, 1), math.radians(3 * k - 4))) for k in range(3)]
+lived += [K.lathe("thermos", [(0.0, 0.0), (0.0, 0.038), (0.26, 0.038), (0.27, 0.030), (0.30, 0.030), (0.30, 0.0)], M("int_thermos", (0.15, 0.28, 0.18), 0.4, metal=0.3, mud=0, dirt=0.5), origin=(1.20, 0.30, FLOOR_Z), axis=(0, 0, 1), seg=18)]
+lived += [K.box("first_aid", (CAB_REAR + 0.04, CAB_REAR + 0.13), (0.50, 0.78), (2.05, 2.25), M("int_white", (0.65, 0.65, 0.6), 0.5, mud=0, dirt=0.4), 0.01),
+          K.box("first_aid_cross", (CAB_REAR + 0.13, CAB_REAR + 0.132), (0.61, 0.67), (2.12, 2.18), REDP),
+          K.lathe("extinguisher", [(0.0, 0.0), (0.0, 0.055), (0.30, 0.055), (0.34, 0.03), (0.37, 0.02), (0.37, 0.0)], REDP, origin=(CAB_REAR + 0.10, -0.70, WELL_TOP + 0.02), axis=(0, 0, 1), seg=18)]
+lived += [K.transform(K.box("cloth", (-0.80, -1.10), (-0.20, 0.55), (WELL_TOP + 0.13, WELL_TOP + 0.15), M("int_blanket", (0.12, 0.16, 0.13), 0.95, mud=0, bump=0.7, bump_scale=900), 0.01), K.rot_about((-0.95, 0.2, 1.6), (0, 0, 1), math.radians(5)))]
+add(K.join("int_lived_in", lived), pb(floor))
 seats = []
 for y in (0.76, -0.76):                                    # two front seats, low backs [photo]
     seats += [K.box("cushion", (0.54, 0.04), (y - 0.25, y + 0.25), (WELL_TOP + 0.02, WELL_TOP + 0.14), SEAT_GREEN, 0.045),
@@ -543,8 +573,9 @@ TELLS = (("turn_left", (0.05, 0.55, 0.12)), ("lights", (0.75, 0.60, 0.05)), ("hi
          ("park_brake", (0.95, 0.30, 0.03)), ("air_front", (0.75, 0.60, 0.05)), ("diff_lock", (0.75, 0.60, 0.05)))
 for k, (name, colour) in enumerate(TELLS):
     c = S_O + Vector((0, 0.96 - 0.062 * k, 0))
-    jewel = M(f"int_tell_{name}", tuple(v * 0.35 for v in colour), 0.25, mud=0, emission=(colour, 0.0))
-    add(K.join(f"tell_{name}", [K.cyl("jewel", tuple(c + S_N * 0.004), tuple(c + S_N * 0.016), 0.013, jewel, 14)]), pb(dash), sub=True)
+    S_U = (Vector((0, 0, 1)) - S_N * S_N.z).normalized()
+    add(K.cyl(f"jewel_well_{name}", tuple(c + S_N * 0.004), tuple(c + S_N * 0.014), 0.0135, BLACK, 16), pb(dash), sub=True)
+    add(K.tell_face(f"tell_{name}", name, tuple(c + S_N * 0.0145), S_U.cross(S_N), S_U, 0.026, 0.026, TEXDIR, round_=True), pb(dash), sub=True)     # the jewel shows its symbol
     add(K.cyl(f"tell_ring_{name}", tuple(c - S_N * 0.004), tuple(c + S_N * 0.008), 0.018, BLACK, 16), pb(dash), sub=True)
 # controls along the bottom of the panel [photo]: pull knobs, a toggle with an amber tip, the key, a red starter lever; two black cover plates
 for name, y, kind in (("lights", 0.56, "pull"), ("fog", 0.63, "pull"), ("wiper", 0.87, "toggle"), ("hazard", 0.95, "toggle")):

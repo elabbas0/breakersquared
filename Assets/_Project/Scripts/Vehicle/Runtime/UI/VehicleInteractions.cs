@@ -105,7 +105,7 @@ namespace Breaker.Vehicle
                 VehicleParts.Part pp = part;
                 Points.Add(new InteractionPoint
                 {
-                    LabelKey = part.Spec.LabelKey, Anchor = part.Bone, Local = part.AnchorLocal, Interior = part.Spec.Bone == "glovebox_lid",
+                    LabelKey = part.Spec.LabelKey, Anchor = part.Bone, Local = part.AnchorLocal, Interior = part.Spec.Bone == "glovebox_lid" || part.Spec.Bone == "engine_lid",
                     State = () => pp.IsOpen ? "state.open" : "state.closed",
                     PrimaryKey = "act.open", Primary = () => Parts.Toggle(pp),
                 });

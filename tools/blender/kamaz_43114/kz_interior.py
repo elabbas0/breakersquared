@@ -39,18 +39,28 @@ def build(g):
 
     # ------------------------------------------------------------------ floor, engine cover, sleeper
     floor = [K.box("f", (0.70, 1.205), (-HW + 0.01, HW - 0.01), (1.225, 1.248), MAT),            # foot wells
-             K.box("f", (XR, 0.70), (-HW + 0.01, HW - 0.01), (1.565, 1.588), MAT),              # raised floor over the arches
+             K.box("f", (XR, 0.70), (0.31, HW - 0.01), (1.565, 1.588), MAT),                    # raised floor over the arches, either side of the engine cover
+             K.box("f", (XR, 0.70), (-HW + 0.01, -0.31), (1.565, 1.588), MAT),
              K.box("riser", (0.685, 0.705), (-HW + 0.01, HW - 0.01), (1.245, 1.588), MAT),      # step between them
              K.box("pedal_box", (1.07, 1.222), (0.36, 0.90), (1.47, 1.53), DASH, 0.006)]
     for y0 in (-0.98, 0.42):           # ribbed mats in the foot wells
         for k in range(9):
             floor.append(K.box("rib", (0.74 + k * 0.05, 0.765 + k * 0.05), (y0, y0 + 0.56), (1.247, 1.256), MAT))
     add(K.join("cab_interior", floor), "cab")
-    hump = K.join("int_engine_cover", [
-        K.prism("h", [(XR, 1.585), (XR, 1.82), (0.55, 1.82), (0.86, 1.70), (1.00, 1.50), (1.00, 1.245), (0.70, 1.245), (0.70, 1.585)], -0.33, 0.33, VINYL, axis="y", bev=0.035, seg=3),
-        K.box("pad", (-0.45, 0.50), (-0.27, 0.27), (1.815, 1.835), VINYL, 0.012),
-        K.box("tray", (0.08, 0.40), (-0.22, 0.02), (1.833, 1.852), DASH, 0.008)])
+    # The engine cover: a hollow vinyl hump over the engine, its top a lid hinged at the back that lifts for a look
+    # at the engine (the bone `engine_lid`).
+    hump = K.prism("h", [(XR, 1.585), (XR, 1.82), (0.55, 1.82), (0.86, 1.70), (1.00, 1.50), (1.00, 1.245), (0.70, 1.245), (0.70, 1.585)], -0.33, 0.33, VINYL, axis="y", bev=0.035, seg=3)
+    g.boolean(hump, K.box("hollow", (XR + 0.03, 0.97), (-0.30, 0.30), (1.20, 1.79), VINYL))
+    g.boolean(hump, K.box("opening", (-0.145, 0.52), (-0.29, 0.13), (1.70, 1.90), VINYL))      # ahead of the sleeper bunk, clear of the levers on the driver's side
+    hump.name = hump.data.name = "int_engine_cover"
     add(hump, "cab")
+    LID_X = (-0.14, 0.515)
+    rig.bone("engine_lid", (LID_X[0], -0.08, 1.82), "cab", axis=(0, 1, 0), limits=dict(open_deg=(-75, 0)), note="engine cover lid: hinged along its rear edge, the front lifts")
+    add(K.join("int_engine_lid", [K.box("lid", LID_X, (-0.285, 0.125), (1.795, 1.822), VINYL, 0.008),
+                                  K.box("pad", (LID_X[0] + 0.02, LID_X[1] - 0.02), (-0.27, 0.11), (1.815, 1.835), VINYL, 0.012),
+                                  K.box("tray", (0.08, 0.40), (-0.22, 0.02), (1.833, 1.852), DASH, 0.008),
+                                  K.box("latch", (LID_X[1] - 0.03, LID_X[1] + 0.005), (-0.05, 0.05), (1.80, 1.84), METAL, 0.004),
+                                  K.box("hinge", (LID_X[0] - 0.01, LID_X[0] + 0.03), (-0.25, 0.09), (1.815, 1.826), METAL)]), "engine_lid")
     bunk = K.join("int_sleeper", [
         K.box("base", (XR, -0.16), (-HW + 0.01, HW - 0.01), (1.585, 1.80), TRIM, 0.01),
         K.box("mattress", (XR + 0.01, -0.17), (-HW + 0.03, HW - 0.03), (1.80, 1.89), CLOTH, 0.03, 3),
@@ -180,10 +190,12 @@ def build(g):
     LIT_AT_REST = ("oil", "charge", "air_front", "air_rear", "park_brake")      # key on, engine off, air tanks empty: as in the photo
     for k, nm in enumerate(TELL_L):
         a = -0.262 + k * 0.0185
-        add(fbox(f"tell_{nm}", a - 0.007, a + 0.007, 0.059, 0.073, 0.008, 0.0105, RED_ON if nm in LIT_AT_REST else TELL_OFF[TELL_COL[nm]]), pb(dash), sub=True)
+        add(fbox(f"bezel_tell_{nm}", a - 0.0085, a + 0.0085, 0.0575, 0.0745, 0.008, 0.0100, KNOB), pb(dash), sub=True)
+        add(K.tell_face(f"tell_{nm}", nm, fp(a, 0.066, 0.0102), r_, up, 0.0150, 0.0150, TEXDIR), pb(dash), sub=True)      # its symbol, lit by the game
     for k, nm in enumerate(TELL_R):
         a = 0.038 + k * 0.031
-        add(fbox(f"tell_{nm}", a - 0.012, a + 0.012, 0.046, 0.070, 0.008, 0.0115, RED_ON if nm in LIT_AT_REST else TELL_OFF[TELL_COL[nm]]), pb(dash), sub=True)
+        add(fbox(f"bezel_tell_{nm}", a - 0.0135, a + 0.0135, 0.0445, 0.0715, 0.008, 0.0110, KNOB), pb(dash), sub=True)
+        add(K.tell_face(f"tell_{nm}", nm, fp(a, 0.058, 0.0112), r_, up, 0.024, 0.024, TEXDIR), pb(dash), sub=True)
     GAUGES = [  # bone, a, b, radius, light face, label, lo, hi, step, minor, red_from, unit, sweep, depth offset
         ("needle_fuel", -0.215, -0.005, 0.036, True, "FUEL", 0, 1, 0.5, 2, None, "", 180.0, 0.0),
         ("needle_coolant", -0.130, -0.005, 0.036, True, "TEMP", 40, 120, 40, 4, 105, "", 180.0, 0.0),
@@ -274,7 +286,7 @@ def build(g):
                                     K.lathe("knob", [(-0.036, 0.0), (-0.032, 0.018), (-0.018, 0.032), (0.0, 0.037), (0.018, 0.032), (0.032, 0.018), (0.036, 0.0)], KNOB,
                                             origin=(0.432, 0.288, 2.172), axis=(-0.21, 0.21, 0.95), seg=22)]), "gear_lever")
     rig.bone("handbrake", (0.22, 0.26, 1.84), "cab", axis=(0, 1, 0), limits=dict(pull_deg=(0, 40)), note="pneumatic parking-brake valve handle")
-    add(K.join("handbrake_lever", [K.box("valve", (0.17, 0.27), (0.22, 0.30), (1.83, 1.875), METAL, 0.006),
+    add(K.join("handbrake_lever", [K.box("valve", (0.17, 0.27), (0.22, 0.30), (1.816, 1.875), METAL, 0.006),
                                    K.tube("h", [(0.22, 0.26, 1.87), (0.20, 0.26, 1.96)], 0.008, METAL, 8),
                                    K.cyl("k", (0.20, 0.235, 1.965), (0.20, 0.285, 1.965), 0.015, REDP, 12)]), "handbrake")
     for y, nm, wide in ((0.44, "clutch", 0.05), (0.60, "brake", 0.06), (0.82, "throttle", 0.04)):
@@ -332,3 +344,37 @@ def build(g):
                                     K.box("clip", (0.74, 0.86), (-HW + 0.012, -HW + 0.035), (1.38, 1.42), METAL),
                                     K.box("valve", (0.775, 0.84), (-HW + 0.07, -HW + 0.10), (1.60, 1.63), KNOB, 0.004)]), "cab")
     add(K.box("int_first_aid", (XR + 0.014, XR + 0.10), (-0.20, 0.10), (2.30, 2.50), M("int_white", (0.65, 0.65, 0.6), 0.5, mud=0, dirt=0.4), 0.01), "cab")
+
+    # ------------------------------------------------------------------ lived in
+    # Eyeball vents at the ends of the dash, a little fan on the dash top, the day's delivery notes on a clipboard,
+    # curtains tied back either side of the sleeper.
+    PAPER = M("int_paper", (0.78, 0.76, 0.68), 0.8, mud=0, dirt=0.5)
+    CURTAIN = M("int_curtain", (0.30, 0.10, 0.06), 0.95, mud=0, bump=0.4, bump_scale=700)
+    for s in (1, -1):
+        c = Vector((0.80, s * (HW - 0.09), 2.00))
+        add(K.join(f"int_vent_{'L' if s > 0 else 'R'}", [K.lathe("ring", [(0.0, 0.045), (-0.012, 0.045), (-0.016, 0.040), (-0.016, 0.030)], CRINKLE, origin=tuple(c), axis=(1, 0, 0), seg=20, close_ends=False),
+                                                         K.lathe("ball", [(-0.002, 0.0), (-0.004, 0.022), (-0.012, 0.030), (-0.022, 0.022), (-0.024, 0.0)], KNOB, origin=tuple(c), axis=(1, 0, 0), seg=16),
+                                                         K.box("vane", (c.x - 0.026, c.x - 0.020), (c.y - 0.022, c.y + 0.022), (c.z - 0.002, c.z + 0.002), CRINKLE)]), pb(dash))
+    fc = Vector((0.93, -0.62, 2.09))                                   # the fan, on the passenger's half of the dash top
+    cage = [K.tube("cage", [tuple(fc + Vector((0, 0.075 * math.cos(2 * math.pi * k / 16), 0.13 + 0.075 * math.sin(2 * math.pi * k / 16)))) for k in range(16)], 0.0025, METAL, 4, closed=True) for _ in (0,)]
+    cage += [K.tube("cage", [tuple(fc + Vector((dx, 0.075 * math.cos(2 * math.pi * k / 16), 0.13 + 0.075 * math.sin(2 * math.pi * k / 16)))) for k in range(16)], 0.0020, METAL, 4, closed=True) for dx in (-0.03, 0.03)]
+    cage += [K.tube("spoke", [tuple(fc + Vector((-0.03, 0, 0.13))), tuple(fc + Vector((-0.03, 0.075 * math.cos(a), 0.13 + 0.075 * math.sin(a))))], 0.0018, METAL, 4) for a in (0.3, 1.9, 3.5, 5.1)]
+    blades = [K.transform(K.box("blade", (-0.004, 0.004), (-0.012, 0.012), (0.012, 0.065), KNOB, 0.003), K.rot_about((0, 0, 0), (1, 0, 0), a)) for a in (0.0, 2.09, 4.19)]
+    for b in blades:
+        b.data.transform(Matrix.Translation(fc + Vector((0, 0, 0.13))))
+    add(K.join("int_dash_fan", cage + blades + [K.cyl("base", tuple(fc), tuple(fc + Vector((0, 0, 0.012))), 0.05, KNOB, 16),
+                                                K.cyl("stem", tuple(fc), tuple(fc + Vector((0, 0, 0.10))), 0.008, METAL, 8),
+                                                K.cyl("motor", tuple(fc + Vector((0.055, 0, 0.13))), tuple(fc + Vector((0.005, 0, 0.13))), 0.030, KNOB, 14)]), pb(dash))
+    cb = Vector((0.96, -0.18, 2.082))
+    clip = [K.box("board", (cb.x - 0.12, cb.x + 0.12), (cb.y - 0.09, cb.y + 0.09), (cb.z, cb.z + 0.006), TRIM, 0.003),
+            K.box("clip", (cb.x + 0.07, cb.x + 0.11), (cb.y - 0.04, cb.y + 0.04), (cb.z + 0.006, cb.z + 0.016), METAL, 0.003)]
+    clip += [K.transform(K.box("sheet", (cb.x - 0.11, cb.x + 0.105), (cb.y - 0.08, cb.y + 0.08), (cb.z + 0.006 + 0.0012 * k, cb.z + 0.0068 + 0.0012 * k), PAPER),
+                         K.rot_about(tuple(cb), (0, 0, 1), math.radians(2.5 * k - 3))) for k in range(4)]
+    add(K.join("int_clipboard", clip), pb(dash))
+    for s in (1, -1):              # curtains on a rail along the front of the bunk, gathered at each side
+        y0 = s * (HW - 0.03)
+        folds = [(-0.165 + 0.012 * math.sin(k * 1.7), y0 - s * 0.012 * k) for k in range(14)]
+        pts = [(x, y) for x, y in folds] + [(x - 0.012, y) for x, y in folds[::-1]]
+        add(K.prism(f"int_curtain_{'L' if s > 0 else 'R'}", pts, 1.84, 2.62, CURTAIN, axis="z"), "cab")
+        add(K.box(f"int_curtain_tie_{'L' if s > 0 else 'R'}", (-0.185, -0.145), (min(y0, y0 - s * 0.17), max(y0, y0 - s * 0.17)), (2.10, 2.13), CURTAIN, 0.008), "cab")
+    add(K.tube("int_curtain_rail", [(-0.16, HW - 0.02, 2.63), (-0.16, -HW + 0.02, 2.63)], 0.008, METAL, 8), "cab")

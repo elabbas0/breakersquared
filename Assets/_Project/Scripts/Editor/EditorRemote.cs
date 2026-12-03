@@ -102,6 +102,112 @@ namespace Breaker.EditorTools
             return "ok " + path;
         }
 
+        /// <summary>Moves an automatic's selector to D (once the engine runs, so the starter never fights a gear).</summary>
+        private static void InDrive(Breaker.Vehicle.HaulerDriverInput input)
+        {
+            if (input.Mode == Breaker.Vehicle.DrivingMode.Automatic && input.Selector <= 0)
+                input.Command(Breaker.Vehicle.VehicleCommand.ShiftUp);
+        }
+
+        /// <summary>Height of the ground itself at (x, z): the terrain where there is one, so a vehicle is never stood on a tree.</summary>
+        private static float GroundAt(Vector3 p, LayerMask mask)
+        {
+            foreach (Terrain t in Terrain.activeTerrains)
+            {
+                Vector3 o = t.transform.position, s = t.terrainData.size;
+                if (p.x >= o.x && p.x <= o.x + s.x && p.z >= o.z && p.z <= o.z + s.z) return o.y + t.SampleHeight(p);
+            }
+            return Physics.Raycast(new Vector3(p.x, 600f, p.z), Vector3.down, out RaycastHit hit, 1200f, mask, QueryTriggerInteraction.Ignore) ? hit.point.y : 50f;
+        }
+
+        private static Breaker.Vehicle.VehicleController _goto;
+        private static Vector2 _gotoAt;
+        private static float _gotoThrottle, _gotoRadius, _gotoStuck;
+        /// <summary>Where the autopilot stands: "driving 140 m", "there", "stuck", or "" when off.</summary>
+        private static string _gotoState = "";
+
+        /// <summary>
+        /// A crude autopilot for testing from the remote: steer at the point, ease off for sharp turns, back up and try
+        /// again when it has not moved for a few seconds, and stop with the brake on when it gets there.
+        /// </summary>
+        private static void GotoTick()
+        {
+            if (!EditorApplication.isPlaying || _goto == null) { EditorApplication.update -= GotoTick; _gotoState = ""; return; }
+            Transform t = _goto.transform;
+            Vector2 to = _gotoAt - new Vector2(t.position.x, t.position.z);
+            float dist = to.magnitude;
+            Breaker.Vehicle.HaulerDriverInput.DevPedals = true;
+            if (dist < _gotoRadius)
+            {
+                Breaker.Vehicle.HaulerDriverInput.DevThrottle = 0f;
+                Breaker.Vehicle.HaulerDriverInput.DevSteer = 0f;
+                Breaker.Vehicle.HaulerDriverInput.DevBrake = 1f;
+                _gotoState = "there";
+                _goto = null;
+                EditorApplication.update -= GotoTick;
+                return;
+            }
+            Vector3 fwd = t.forward;
+            float err = Vector2.SignedAngle(new Vector2(fwd.x, fwd.z), to);      // + = target to the left
+            float speed = _goto.ForwardSpeed;
+            _gotoStuck = Mathf.Abs(speed) < 0.5f ? _gotoStuck + 0.02f : Mathf.Max(0f, _gotoStuck - 0.04f);
+            bool backing = _gotoStuck > 4f && _gotoStuck < 6f;          // rocking it out: full power, wheel the other way
+            if (_gotoStuck >= 6f) _gotoStuck = 0f;
+            Breaker.Vehicle.HaulerDriverInput.DevSteer = Mathf.Clamp(-err / 35f, -1f, 1f) * (backing ? -1f : 1f);
+            Breaker.Vehicle.HaulerDriverInput.DevThrottle = backing ? 1f : _gotoThrottle * Mathf.Lerp(1f, 0.55f, Mathf.Abs(err) / 90f);
+            Breaker.Vehicle.HaulerDriverInput.DevBrake = 0f;
+            _gotoState = backing ? "stuck" : $"driving {dist:0} m";
+        }
+
+        private static Camera _photoCam;
+        private static RenderTexture _photoRt;
+        private static int _photoFrames;
+        private static string _photoPath;
+
+        /// <summary>
+        /// The game camera rendered into a texture of its own for a few frames (so its temporal filtering settles),
+        /// then saved: a clean picture at any size, with none of the on-screen panels, which draw over the screen and
+        /// not into the camera.
+        /// </summary>
+        private static string Photo(Breaker.Vehicle.PlayerRig rig, string file, int w, int h, int frames)
+        {
+            Camera cam = rig != null && rig.View != null ? rig.View : Camera.main;
+            if (cam == null) return "failed: no camera";
+            if (_photoRt != null) return "failed: a photo is still being taken";
+            Directory.CreateDirectory("Library/BreakerShots");
+            _photoPath = "Library/BreakerShots/" + file + ".png";
+            if (File.Exists(_photoPath)) File.Delete(_photoPath);
+            _photoRt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "BreakerPhoto" };
+            _photoCam = cam;
+            _photoFrames = Mathf.Max(2, frames);
+            cam.targetTexture = _photoRt;
+            EditorApplication.update -= PhotoTick; EditorApplication.update += PhotoTick;
+            return "ok " + _photoPath;
+        }
+
+        private static void PhotoTick()
+        {
+            if (_photoRt == null) { EditorApplication.update -= PhotoTick; return; }
+            if (EditorApplication.isPlaying && _photoCam != null && --_photoFrames > 0) return;
+            EditorApplication.update -= PhotoTick;
+            if (_photoCam != null)
+            {
+                RenderTexture was = RenderTexture.active;
+                RenderTexture.active = _photoRt;
+                var tex = new Texture2D(_photoRt.width, _photoRt.height, TextureFormat.RGB24, false, false);
+                tex.ReadPixels(new Rect(0, 0, _photoRt.width, _photoRt.height), 0, 0);
+                tex.Apply();
+                RenderTexture.active = was;
+                File.WriteAllBytes(_photoPath, tex.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(tex);
+                _photoCam.targetTexture = null;
+            }
+            _photoRt.Release();
+            UnityEngine.Object.DestroyImmediate(_photoRt);
+            _photoRt = null;
+            _photoCam = null;
+        }
+
         /// <summary>Put the running game into a state worth a picture: walk, look, stand the camera off, use the phone, set the hour or the body.</summary>
         private static string Game(string[] a)
         {
@@ -154,6 +260,27 @@ namespace Breaker.EditorTools
                         rig.Enter(v, 0);
                         return "ok " + v.DisplayName;
                     }
+                case "part":
+                    // game part <bone>: open or shut that part of the vehicle the player sits in (engine_lid, hood, glovebox_lid...)
+                    {
+                        var parts = rig != null && rig.Current != null ? rig.Current.GetComponent<Breaker.Vehicle.VehicleParts>() : null;
+                        if (parts == null) return "failed: not in a vehicle with parts";
+                        foreach (var p in parts.Parts)
+                            if (a.Length > 2 && p.Spec.Bone == a[2]) { parts.Toggle(p); return "ok"; }
+                        return "failed: no part " + (a.Length > 2 ? a[2] : "(none given)");
+                    }
+                case "lamps":
+                    // game lamps on|off: hazards, headlamps on main beam and the park brake latched, to light the tell-tales
+                    {
+                        var el = rig != null && rig.Current != null ? rig.Current.GetComponent<Breaker.Vehicle.VehicleElectrics>() : null;
+                        var cab = rig != null && rig.Current != null ? rig.Current.GetComponent<Breaker.Vehicle.VehicleCabin>() : null;
+                        if (el == null) return "failed: not in a vehicle";
+                        bool on = a.Length > 2 && a[2] == "on";
+                        el.Hazard = on; el.HighBeam = on;
+                        el.Lights = on ? Breaker.Vehicle.LightSwitch.Low : Breaker.Vehicle.LightSwitch.Off;
+                        if (cab != null) cab.ParkBrake = on;
+                        return "ok";
+                    }
                 case "leave":
                     // game leave: get out of the seat
                     if (rig == null || !rig.Seated) return "failed: not in a seat";
@@ -190,8 +317,9 @@ namespace Breaker.EditorTools
                     else if (what == "down") phone.DevPress(1, false);
                     else if (what == "open") phone.DevPress(0, true);
                     else if (what == "back") phone.DevPress(0, false, true);
+                    else if (what == "answer") phone.DevAnswer();
                     else if (what == "wheelup" || what == "wheeldown" || what == "lmb" || what == "rmb") phone.DevMouse(what);
-                    else return "failed: game phone out|in|call|text|down|open|back|torch|wheelup|wheeldown|lmb|rmb";
+                    else return "failed: game phone out|in|answer|call|text|down|open|back|torch|wheelup|wheeldown|lmb|rmb";
                     return "ok";
                 case "sip":
                     Breaker.Vehicle.HeldCup.Ensure().Sip();
@@ -207,6 +335,127 @@ namespace Breaker.EditorTools
                     Breaker.Vehicle.PlayerNeeds.Instance.Body.Hunger = F(3);
                     Breaker.Vehicle.PlayerNeeds.Instance.Body.Warmth = F(4);
                     return "ok";
+                case "cam":
+                    // game cam off | fixed|ride|track <x y z> <look x y z> [fov]: a camera for pictures (see PlayerRig.DevCamera)
+                    {
+                        if (rig == null) return "failed: no player";
+                        string how = a.Length > 2 ? a[2] : "off";
+                        int mode = how == "fixed" ? 1 : how == "ride" ? 2 : how == "track" ? 3 : 0;
+                        if (mode != 0 && a.Length < 9) return "failed: game cam fixed|ride|track x y z lx ly lz [fov]";
+                        rig.DevCamera(mode, new Vector3(F(3), F(4), F(5)), new Vector3(F(6), F(7), F(8)), a.Length > 9 ? F(9) : 0f);
+                        return "ok";
+                    }
+                case "hud":
+                    // game hud on|off: every on-screen panel, for clean pictures
+                    {
+                        bool on = a.Length > 2 && a[2] == "on";
+                        foreach (var doc in UnityEngine.Object.FindObjectsByType<UnityEngine.UIElements.UIDocument>(FindObjectsSortMode.None))
+                            if (doc.rootVisualElement != null) doc.rootVisualElement.style.display = on ? UnityEngine.UIElements.DisplayStyle.Flex : UnityEngine.UIElements.DisplayStyle.None;
+                        return "ok";
+                    }
+                case "engine":
+                    // game engine: running, park brake off, in D (the vehicle the player sits in)
+                    {
+                        var input = rig != null && rig.Current != null ? rig.Current.GetComponent<Breaker.Vehicle.HaulerDriverInput>() : null;
+                        if (input == null) return "failed: not at the wheel of a truck";
+                        var ctl = input.GetComponent<Breaker.Vehicle.VehicleController>();
+                        input.Mode = Breaker.Vehicle.DrivingMode.Automatic;
+                        if (ctl != null) ctl.DevStartEngine();
+                        if (input.Cabin != null) { input.Cabin.ParkBrake = false; input.Cabin.ParkHold = 0f; }
+                        if (ctl != null && ctl.Sim != null && ctl.Sim.Engine.Running) InDrive(input);
+                        var sim = ctl != null ? ctl.Sim : null;
+                        var shake = input.GetComponent<Breaker.Vehicle.EngineShake>();
+                        Transform eng = shake != null && shake.Rig != null ? shake.Rig.Find("engine") : null;
+                        string sh = eng != null ? $" shake {shake.Intensity:0.00} engine {eng.localEulerAngles.ToString("0.000")} {eng.localPosition.ToString("0.0000")}" : " no engine shake";
+                        return sim == null ? "ok" : $"ok running {sim.Engine.Running} rpm {sim.EngineRpm:0} gear {sim.Transmission.Gear} selector {input.Selector} speed {ctl.ForwardSpeed:0.0}" + sh;
+                    }
+                case "pedal":
+                    // game pedal <throttle> <steer> [brake] | game pedal off
+                    if (a.Length > 2 && a[2] == "off") { Breaker.Vehicle.HaulerDriverInput.DevPedals = false; return "ok"; }
+                    Breaker.Vehicle.HaulerDriverInput.DevPedals = true;
+                    Breaker.Vehicle.HaulerDriverInput.DevThrottle = Mathf.Clamp01(F(2));
+                    Breaker.Vehicle.HaulerDriverInput.DevSteer = Mathf.Clamp(F(3), -1f, 1f);
+                    Breaker.Vehicle.HaulerDriverInput.DevBrake = Mathf.Clamp01(F(4));
+                    return "ok";
+                case "tp":
+                    // game tp <x> <z> <yaw>: the vehicle the player sits in, stood on the ground there
+                    {
+                        var ctl = rig != null && rig.Current != null ? rig.Current.GetComponent<Breaker.Vehicle.VehicleController>() : null;
+                        if (ctl == null) return "failed: not in a vehicle";
+                        Vector3 p = new Vector3(F(2), 500f, F(3));
+                        p.y = GroundAt(p, ctl.GroundMask) + 1.2f;
+                        ctl.DevTeleport(p, F(4));
+                        return "ok " + p.ToString("0.0");
+                    }
+                case "goto":
+                    // game goto <x> <z> [throttle] [stop radius] | game goto off: steer the vehicle the player drives to a point
+                    {
+                        if (a.Length > 2 && a[2] == "off") { _goto = null; Breaker.Vehicle.HaulerDriverInput.DevPedals = false; return "ok"; }
+                        var ctl = rig != null && rig.Current != null ? rig.Current.GetComponent<Breaker.Vehicle.VehicleController>() : null;
+                        if (ctl == null) return "failed: not in a vehicle";
+                        _goto = ctl;
+                        _gotoAt = new Vector2(F(2), F(3));
+                        _gotoThrottle = a.Length > 4 ? F(4) : 0.6f;
+                        _gotoRadius = a.Length > 5 ? F(5) : 12f;
+                        _gotoStuck = 0f;
+                        EditorApplication.update -= GotoTick; EditorApplication.update += GotoTick;
+                        return "ok";
+                    }
+                case "mudspots":
+                    // game mudspots: where the mud is (centre, size, facing), for driving through it
+                    {
+                        var sb = new System.Text.StringBuilder("ok");
+                        foreach (var m in Breaker.Vehicle.MudField.All)
+                            sb.Append($" | {m.transform.position.x:0},{m.transform.position.z:0} {m.Size.x:0}x{m.Size.y:0} yaw {m.transform.eulerAngles.y:0}");
+                        return sb.ToString();
+                    }
+                case "story":
+                    // game story | game story stage <Hut|Mast|Section|Supply|DayDone>: where day 1 stands, the yards, the loads
+                    {
+                        var story = Breaker.Vehicle.StoryDirector.Instance;
+                        var dg = UnityEngine.Object.FindFirstObjectByType<Breaker.Vehicle.DeliveryGame>();
+                        if (story == null || dg == null) return "failed: no story or delivery game";
+                        if (a.Length > 3 && a[2] == "stage")
+                        {
+                            if (!System.Enum.TryParse(a[3], true, out Breaker.Vehicle.StoryDirector.Stage s)) return "failed: Hut|Mast|Section|Supply|DayDone";
+                            story.DevSet(s);
+                        }
+                        var ph = Breaker.Vehicle.Phone.Instance;
+                        var sb = new System.Text.StringBuilder($"ok stage {story.Now} | goto {(_gotoState == "" ? "-" : _gotoState)} | \"{story.Objective}\" | money {dg.Money} | truck {dg.TruckName}");
+                        sb.Append($" | cargo {(dg.Cargo != null && dg.Cargo.Type != null ? dg.Cargo.What + " -> " + dg.SiteName(dg.To) : "-")} | here {dg.SiteName(dg.SiteHere)} handling {dg.Handling:0.00}");
+                        sb.Append($" | phone {(ph == null ? "-" : ph.Ringing ? "RINGING" : ph.InCall ? "in call" : "idle")} bars {Breaker.Vehicle.Coverage.Bars}");
+                        for (int i = 0; i < dg.Offers.Count; i++) sb.Append($" | offer{i} {dg.Offers[i].Cargo.Name} -> {dg.SiteName(dg.Offers[i].To)} {dg.Offers[i].Pay}");
+                        if (a.Length > 2 && a[2] == "sites")
+                            for (int i = 0; i < dg.SiteCount; i++) sb.Append($" | {i} {dg.SiteName(i)} {dg.SiteAt(i).x:0},{dg.SiteAt(i).z:0}{(dg.Known(i) ? "" : " (unknown)")}");
+                        return sb.ToString();
+                    }
+                case "load":
+                    // game load <0..2>: take that offered load, as the 1-3 keys do
+                    {
+                        var dg = UnityEngine.Object.FindFirstObjectByType<Breaker.Vehicle.DeliveryGame>();
+                        if (dg == null || dg.Offers.Count == 0) return "failed: no loads offered here (stop inside a yard, empty)";
+                        dg.Choose((int)F(2));
+                        return "ok";
+                    }
+                case "tpsite":
+                    // game tpsite <site name part> [ahead metres] [yaw]: the vehicle stood at a yard
+                    {
+                        var dg = UnityEngine.Object.FindFirstObjectByType<Breaker.Vehicle.DeliveryGame>();
+                        var ctl = rig != null && rig.Current != null ? rig.Current.GetComponent<Breaker.Vehicle.VehicleController>() : null;
+                        if (dg == null || ctl == null) return "failed: not in a vehicle";
+                        int site = -1;
+                        for (int i = 0; i < dg.SiteCount; i++) if (dg.SiteName(i).IndexOf(a.Length > 2 ? a[2] : "", System.StringComparison.OrdinalIgnoreCase) >= 0) { site = i; break; }
+                        if (site < 0) return "failed: no such site";
+                        float yaw = a.Length > 4 ? F(4) : 0f, ahead = a.Length > 3 ? F(3) : 0f;
+                        Vector3 p = dg.SiteAt(site) - Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * ahead;
+                        p.y = 500f;
+                        p.y = GroundAt(p, ctl.GroundMask) + 1.2f;
+                        ctl.DevTeleport(p, yaw);
+                        return $"ok {dg.SiteName(site)} {p.ToString("0")}";
+                    }
+                case "photo":
+                    // game photo <file> [w h] [frames]: the view without any on-screen panel, at w x h (default 3840 x 2160)
+                    return Photo(rig, a.Length > 2 ? a[2] : "photo", a.Length > 4 ? (int)F(3) : 3840, a.Length > 4 ? (int)F(4) : 2160, a.Length > 5 ? (int)F(5) : 12);
                 case "where":
                     return rig == null ? "failed: no player" : "ok " + rig.transform.position.ToString("0.00") + " " + rig.name;
                 default:
@@ -280,6 +529,16 @@ namespace Breaker.EditorTools
                     case "car-materials":
                         // Which materials the vehicles wear, and on what, into Library/BreakerCarMaterials.txt.
                         result = CarWeathering.Survey("Library/BreakerCarMaterials.txt");
+                        break;
+                    case "rebuild-banz":
+                        // The BANZ prefab again from its model, configs and all (the scenes that place it follow)
+                        result = HaulerTestSceneBuilder.RebuildVehicle("BANZ") ?? "ok";
+                        break;
+                    case "rebuild-forilla":
+                        result = HaulerTestSceneBuilder.RebuildVehicle("FORILLA") ?? "ok";
+                        break;
+                    case "rebuild-grog":
+                        result = HaulerTestSceneBuilder.RebuildVehicle("GROG") ?? "ok";
                         break;
                     case "weather-cars":
                         result = CarWeathering.Run();

@@ -56,6 +56,11 @@ namespace Breaker.Vehicle
         public string Objective { get; private set; } = "";
         public float ObjectiveUntil { get; private set; }
 
+        [Tooltip("Real minutes for one in-game hour while there is work to do. The clock stops in the hut and once the day is done: nobody fails for being slow.")]
+        public float MinutesPerGameHour = 4f;
+        private TimeOfDay _clock;
+        private Stage _clockSetFor = (Stage)(-1);
+
         private DeliveryGame _game;
         private Phone _phone;
         private StoryBridge _bridge;
@@ -150,6 +155,17 @@ namespace Breaker.Vehicle
             }
         }
 
+        /// <summary>The day's clock runs only while the story has work out on the tracks (host and guest alike, from the stage).</summary>
+        private void RunClock()
+        {
+            if (_clock == null) _clock = FindFirstObjectByType<TimeOfDay>();
+            if (_clock == null) return;
+            if (_clockSetFor == Now) return;                               // set on each new stage, so the dev key that holds the clock still works
+            _clockSetFor = Now;
+            _clock.DayLengthMinutes = Mathf.Max(0.1f, MinutesPerGameHour) * 24f;
+            _clock.Running = Now > Stage.Hut && Now < Stage.DayDone;
+        }
+
         private void Save()
         {
             PlayerPrefs.SetInt(Key, (int)Now);
@@ -172,6 +188,16 @@ namespace Breaker.Vehicle
             Objective = Now == Stage.Mast ? "GET UP TO THE RADIO MAST" : Now == Stage.Section ? "BRIDGE SECTION: SAWMILL TO THE WASHOUT"
                       : Now == Stage.Supply ? "DRUMS AND THE CLINIC BOX: DEPOT TO THE VILLAGE" : Now == Stage.DayDone ? "DAY ONE DONE" : "";
             ObjectiveUntil = Time.time + 9f;
+        }
+
+        /// <summary>Developer builds: jump the day to a stage (editor remote), with the bridge and notes to match.</summary>
+        public void DevSet(Stage s)
+        {
+            if (!BreakerBuild.Dev) return;
+            _called = s > Stage.Hut;
+            if (s <= Stage.Supply) { _drums = false; _box = false; }
+            if (_bridge != null) { if (s > Stage.Section) _bridge.Repair(); else _bridge.Break(); }
+            Go(s);
         }
 
         private void Go(Stage next)
@@ -219,6 +245,7 @@ namespace Breaker.Vehicle
         private void Update()
         {
             NetSession net = NetSession.Instance;
+            RunClock();
             if (net != null && net.Online && !net.IsHost) return;          // the host's game tells the story
 
             switch (Now)

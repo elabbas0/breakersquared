@@ -3,6 +3,7 @@
 Vehicle frame everywhere: +X forward, +Y left, +Z up, metres.
 """
 import math
+import os
 
 import bmesh
 import bpy
@@ -595,6 +596,145 @@ class Rig:
 
     def hierarchy(self):
         return {n: {k: v for k, v in self.bones[n].items() if k != "owned" and v is not None} for n in self.order}
+
+
+# --------------------------------------------------------------------------------------- tell-tale symbols
+
+TELL_ICONS = ("turn_left", "turn_right", "high_beam", "lights", "diff_lock", "low_range", "oil", "charge", "coolant",
+              "air_front", "air_rear", "park_brake", "stop")
+
+
+def icon_texture(path, kind, size=128):
+    """A tell-tale's symbol, white on black, in the usual pictograms (arrow, beam, oil can, battery, thermometer,
+    P in a circle ...). The game uses the picture as the lamp's emissive map: lit, only the symbol shines, in the
+    lamp's own colour; unlit it shows faintly through the dark lens."""
+    from PIL import Image, ImageDraw, ImageFont
+    S = size * 4
+    im = Image.new("RGB", (S, S), (0, 0, 0))
+    d = ImageDraw.Draw(im)
+    W_ = (255, 255, 255)
+    lw = int(S * 0.06)
+    c = S / 2
+
+    def font(px):
+        for f in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "DejaVuSans-Bold.ttf", "arialbd.ttf"):
+            try:
+                return ImageFont.truetype(f, px)
+            except OSError:
+                continue
+        return ImageFont.load_default()
+
+    def text(t, cx, cy, px):
+        f = font(int(px))
+        box = d.textbbox((0, 0), t, font=f)
+        d.text((cx - (box[2] - box[0]) / 2 - box[0], cy - (box[3] - box[1]) / 2 - box[1]), t, fill=W_, font=f)
+
+    def lamp(rays_down):
+        """Headlamp: a D facing left, rays out of its flat side."""
+        d.chord([S * 0.42, S * 0.24, S * 0.86, S * 0.76], 90, 270, fill=None, outline=W_, width=lw) if False else None
+        d.pieslice([S * 0.40, S * 0.24, S * 0.84, S * 0.76], 270, 90, fill=W_)
+        d.pieslice([S * 0.40 + lw, S * 0.24 + lw, S * 0.84 - lw, S * 0.76 - lw], 270, 90, fill=(0, 0, 0))
+        d.line([(S * 0.62, S * 0.25), (S * 0.62, S * 0.75)], fill=W_, width=lw)
+        for k in range(5):
+            y = S * (0.30 + 0.10 * k)
+            d.line([(S * 0.14, y + (S * 0.08 if rays_down else 0)), (S * 0.52, y)], fill=W_, width=int(lw * 0.8))
+
+    if kind in ("turn_left", "turn_right"):
+        pts = [(0.12, 0.5), (0.48, 0.18), (0.48, 0.36), (0.88, 0.36), (0.88, 0.64), (0.48, 0.64), (0.48, 0.82)]
+        if kind == "turn_right":
+            pts = [(1 - x, y) for x, y in pts]
+        d.polygon([(x * S, y * S) for x, y in pts], fill=W_)
+    elif kind == "high_beam":
+        lamp(False)
+    elif kind == "lights":
+        lamp(True)
+    elif kind == "diff_lock":
+        d.line([(S * 0.18, c), (S * 0.82, c)], fill=W_, width=lw)
+        for x in (0.14, 0.86):
+            d.rectangle([S * (x - 0.05), S * 0.28, S * (x + 0.05), S * 0.72], fill=W_)
+        d.ellipse([c - S * 0.16, c - S * 0.16, c + S * 0.16, c + S * 0.16], fill=(0, 0, 0), outline=W_, width=lw)
+        d.line([(c - S * 0.09, c - S * 0.09), (c + S * 0.09, c + S * 0.09)], fill=W_, width=int(lw * 0.8))
+        d.line([(c - S * 0.09, c + S * 0.09), (c + S * 0.09, c - S * 0.09)], fill=W_, width=int(lw * 0.8))
+    elif kind == "low_range":
+        d.rounded_rectangle([S * 0.10, S * 0.22, S * 0.90, S * 0.78], radius=S * 0.08, outline=W_, width=lw)
+        text("4L", c, c, S * 0.40)
+    elif kind == "oil":
+        d.polygon([(S * 0.18, S * 0.48), (S * 0.30, S * 0.42), (S * 0.62, S * 0.42), (S * 0.86, S * 0.32), (S * 0.90, S * 0.36), (S * 0.66, S * 0.70), (S * 0.18, S * 0.70)], fill=W_)
+        d.rectangle([S * 0.36, S * 0.34, S * 0.46, S * 0.42], fill=W_)
+        d.line([(S * 0.30, S * 0.32), (S * 0.52, S * 0.32)], fill=W_, width=int(lw * 0.8))
+        d.line([(S * 0.18, S * 0.48), (S * 0.06, S * 0.42)], fill=W_, width=int(lw * 0.8))
+        d.ellipse([S * 0.84, S * 0.48, S * 0.92, S * 0.60], fill=W_)       # the drip
+    elif kind == "charge":
+        d.rectangle([S * 0.12, S * 0.32, S * 0.88, S * 0.78], outline=W_, width=lw)
+        for x in (0.24, 0.66):
+            d.rectangle([S * x, S * 0.22, S * (x + 0.10), S * 0.32], fill=W_)
+        d.line([(S * 0.22, S * 0.54), (S * 0.38, S * 0.54)], fill=W_, width=lw)
+        d.line([(S * 0.62, S * 0.54), (S * 0.78, S * 0.54)], fill=W_, width=lw)
+        d.line([(S * 0.70, S * 0.46), (S * 0.70, S * 0.62)], fill=W_, width=lw)
+    elif kind == "coolant":
+        d.line([(c, S * 0.12), (c, S * 0.58)], fill=W_, width=lw)
+        for k in range(3):
+            y = S * (0.20 + 0.11 * k)
+            d.line([(c, y), (c + S * 0.14, y)], fill=W_, width=int(lw * 0.7))
+        d.ellipse([c - S * 0.09, S * 0.56, c + S * 0.09, S * 0.74], fill=W_)
+        for k in range(2):        # waves
+            y = S * (0.80 + 0.08 * k)
+            pts = [(S * (0.12 + 0.76 * i / 24), y + S * 0.03 * math.sin(i / 24 * 4 * math.pi)) for i in range(25)]
+            d.line(pts, fill=W_, width=int(lw * 0.7))
+    elif kind in ("air_front", "air_rear"):
+        d.ellipse([S * 0.12, S * 0.12, S * 0.88, S * 0.88], outline=W_, width=lw)
+        text("AIR", c, S * 0.42, S * 0.24)
+        text("1" if kind == "air_front" else "2", c, S * 0.66, S * 0.20)
+    elif kind == "park_brake":
+        d.ellipse([S * 0.24, S * 0.24, S * 0.76, S * 0.76], outline=W_, width=lw)
+        text("P", c, c, S * 0.34)
+        d.arc([S * 0.08, S * 0.14, S * 0.92, S * 0.86], 120, 240, fill=W_, width=lw)
+        d.arc([S * 0.08, S * 0.14, S * 0.92, S * 0.86], 300, 60, fill=W_, width=lw)
+    elif kind == "stop":
+        pts = [(c + S * 0.40 * math.cos(math.radians(22.5 + 45 * k)), c + S * 0.40 * math.sin(math.radians(22.5 + 45 * k))) for k in range(8)]
+        d.polygon(pts, outline=W_, width=lw)
+        text("STOP", c, c, S * 0.20)
+    else:
+        raise ValueError("no symbol for tell-tale " + kind)
+    im.resize((size, size), Image.LANCZOS).save(path)
+    return path
+
+
+def icon_material(kind, texdir):
+    """One material per symbol, `icon_<kind>`, shared by every lamp that shows it (the game textures it by name)."""
+    name = "icon_" + kind
+    m = bpy.data.materials.get(name)
+    if m is not None:
+        return m
+    path = icon_texture(os.path.join(texdir, name + ".png"), kind)
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    t = nt.nodes.new("ShaderNodeTexImage")
+    t.image = bpy.data.images.load(path, check_existing=True)
+    t.image.pack()
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.inputs["Factor"].default_value = 0.85
+    mix.inputs["B"].default_value = (0.02, 0.02, 0.02, 1)
+    nt.links.new(t.outputs["Color"], mix.inputs["A"])
+    nt.links.new(mix.outputs["Result"], b.inputs["Base Color"])          # unlit: the symbol faint through the lens
+    b.inputs["Roughness"].default_value = 0.25
+    return m
+
+
+def tell_face(name, kind, centre, right, up, w, h, texdir, round_=False):
+    """A tell-tale's lens face with its symbol: a quad (or a disc for round jewels) facing right x up, named `name`."""
+    centre, right, up = Vector(centre), Vector(right).normalized(), Vector(up).normalized()
+    if round_:
+        ob = image_disc(name, centre, right, up, w / 2, os.path.join(texdir, "icon_" + kind + ".png") if os.path.exists(os.path.join(texdir, "icon_" + kind + ".png")) else icon_texture(os.path.join(texdir, "icon_" + kind + ".png"), kind), seg=24, glow=0.0)
+    else:
+        corners = [centre - right * w / 2 - up * h / 2, centre + right * w / 2 - up * h / 2, centre + right * w / 2 + up * h / 2, centre - right * w / 2 + up * h / 2]
+        ob = image_quad(name, [tuple(p) for p in corners], icon_texture(os.path.join(texdir, "icon_" + kind + ".png"), kind))
+    ob.data.materials.clear()
+    ob.data.materials.append(icon_material(kind, texdir))
+    return ob
 
 
 # --------------------------------------------------------------------------------------- instrument faces

@@ -241,6 +241,16 @@ namespace Breaker.Vehicle
             return m;
         }
 
+        /// <summary>
+        /// The cab's inside: dash, seats, trims, controls. A wheel never reaches them, but the sampling does not test for
+        /// a wall in between, and in a small car the dash sits within reach of the front wheels.
+        /// </summary>
+        private static bool InCab(string nm) =>
+            nm.StartsWith("dashboard", StringComparison.Ordinal) || nm.StartsWith("seat", StringComparison.Ordinal) || nm.StartsWith("int_", StringComparison.Ordinal)
+            || nm == "console" || nm == "cabin_trim" || nm == "cab_interior" || nm == "floor_mats" || nm.EndsWith("_card", StringComparison.Ordinal)
+            || nm.StartsWith("steering_", StringComparison.Ordinal) || nm.StartsWith("pedal_", StringComparison.Ordinal) || nm.StartsWith("tell_", StringComparison.Ordinal)
+            || nm.StartsWith("dial_", StringComparison.Ordinal) || nm.Contains("headliner");
+
         private void SampleChassis(List<Site> sites, Vector3[] hubs, float[] radii, List<int>[] perWheel)
         {
             int n = hubs.Length;
@@ -254,7 +264,7 @@ namespace Breaker.Vehicle
                 Mesh mesh = mf.sharedMesh;
                 string nm = mf.name;
                 if (mesh == null || nm.StartsWith("lens_", StringComparison.Ordinal) || nm.StartsWith("bulb_", StringComparison.Ordinal) || nm.StartsWith("mud_", StringComparison.Ordinal)
-                    || nm.StartsWith("needle_", StringComparison.Ordinal) || nm.Contains("glass") || nm.Contains("instrument") || nm.StartsWith("reflector_", StringComparison.Ordinal)) continue;
+                    || nm.StartsWith("needle_", StringComparison.Ordinal) || nm.Contains("glass") || nm.Contains("instrument") || nm.StartsWith("reflector_", StringComparison.Ordinal) || InCab(nm)) continue;
                 if (!mesh.isReadable) { unreadable++; continue; }
                 var rend = mf.GetComponent<Renderer>();
                 if (rend == null) continue;

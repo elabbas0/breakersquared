@@ -86,6 +86,8 @@ namespace Breaker.Vehicle
         public float Gait => Mathf.Clamp01(_speed / 1.5f);
         public float StepPhase => _phase;
         /// <summary>How far the right shoulder is from where it would be standing still (the walk's bob and sway, the hips' drop): what a hand holding something up rides on.</summary>
+        /// <summary>Which way the hips and chest face (degrees): the seat's way when seated, trailing the eyes on foot.</summary>
+        public float BodyYaw => _rootYaw;
         public Vector3 ShoulderSway => _show[UpArmR] != null ? _show[UpArmR].position - (_rootPos + Quaternion.Euler(0f, _rootYaw, 0f) * _restAt[UpArmR]) : Vector3.zero;
 
         /// <summary>
@@ -181,7 +183,7 @@ namespace Breaker.Vehicle
         private NetVehicle Who => Remote ? RemoteVehicle : _rig.Current;
         private int WhichSeat => Remote ? RemoteSeat : _rig.CurrentSeat;
         private bool AtWheel => Sitting && !OnBench && WhichSeat == 0;
-        private bool SeenFromOutside => Remote || _rig.Orbit;
+        private bool SeenFromOutside => Remote || _rig.Orbit || _rig.DevCamOn;
         private float EyeUp => Remote ? 1.68f : _rig.EyeHeight;
         private Vector3 Feet => Remote ? RemoteFeet : transform.position;
 

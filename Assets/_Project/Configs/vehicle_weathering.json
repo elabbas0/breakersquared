@@ -2,6 +2,7 @@
     "seed": 1977,
     "size": 1024,
     "tileMetres": 2.4,
+    "interiorTileMetres": 0.5,
     "normalStrength": 0.9,
     "paintFade": 0.22,
     "paintChips": 0.12,
@@ -18,5 +19,9 @@
     "paintDust": 0.4,
     "paintMud": 0.3,
     "paintSpots": 0.3,
-    "dashScuffs": 0.4
+    "dashScuffs": 0.4,
+    "paintMetallic": 0.4,
+    "paintGloss": 0.8,
+    "paintCoat": 0.85,
+    "steelMetallic": 0.95
 }

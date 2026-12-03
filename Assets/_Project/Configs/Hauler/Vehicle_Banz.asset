@@ -12,14 +12,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0716125e02f876b1ade717576bc43751, type: 3}
   m_Name: Vehicle_Banz
   m_EditorClassIdentifier: Breaker.Vehicle::Breaker.Vehicle.VehicleConfig
-  TotalMass: 2780
-  CenterOfMass: {x: 0, y: 0.8, z: -1.55}
-  InertiaBoxSize: {x: 1.8, y: 1.7, z: 4.9}
+  TotalMass: 2050
+  CenterOfMass: {x: 0, y: 0.76, z: -1.3}
+  InertiaBoxSize: {x: 1.69, y: 1.7, z: 4.47}
   Axles:
   - Name: Front
     PositionZ: 0
-    HalfTrack: 0.7875
-    StrutTopHeight: 0.455
+    HalfTrack: 0.715
+    StrutTopHeight: 0.45500004
     Tire: {fileID: 11400000, guid: 2a0caa1c24ea69441a66262d775403d7, type: 2}
     Suspension: {fileID: 11400000, guid: a7a348b44a5449c4d8fd511ae1123fb9, type: 2}
     SteerFactor: 1
@@ -31,9 +31,9 @@ MonoBehaviour:
     BrakeTorque: 3200
     HandbrakeTorque: 0
   - Name: Rear
-    PositionZ: -2.98
-    HalfTrack: 0.795
-    StrutTopHeight: 0.455
+    PositionZ: -2.625
+    HalfTrack: 0.7125
+    StrutTopHeight: 0.45500004
     Tire: {fileID: 11400000, guid: 2a0caa1c24ea69441a66262d775403d7, type: 2}
     Suspension: {fileID: 11400000, guid: 84c3054ebbd0a754d96f573f0c92b6a4, type: 2}
     SteerFactor: 0
@@ -59,9 +59,9 @@ MonoBehaviour:
   HighSpeedReference: 25
   Ackermann: 0.8
   DragCoefficient: 0.6
-  FrontalArea: 3.2
+  FrontalArea: 2.7
   SideDragCoefficient: 1
-  SideArea: 7.5
+  SideArea: 6.4
   AirDensity: 1.225
   Substeps: 8
   SolverIterations: 8

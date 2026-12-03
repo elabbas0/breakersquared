@@ -391,16 +391,18 @@ for s, n in ((1, "L"), (-1, "R")):
     add(brk, "frame", sub=True)
 
 # =============================================================================================== POWERTRAIN (under the cab)
-eng = K.join("engine", [
-    K.box("e", (-0.42, 0.50), (-0.24, 0.24), (0.95, 1.36), ENGINE, 0.02),
-    K.transform(K.box("e", (-0.40, 0.48), (0.10, 0.36), (1.20, 1.46), ENGINE, 0.03), K.rot_about((0, 0.24, 1.25), (1, 0, 0), math.radians(-20))),
-    K.transform(K.box("e", (-0.40, 0.48), (-0.36, -0.10), (1.20, 1.46), ENGINE, 0.03), K.rot_about((0, -0.24, 1.25), (1, 0, 0), math.radians(20))),
-    K.box("sump", (-0.30, 0.40), (-0.20, 0.20), (0.74, 0.96), FRAME_BLACK, 0.03),
-    K.cyl("fan", (0.52, 0, 1.22), (0.58, 0, 1.22), 0.30, PLASTIC, 20),
-    K.box("radiator", (0.98, 1.06), (-0.42, 0.42), (0.98, 1.72), DARK, 0.01),
-    K.lathe("bell", [(-0.60, 0.20), (-0.44, 0.27), (-0.40, 0.27)], ENGINE, origin=(0, 0, 1.08), axis=(1, 0, 0), seg=24),
-    K.box("gearbox", (-1.28, -0.58), (-0.19, 0.19), (0.88, 1.26), ENGINE, 0.04)])
-add(eng, "frame")
+# A water-cooled V8 diesel on its own bone (the game rocks it on its mounts), the gearbox bolted behind it; the
+# radiator stays on the frame. Seen with the lid of the engine cover open, from the cab.
+import kz_engine
+ENGINE_ALU = M("engine_alu", (0.50, 0.50, 0.50), 0.38, metal=0.85, dirt=0.8, mud=0)
+ENGINE_ACCENT = M("engine_accent", (0.75, 0.55, 0.04), 0.45, mud=0, dirt=0.6)
+rig.bone("engine", (0.04, 0, 1.02), "frame", note="engine and gearbox on their mounts: the game rocks it with the firing pulses and the torque")
+eng = K.join("engine_v8", kz_engine.v8_diesel(0.50, -0.42, 1.02, dict(cast=ENGINE, alu=ENGINE_ALU, steel=STEEL, dark=DARK, plastic=PLASTIC, hose=RUBBER_FLAP, accent=ENGINE_ACCENT)) +
+             [K.box("gearbox", (-1.28, -0.58), (-0.19, 0.19), (0.88, 1.26), ENGINE, 0.04)])
+add(eng, "engine")
+add(K.join("radiator", [K.box("core", (0.98, 1.06), (-0.42, 0.42), (0.98, 1.72), DARK, 0.01), K.box("shroud", (0.80, 0.98), (-0.36, 0.36), (1.00, 1.50), PLASTIC, 0.02),
+                        K.box("tank_top", (0.97, 1.07), (-0.44, 0.44), (1.70, 1.76), ENGINE, 0.01), K.tube("hose", [(0.72, 0, 1.50), (0.85, 0, 1.55), (0.98, 0, 1.60)], 0.028, RUBBER_FLAP, 12)]), "frame")
+add(K.join("engine_mounts", [K.box("m", (x - 0.05, x + 0.05), (s * 0.24, s * 0.38), (0.98, 1.04), RUBBER, 0.008) for x in (0.40, -0.50) for s in (1, -1)]), "frame")
 # Exhaust: front pipe, transverse silencer behind the bumper on the right, outlet to the right.
 # The silencer is not legible on the sheets; position follows the two round ends in the front view (y -0.74, z 0.83).
 exh = K.join("exhaust", [K.tube("p", [(0.30, -0.33, 1.05), (0.62, -0.36, 0.92), (0.80, -0.36, 0.80)], 0.045, STEEL, 10),
@@ -674,6 +676,7 @@ for s, sn in ((1, "L"), (-1, "R")):
     doors[sn] = d
 for s in (1, -1):
     boolean(shell, K.box("c", (0.040, 1.077), (s * 0.80, s * 1.40), (1.560, 2.634), None))
+boolean(shell, K.box("engine_hole", (-0.145, 0.52), (-0.30, 0.14), (1.20, 1.70), None))     # the floor is open under the engine-cover lid
 tumble(shell)
 paint_inside(shell)
 K.bevel(shell, 0.028, 3, 50.0)     # the pressed-steel cab has soft ~3 cm corners
@@ -1070,7 +1073,7 @@ for k, ob in enumerate(rigid_objs):
             break
 
 # --- mud thrown by the wheels
-SKIP_MUD = ("lens_", "bulb_", "reflector_", "tell_", "switch_", "int_", "needle_", "stalk_", "window_crank", "rim_", "tire_", "spare", "door_glass", "windscreen", "sleeper_glass", "mirror", "tilt_", "seat_", "cab_interior", "dashboard",
+SKIP_MUD = ("engine_v8", "radiator", "engine_mounts", "lens_", "bulb_", "reflector_", "tell_", "switch_", "int_", "needle_", "stalk_", "window_crank", "rim_", "tire_", "spare", "door_glass", "windscreen", "sleeper_glass", "mirror", "tilt_", "seat_", "cab_interior", "dashboard",
             "steering", "instrument", "pedal", "gear_lever", "handbrake", "brand_letters", "headlight", "bumper_lamp", "panel_lamp", "number_plate")
 targets = [o for o in rigid_objs if not o.name.startswith(SKIP_MUD)]
 allv, allf, owner = [], [], []
@@ -1096,7 +1099,7 @@ for wn, w in WHEELS.items():
         d = Vector((rnd.uniform(-1.0, 0.55), -s_ * rnd.uniform(-0.25, 1.0), rnd.uniform(0.05, 1.0))).normalized()
         o = c + d * 0.66 + Vector((0, rnd.uniform(-0.18, 0.18), 0))
         hit, nrm, idx, dist = tree.ray_cast(o, d, 2.4)
-        if hit is None or hit.z > 1.75:
+        if hit is None or hit.z > 1.75 or (1.26 < hit.z and -0.63 < hit.x < 1.21 and abs(hit.y) < 1.08):     # none inside the cab (it is open to the engine below)
             continue
         ob = owner[idx]
         r = rnd.uniform(0.007, 0.030) * (1.3 if dist < 0.8 else 0.8)

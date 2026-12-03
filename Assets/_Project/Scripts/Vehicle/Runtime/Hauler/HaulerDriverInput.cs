@@ -42,6 +42,9 @@ namespace Breaker.Vehicle
         [NonSerialized] public bool Remote;
         /// <summary>The remote driver's pedals and wheel (0..1, steer −1..1).</summary>
         [NonSerialized] public float RemoteThrottle, RemoteBrake, RemoteSteer, RemoteClutch;
+        /// <summary>Developer builds: pedals and wheel worked from outside the game (the editor's remote), for pictures of driving.</summary>
+        public static bool DevPedals;
+        public static float DevThrottle, DevBrake, DevSteer;
         /// <summary>What this peer's driver is doing with the pedals right now (sent to the other peer).</summary>
         public float LocalThrottle { get; private set; }
         public float LocalBrake { get; private set; }
@@ -192,6 +195,8 @@ namespace Breaker.Vehicle
                     if (Controls.TurnRight.Pressed) Electrics.Turn = Electrics.Turn > 0 ? 0 : 1;
                 }
             }
+
+            if (Occupied && DevPedals && BreakerBuild.Dev) { kThrottle = DevThrottle; kBrake = DevBrake; kSteer = DevSteer; }
 
             if (Occupied)
             {

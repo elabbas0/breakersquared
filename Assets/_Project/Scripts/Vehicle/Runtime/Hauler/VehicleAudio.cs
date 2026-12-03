@@ -124,6 +124,8 @@ namespace Breaker.Vehicle
         [Range(-30f, 0f)] public float TyreDb = -10f;
         [Tooltip("Tyres sliding on a hard road.")]
         [Range(-30f, 6f)] public float SkidDb = 0f;
+        [Tooltip("Slide speed on a hard road (m/s) where the tyres start to be heard, and where they are at full voice. Below the first, an ordinary corner's scrub, they are silent.")]
+        public Vector2 SquealSlide = new Vector2(1.8f, 7.5f);
         [Range(-30f, 0f)] public float CabDb = -12f;
         [Range(-30f, 0f)] public float AmbientDb = -15f;
         [Tooltip("How far a stall, a door slam or the parking brake pushes everything else down (dB), and for how long (s).")]
@@ -558,7 +560,8 @@ namespace Breaker.Vehicle
             // Loose ground scrabbles and hisses under a sliding tyre; a hard road howls. A wet road howls much less.
             _scrub.Level = contact * (1f - mud) * Mathf.Clamp01((slideLoose - 0.8f) / 5f);
             _scrub.Source.pitch = Mathf.Clamp(0.7f + slideLoose / 16f, 0.7f, 1.35f);
-            float howl = ground > 0f ? Mathf.Clamp01((slideHard - 0.6f) / 2.6f) * Mathf.Clamp01(onHard / ground * 2f) * (1f - 0.6f * Weather.Wetness) : 0f;
+            float slid = Mathf.Clamp01((slideHard - SquealSlide.x) / Mathf.Max(0.1f, SquealSlide.y - SquealSlide.x));
+            float howl = ground > 0f ? slid * slid * Mathf.Clamp01(onHard / ground * 2f) * (1f - 0.6f * Weather.Wetness) : 0f;
             _squeal.Level = Mathf.MoveTowards(_squeal.Level, howl, dt * (howl > _squeal.Level ? 9f : 4f));
             if (_squealer != null) _squealer.Slide = slideHard;
             else _squeal.Source.pitch = Mathf.Lerp(0.62f, 0.84f, Mathf.Clamp01((slideHard - 1f) / 10f));       // truck tyres: lower than the car that was recorded

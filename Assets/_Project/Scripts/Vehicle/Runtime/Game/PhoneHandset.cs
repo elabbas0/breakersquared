@@ -594,8 +594,9 @@ namespace Breaker.Vehicle
                 _body.Holding = show || call;
                 if (call)
                 {
-                    // At the ear.
-                    _body.HoldWrist = eyeAt + eyeTurn * new Vector3(0.115f, -0.10f, 0.02f);
+                    // At the ear, which is behind the eyes and below them, not at the cheek: there the forearm stays
+                    // behind one's own eyes and out of view, instead of crossing the picture inside-out.
+                    _body.HoldWrist = eyeAt + eyeTurn * new Vector3(0.105f, -0.13f, -0.075f);
                     _body.HoldTurn = Quaternion.LookRotation(eyeTurn * new Vector3(-0.2f, 1f, 0.1f).normalized, eyeTurn * Vector3.right);
                 }
                 else
@@ -605,7 +606,9 @@ namespace Breaker.Vehicle
                     _body.HoldWrist = transform.TransformPoint(new Vector3(0.008f, -0.030f, 0.0185f) * Size) - fingers * 0.085f;
                 }
                 // The elbow hangs from the body, down and a little out: steered from the eyes it swung about with every look up or down.
-                _body.HoldElbow = bodyTurn * new Vector3(0.38f, -0.88f, -0.28f);
+                // From the chest, not the eyes: seated, the head turns and the shoulders do not, and an elbow aimed from the
+                // eyes then pointed into the chest when the driver looked aside on a call.
+                _body.HoldElbow = Quaternion.Euler(0f, _body.BodyYaw, 0f) * new Vector3(0.38f, -0.88f, -0.28f);
                 // The handset as a box for the fingers to close on, and the arm put onto it now that it has moved.
                 _body.HoldThing = call ? null : _model;
                 _body.HoldHalf = new Vector3(0.0218f, 0.0532f, 0.00585f);

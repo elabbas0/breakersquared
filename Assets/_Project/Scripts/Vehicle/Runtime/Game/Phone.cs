@@ -333,6 +333,10 @@ namespace Breaker.Vehicle
         private const float WheelGap = 0.08f;
 
         /// <summary>The phone is out and listening to its keys, so the mouse's wheel and buttons belong to it.</summary>
+        private bool _devAnswer;
+        /// <summary>Developer builds: answer a ringing phone as the phone key would (editor remote).</summary>
+        public void DevAnswer() { if (BreakerBuild.Dev && Ringing) _devAnswer = true; }
+
         public bool TakesMouse => Out && !Ringing && !InCall && !Dialling;
 
         private void Keys()
@@ -409,8 +413,9 @@ namespace Breaker.Vehicle
             {
                 if (!_sound.isPlaying) { _sound.clip = _ring; _sound.loop = true; _sound.Play(); }
                 _ringFor += dt;
-                if (Controls.PhoneKey.Pressed)
+                if (Controls.PhoneKey.Pressed || _devAnswer)
                 {
+                    _devAnswer = false;
                     string id = _ringing;
                     _ringing = null;
                     _sound.loop = false;

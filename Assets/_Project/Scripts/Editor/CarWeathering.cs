@@ -38,6 +38,8 @@ namespace Breaker.EditorTools
             public int size = 1024;
             /// <summary>One texture repeat per this many metres of the vehicle.</summary>
             public float tileMetres = 2.4f;
+            /// <summary>The same for the cab inside (dash, trims, seat cloth): a finer repeat, so the grain of the plastic and the weave of the cloth are baked at their real size.</summary>
+            public float interiorTileMetres = 0.5f;
             public float normalStrength = 1f;
             public float paintFade = 0.25f, paintChips = 0.25f, paintRust = 0.20f, paintStreaks = 0.35f, paintGrime = 0.40f;
             public float frameChips = 0.7f, frameRust = 0.55f, frameGrime = 0.7f;
@@ -45,9 +47,16 @@ namespace Breaker.EditorTools
             public float dashWear = 0.35f;
             public float paintScratches = 0.5f, paintDents = 0.5f, paintDust = 0.4f, paintMud = 0.3f, paintSpots = 0.3f;
             public float dashScuffs = 0.4f;
+            /// <summary>Paint over metal: flake in the paint (0 solid, 1 full metallic), gloss of intact paint, and the lacquer coat over it (worn off where it is chipped, scratched, rusty or muddy).</summary>
+            public float paintMetallic = 0.4f, paintGloss = 0.8f, paintCoat = 0.85f;
+            /// <summary>Bare steel and aluminium parts: how metallic, before rust and grime.</summary>
+            public float steelMetallic = 0.95f;
+
+            /// <summary>Metres per texture repeat for a surface class: the cab inside repeats finer than the body.</summary>
+            internal float TileFor(Surface s) => s == Surface.Dash || s == Surface.Fabric ? interiorTileMetres : tileMetres;
         }
 
-        private enum Surface { Skip, Paint, PaintInside, Frame, Steel, Dash, Fabric, Rubber }
+        internal enum Surface { Skip, Paint, PaintInside, Frame, Steel, Dash, Fabric, Rubber }
 
         /// <summary>Which surface a material is, by the name Blender gave it.</summary>
         private static Surface Classify(string name)
@@ -64,9 +73,9 @@ namespace Breaker.EditorTools
                     return Surface.Steel;
                 case "int_dash_crinkle": case "int_dash_insert": case "int_dash_plastic": case "int_dash": case "int_dash_grey":
                 case "int_black": case "int_trim_grey": case "int_vinyl_black": case "seat_vinyl": case "int_engine_cover":
-                case "plastic_dark": case "int_headliner":
+                case "plastic_dark":
                     return Surface.Dash;
-                case "int_seat_cloth": case "int_blanket":
+                case "int_seat_cloth": case "int_blanket": case "int_headliner":
                     return Surface.Fabric;
                 case "rubber": case "rubber_flap": case "int_floor_rubber":
                     return Surface.Rubber;
@@ -222,11 +231,14 @@ namespace Breaker.EditorTools
             m.SetFloat("_MetallicRemapMin", 0f); m.SetFloat("_MetallicRemapMax", 1f);
             m.SetFloat("_SmoothnessRemapMin", 0f); m.SetFloat("_SmoothnessRemapMax", 1f);
             m.SetFloat("_AORemapMin", 0f); m.SetFloat("_AORemapMax", 1f);
+            // A lacquer coat over painted metal: the second, sharp highlight is most of what tells paint on steel from plastic.
+            m.SetTexture("_CoatMaskMap", set.Coat);
+            m.SetFloat("_CoatMask", set.Coat != null ? bake.Settings.paintCoat : 0f);
             m.SetFloat("_UVBase", 5f);                          // triplanar
             m.SetFloat("_ObjectSpaceUVMapping", 1f);            // ... in the vehicle's own space, so it moves with it
             m.SetColor("_UVMappingMask", new Color(0f, 0f, 0f, 0f));
             // Object space is in the renderer's own units: scale back to metres, one repeat per tileMetres.
-            m.SetFloat("_TexWorldScale", objectScale / Mathf.Max(0.1f, bake.Settings.tileMetres));
+            m.SetFloat("_TexWorldScale", objectScale / Mathf.Max(0.05f, bake.Settings.TileFor(surface)));
             m.SetTextureScale("_BaseColorMap", Vector2.one);
             m.SetTextureOffset("_BaseColorMap", Vector2.zero);
             HaulerGlassMaterials.ValidateHdrp(m);
@@ -244,7 +256,7 @@ namespace Breaker.EditorTools
             private readonly Dictionary<Surface, Layers> _layers = new Dictionary<Surface, Layers>();
             private readonly Dictionary<string, Set> _sets = new Dictionary<string, Set>();
 
-            public sealed class Set { public Texture2D Colour, Mask, Normal; }
+            public sealed class Set { public Texture2D Colour, Mask, Normal, Coat; }
 
             public Bake(Settings s) { Settings = s; _n = s.size; }
 
@@ -252,7 +264,7 @@ namespace Breaker.EditorTools
             private sealed class Layers
             {
                 public float[] Height, Chip, Bare, Rust, Streak, Grime, Shade, Wear, Dust, Crack, RustTone, Scratch, Mud, Spot, Freckle, Stain, Oil;
-                public Texture2D Mask, Normal;
+                public Texture2D Mask, Normal, Coat;
             }
 
             public Set Get(Surface surface, Color tint)
@@ -261,7 +273,7 @@ namespace Breaker.EditorTools
                 string key = surface + "_" + tintKey;
                 if (_sets.TryGetValue(key, out Set set)) return set;
                 Layers l = LayersFor(surface);
-                set = new Set { Mask = l.Mask, Normal = l.Normal, Colour = SaveColour(surface, tint, l, $"{surface}_{tintKey}_color") };
+                set = new Set { Mask = l.Mask, Normal = l.Normal, Coat = l.Coat, Colour = SaveColour(surface, tint, l, $"{surface}_{tintKey}_color") };
                 _sets[key] = set;
                 return set;
             }
@@ -272,7 +284,8 @@ namespace Breaker.EditorTools
                 l = Make(surface);
                 string name = surface.ToString();
                 l.Mask = SaveMask(surface, l, name + "_mask");
-                l.Normal = SaveNormal(l.Height, name + "_normal");
+                l.Normal = SaveNormal(l.Height, name + "_normal", Settings.TileFor(surface));
+                if (surface == Surface.Paint || surface == Surface.PaintInside) l.Coat = SaveCoat(surface, l, name + "_coat");
                 SaveGrey(l.Height, name + "_height");
                 _layers[surface] = l;
                 return l;
@@ -377,15 +390,33 @@ namespace Breaker.EditorTools
                     default:                                                            // dash, fabric, rubber
                     {
                         bool fabric = surface == Surface.Fabric, rubber = surface == Surface.Rubber;
-                        float[] grain = Z(A((u, v) => Fbm(u, v, fabric ? 220 : 140, fabric ? 220 : 140, 2, seed + 1)));
-                        float[] wear = Z(A((u, v) => Fbm(u, v, 3, 3, 4, seed + 2)));
-                        float[] dust = Z(A((u, v) => Fbm(u, v, 5, 5, 4, seed + 3)));
-                        float[] crackLine = fabric ? null : Z(A((u, v) => Fbm(u, v, rubber ? 36 : 9, rubber ? 36 : 9, 3, seed + 4)));
-                        float[] crackWhere = fabric ? null : Z(A((u, v) => Fbm(u, v, 4, 4, 3, seed + 5)));
-                        float[] pill = fabric ? Z(A((u, v) => Fbm(u, v, 300, 300, 1, seed + 6))) : null;
-                        // Scuffs from boots and hands, and on the dash a few rings where a mug of tea stood.
-                        l.Scratch = Scratches(n, Mathf.RoundToInt((fabric ? 0f : 140f) * s.dashScuffs), seed + 20, 0f, 180f, 0.008f, 0.05f, 1.3f * px, 2, 0.8f);
-                        l.Stain = Rings(n, rubber ? 0 : Mathf.RoundToInt((fabric ? 4f : 7f) * s.dashScuffs), seed + 21, 16f * px, 30f * px, 1.8f * px, fabric ? 0.6f : 0.25f);
+                        // The cab inside repeats finer than the body (Settings.TileFor): k is how many times finer, so
+                        // the sizes below, set for the body's repeat, stay the same in millimetres.
+                        float k = s.tileMetres / s.TileFor(surface);
+                        int F(float cycles) => Mathf.Max(1, Mathf.RoundToInt(cycles / k));
+                        float[] grain, weave = null;
+                        if (fabric)
+                        {
+                            // Plain weave, a thread about 2.4 mm across, over and under; a heather of slightly
+                            // different yarns over it, and fibres.
+                            int t = Mathf.RoundToInt(s.TileFor(surface) * 1000f / 2.4f);
+                            float[] heather = Z(A((u, v) => Fbm(u, v, 160, 160, 2, seed + 7)));
+                            float[] fibre = Z(A((u, v) => Fbm(u, v, 700, 700, 1, seed + 1)));
+                            weave = A((u, v) => Mathf.Sin(2f * Mathf.PI * t * u) * Mathf.Sin(2f * Mathf.PI * t * v));
+                            grain = new float[weave.Length];
+                            for (int i = 0; i < grain.Length; i++) grain[i] = 0.9f * weave[i] + 0.3f * heather[i] + 0.15f * fibre[i];
+                        }
+                        else if (rubber) grain = Z(A((u, v) => Fbm(u, v, 140, 140, 2, seed + 1)));
+                        else grain = Z(A((u, v) => Fbm(u, v, 340, 340, 2, seed + 1)));     // a fine pebble grain, about 1.5 mm
+                        float[] wear = Z(A((u, v) => Fbm(u, v, Mathf.Max(2, F(3)), Mathf.Max(2, F(3)), 4, seed + 2)));
+                        float[] dust = Z(A((u, v) => Fbm(u, v, Mathf.Max(2, F(5)), Mathf.Max(2, F(5)), 4, seed + 3)));
+                        float[] crackLine = fabric ? null : Z(A((u, v) => Fbm(u, v, F(rubber ? 36 : 9), F(rubber ? 36 : 9), 3, seed + 4)));
+                        float[] crackWhere = fabric ? null : Z(A((u, v) => Fbm(u, v, F(4), F(4), 3, seed + 5)));
+                        float[] pill = fabric ? Z(A((u, v) => Fbm(u, v, F(300), F(300), 1, seed + 6))) : null;
+                        // Scuffs from boots and hands, and on the dash a ring where a mug of tea stood.
+                        l.Scratch = Scratches(n, Mathf.RoundToInt((fabric ? 0f : 140f) * s.dashScuffs / (k * k)), seed + 20, 0f, 180f,
+                                              Mathf.Min(0.3f, 0.008f * k), Mathf.Min(0.5f, 0.05f * k), 1.3f * px * Mathf.Sqrt(k), 2, 0.8f);
+                        l.Stain = Rings(n, rubber || fabric ? 0 : Mathf.Max(1, Mathf.RoundToInt(7f * s.dashScuffs / (k * k))), seed + 21, 16f * px * k, 22f * px * k, 1.8f * px * k, 0.25f);
                         l.Wear = Zero(); l.Dust = Zero(); l.Crack = Zero();
                         l.Shade = grain; l.Height = Zero();
                         for (int i = 0; i < grain.Length; i++)
@@ -394,8 +425,9 @@ namespace Breaker.EditorTools
                             l.Dust[i] = s.dashWear * Sat(0.35f + 0.3f * dust[i]);
                             if (crackLine != null)                                     // hairline cracks in old plastic, crazing in old rubber
                                 l.Crack[i] = Sat(1f - Mathf.Abs(crackLine[i]) / (rubber ? 0.07f : 0.05f)) * Sat((crackWhere[i] - (rubber ? 0.6f : 1.1f)) / 0.4f) * s.dashWear * 2f;
-                            float bump = pill != null ? 0.006f * Sat(pill[i] - 1.5f) : 0f;
-                            l.Height[i] = 0.5f + (fabric ? 0.012f : rubber ? 0.006f : 0.008f) * grain[i] - 0.02f * l.Crack[i] - 0.006f * l.Scratch[i] + bump;
+                            float bump = pill != null ? 0.004f * Sat(pill[i] - 1.5f) : 0f;
+                            float relief = fabric ? 0.025f * weave[i] + 0.006f * grain[i] : (rubber ? 0.006f : 0.0025f) * grain[i];
+                            l.Height[i] = 0.5f + relief - 0.02f * l.Crack[i] - 0.006f * l.Scratch[i] + bump;
                         }
                         break;
                     }
@@ -449,7 +481,7 @@ namespace Breaker.EditorTools
                                 c = Color.Lerp(c, grime, 0.25f * cavity);
                                 break;
                             default:
-                                c = tint * (0.95f + 0.05f * l.Shade[i]);
+                                c = tint * (surface == Surface.Fabric ? 0.92f + 0.06f * l.Shade[i] : 0.96f + 0.03f * l.Shade[i]);     // cloth shows its weave and yarns in its colour, plastic hardly
                                 c = Color.Lerp(c, dust, (surface == Surface.Rubber ? 0.4f : 0.3f) * l.Dust[i]);
                                 c = Color.Lerp(c, c * 1.12f, l.Wear[i] * 0.5f);
                                 c = Color.Lerp(c, c * 0.45f, l.Crack[i]);
@@ -480,16 +512,20 @@ namespace Breaker.EditorTools
                             case Surface.Paint:
                             case Surface.PaintInside:
                             case Surface.Frame:
-                                metal = l.Bare[i] * (1f - l.Rust[i]);
-                                smooth = Mathf.Lerp(0.55f - 0.2f * Settings.paintFade, 0.25f, l.Chip[i]);
+                            {
+                                // Intact paint: metal flake under it and a gloss on it. Primer, rust and mud have neither.
+                                float flake = Settings.paintMetallic * (surface == Surface.Paint ? 1f : surface == Surface.PaintInside ? 0.6f : 0.35f);
+                                metal = flake * Intact(l, i) * (1f - 0.6f * l.Grime[i]) + l.Bare[i] * (1f - l.Rust[i]);
+                                smooth = Mathf.Lerp(Settings.paintGloss - 0.25f * Settings.paintFade - (surface == Surface.Frame ? 0.2f : 0f), 0.25f, l.Chip[i]);
                                 smooth = Mathf.Lerp(smooth, 0.5f, l.Bare[i]);
                                 smooth = Mathf.Lerp(smooth, 0.12f, l.Rust[i]);
                                 smooth *= 1f - 0.5f * l.Grime[i];
                                 smooth -= 0.15f * l.Dust[i] + 0.18f * l.Scratch[i] + 0.05f * l.Spot[i];
                                 smooth = Mathf.Lerp(smooth, 0.12f, Sat(l.Mud[i]) + l.Freckle[i]);
                                 break;
+                            }
                             case Surface.Steel:
-                                metal = 0.8f * (1f - l.Rust[i]) + 0.2f * l.Scratch[i];
+                                metal = Settings.steelMetallic * (1f - l.Rust[i]) * (1f - 0.4f * l.Grime[i]) + 0.2f * l.Scratch[i];
                                 smooth = Mathf.Lerp(0.42f + 0.2f * l.Grime[i], 0.1f, l.Rust[i]);
                                 smooth = Mathf.Lerp(smooth, 0.7f, l.Oil[i]);
                                 smooth = Mathf.Lerp(smooth, 0.6f, l.Scratch[i] * (1f - l.Rust[i]));
@@ -512,10 +548,10 @@ namespace Breaker.EditorTools
                 return Save(px, name, srgb: false, normal: false);
             }
 
-            private Texture2D SaveNormal(float[] h, string name)
+            private Texture2D SaveNormal(float[] h, string name, float tileMetres)
             {
                 int n = _n;
-                float pixelMm = Settings.tileMetres * 1000f / n;
+                float pixelMm = tileMetres * 1000f / n;
                 float k = Settings.normalStrength * 10f / (2f * pixelMm);            // height 1 = 10 mm of relief
                 var px = new Color32[n * n];
                 Parallel.For(0, n, y =>
@@ -530,6 +566,27 @@ namespace Breaker.EditorTools
                     }
                 });
                 return Save(px, name, srgb: false, normal: true);
+            }
+
+            /// <summary>How much of the paint is still whole there (0 where chipped to primer or metal, rusted, muddy or freckled).</summary>
+            private static float Intact(Layers l, int i) => Sat((1f - l.Chip[i]) * (1f - l.Bare[i]) * (1f - l.Rust[i]) * (1f - Sat(l.Mud[i])) * (1f - l.Freckle[i]));
+
+            /// <summary>The lacquer over the paint: whole on intact paint, dulled by scratches, dust and grime, gone on chips and rust.</summary>
+            private Texture2D SaveCoat(Surface surface, Layers l, string name)
+            {
+                int n = _n;
+                var px = new Color32[n * n];
+                float most = surface == Surface.Paint ? 1f : 0.35f;
+                Parallel.For(0, n, y =>
+                {
+                    for (int x = 0; x < n; x++)
+                    {
+                        int i = y * n + x;
+                        float c = Sat(most * Intact(l, i) * (1f - 0.8f * l.Scratch[i]) * (1f - 0.6f * l.Dust[i]) * (1f - 0.5f * l.Grime[i]) * (1f - 0.4f * l.Spot[i]));
+                        px[i] = new Color(c, c, c, 1f);
+                    }
+                });
+                return Save(px, name, srgb: false, normal: false);
             }
 
             private void SaveGrey(float[] h, string name)

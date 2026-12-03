@@ -15,7 +15,7 @@ namespace Breaker.EditorTools
     {
         public static void Apply(GameObject model, string textureDir, string materialDir)
         {
-            int dials = 0, pointers = 0;
+            int dials = 0, pointers = 0, icons = 0;
             foreach (Renderer r in model.GetComponentsInChildren<Renderer>(true))
             {
                 Material[] mats = r.sharedMaterials;
@@ -25,6 +25,13 @@ namespace Breaker.EditorTools
                 {
                     if (mats[i] == null) continue;
                     string n = Clean(mats[i].name);
+                    if (n.StartsWith("icon_", StringComparison.Ordinal))
+                    {
+                        // A tell-tale's symbol: faint grey through the dark lens until VehicleCabin lights it in its colour
+                        Material m = Printed(n, textureDir, materialDir, true, new Color(0.16f, 0.16f, 0.16f));
+                        if (m != null) { mats[i] = m; changed = true; icons++; }
+                        continue;
+                    }
                     string tex = n.StartsWith("face_dial_", StringComparison.Ordinal) ? "dial_" + n.Substring(10)
                                : n.StartsWith("plate_int_plate_", StringComparison.Ordinal) ? "plate_" + n.Substring(16) : null;
                     if (tex != null)
@@ -42,7 +49,7 @@ namespace Breaker.EditorTools
                 if (changed) r.sharedMaterials = mats;
             }
             if (dials == 0) Debug.LogWarning("[breaker²] No instrument faces were textured: is " + textureDir + " there (Git LFS), and is this the hauler FBX?");
-            else Debug.Log($"[breaker²] Instruments: {dials} printed faces and plates, {pointers} pointers.");
+            else Debug.Log($"[breaker²] Instruments: {dials} printed faces and plates, {icons} tell-tale symbols, {pointers} pointers.");
         }
 
         private static string Clean(string name)
@@ -51,7 +58,7 @@ namespace Breaker.EditorTools
             return p > 0 ? name.Substring(0, p) : name;
         }
 
-        private static Material Printed(string texture, string textureDir, string materialDir, bool backlit)
+        private static Material Printed(string texture, string textureDir, string materialDir, bool backlit, Color? tint = null)
         {
             var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{textureDir}/{texture}.png");
             if (tex == null) return null;
@@ -60,7 +67,7 @@ namespace Breaker.EditorTools
             bool fresh = m == null;
             if (fresh) m = new Material(Shader.Find("HDRP/Lit")) { name = "M_" + texture };
             m.SetTexture("_BaseColorMap", tex);
-            m.SetColor("_BaseColor", Color.white);
+            m.SetColor("_BaseColor", tint ?? Color.white);
             m.SetFloat("_Metallic", 0f);
             m.SetFloat("_Smoothness", 0.28f);                 // printed card behind glass, not gloss paint
             if (backlit)

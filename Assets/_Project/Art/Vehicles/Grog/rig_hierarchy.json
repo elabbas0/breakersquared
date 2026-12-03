@@ -4419,6 +4419,67 @@
     "engine_cover"
    ]
   },
+  "engine": {
+   "head": [
+    0.25,
+    0,
+    1.02
+   ],
+   "parent": "frame",
+   "kind": "mechanism",
+   "note": "engine on its mounts: the game rocks it with the firing pulses and the torque",
+   "meshes": [
+    "engine_v12"
+   ]
+  },
+  "p_engine_mounts": {
+   "head": [
+    0.22499999403953552,
+    0.0,
+    0.7999999523162842
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "engine_mounts"
+   ]
+  },
+  "engine_lid": {
+   "head": [
+    -0.285,
+    0.0,
+    1.75
+   ],
+   "parent": "cab",
+   "kind": "mechanism",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "limits": {
+    "open_deg": [
+     -75,
+     0
+    ]
+   },
+   "note": "engine cover lid: hinged along its rear edge, the front lifts",
+   "meshes": [
+    "engine_cover_lid"
+   ]
+  },
+  "p_int_lived_in": {
+   "head": [
+    0.11343300342559814,
+    0.012499988079071045,
+    1.7174999713897705
+   ],
+   "parent": "p_cab_floor",
+   "kind": "part",
+   "meshes": [
+    "int_lived_in"
+   ]
+  },
   "p_seats": {
    "head": [
     -0.33000004291534424,
@@ -4443,20 +4504,28 @@
     "dashboard",
     "instrument_faces",
     "instrument_bezels",
+    "jewel_well_turn_left",
     "tell_turn_left",
     "tell_ring_turn_left",
+    "jewel_well_lights",
     "tell_lights",
     "tell_ring_lights",
+    "jewel_well_high_beam",
     "tell_high_beam",
     "tell_ring_high_beam",
+    "jewel_well_oil",
     "tell_oil",
     "tell_ring_oil",
+    "jewel_well_charge",
     "tell_charge",
     "tell_ring_charge",
+    "jewel_well_park_brake",
     "tell_park_brake",
     "tell_ring_park_brake",
+    "jewel_well_air_front",
     "tell_air_front",
     "tell_ring_air_front",
+    "jewel_well_diff_lock",
     "tell_diff_lock",
     "tell_ring_diff_lock",
     "switch_lights",

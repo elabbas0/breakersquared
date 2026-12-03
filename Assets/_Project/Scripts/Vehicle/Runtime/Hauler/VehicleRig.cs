@@ -217,7 +217,38 @@ namespace Breaker.Vehicle
                 }
 
             if (missing > 0) Debug.LogWarning($"{name}: {missing} wheel bone(s) not found under {Model.name}; check the model's bone names.", this);
+            if (SharpWheels) KeepWheelsSharp();
             _ready = true;
+        }
+
+        [Tooltip("Leave the wheels and tyres out of per-object motion blur: their spin would smear them into a disc. The world and the camera's own movement still blur.")]
+        public bool SharpWheels = true;
+
+        /// <summary>
+        /// Rims and hubs ride the wheel bones; the tyres are skinned to their rings of bones. Both are told to write no
+        /// motion of their own, so camera motion blur leaves them as they are (everything else keeps its motion vectors).
+        /// </summary>
+        private void KeepWheelsSharp()
+        {
+            var wheelBones = new HashSet<Transform>();
+            foreach (WheelBones wb in _wheels)
+            {
+                if (wb == null || wb.Wheel == null) continue;
+                wheelBones.Add(wb.Wheel.T);
+                if (wb.Ring != null) foreach (Bone rb in wb.Ring) wheelBones.Add(rb.T);
+                foreach (Renderer r in wb.Wheel.T.GetComponentsInChildren<Renderer>(true))
+                    r.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+            }
+            foreach (SkinnedMeshRenderer s in Model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                bool onWheel = s.rootBone != null && wheelBones.Contains(s.rootBone);
+                if (!onWheel)
+                    foreach (Transform b in s.bones)
+                        if (b != null && wheelBones.Contains(b)) { onWheel = true; break; }
+                if (!onWheel) continue;
+                s.skinnedMotionVectors = false;
+                s.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+            }
         }
 
         private void LateUpdate()

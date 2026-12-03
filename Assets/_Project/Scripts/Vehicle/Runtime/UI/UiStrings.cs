@@ -12,7 +12,7 @@ namespace Breaker.Vehicle
         {
             // exterior
             ["ext.driver_door"] = "DRIVER'S DOOR", ["ext.passenger_door"] = "PASSENGER DOOR", ["ext.hood"] = "BONNET", ["ext.tailgate"] = "TAILGATE",
-            ["ext.rear_door_l"] = "REAR DOOR, LEFT", ["ext.rear_door_r"] = "REAR DOOR, RIGHT", ["ext.roof_hatch"] = "ROOF HATCH", ["ext.glovebox"] = "GLOVEBOX",
+            ["ext.rear_door_l"] = "REAR DOOR, LEFT", ["ext.rear_door_r"] = "REAR DOOR, RIGHT", ["ext.roof_hatch"] = "ROOF HATCH", ["ext.glovebox"] = "GLOVEBOX", ["ext.engine_cover"] = "ENGINE COVER",
             ["act.drive"] = "DRIVE", ["act.ride"] = "RIDE", ["act.open"] = "OPEN", ["act.close"] = "CLOSE", ["act.get_out"] = "GET OUT",
             ["state.occupied"] = "OCCUPIED", ["state.open"] = "OPEN", ["state.closed"] = "CLOSED", ["state.moving"] = "STOP FIRST",
             // interior

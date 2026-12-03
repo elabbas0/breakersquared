@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: Tire_Banz
   m_EditorClassIdentifier: Breaker.Vehicle::Breaker.Vehicle.TireConfig
   Params:
-    Radius: 0.462
-    Width: 0.285
-    RimRadius: 0.245
+    Radius: 0.395
+    Width: 0.27
+    RimRadius: 0.205
     ShoulderDrop: 0.01
     Mass: 44
     Inertia: 0

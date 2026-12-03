@@ -318,8 +318,7 @@
    "parent": "frame",
    "kind": "part",
    "meshes": [
-    "engine_guard",
-    "mud_p_engine_guard"
+    "engine_guard"
    ]
   },
   "p_battery_box": {
@@ -479,17 +478,41 @@
     "mud_p_tail_lamp_R"
    ]
   },
-  "p_engine": {
+  "engine": {
    "head": [
-    -0.11000001430511475,
+    0.04,
+    0,
+    1.02
+   ],
+   "parent": "frame",
+   "kind": "mechanism",
+   "note": "engine and gearbox on their mounts: the game rocks it with the firing pulses and the torque",
+   "meshes": [
+    "engine_v8"
+   ]
+  },
+  "p_radiator": {
+   "head": [
+    0.8899743556976318,
     0.0,
-    1.2300000190734863
+    1.3700001239776611
    ],
    "parent": "frame",
    "kind": "part",
    "meshes": [
-    "engine",
-    "mud_p_engine"
+    "radiator"
+   ]
+  },
+  "p_engine_mounts": {
+   "head": [
+    -0.04999999701976776,
+    0.0,
+    1.0099999904632568
+   ],
+   "parent": "frame",
+   "kind": "part",
+   "meshes": [
+    "engine_mounts"
    ]
   },
   "p_exhaust": {
@@ -644,7 +667,7 @@
   },
   "ts_FL_04": {
    "head": [
-    0.4292138161802343,
+    0.42921381618023435,
     1.005,
     0.16078618381976562
    ],
@@ -1083,7 +1106,7 @@
   },
   "ts_FR_04": {
    "head": [
-    0.4292138161802343,
+    0.42921381618023435,
     -1.005,
     0.16078618381976562
    ],
@@ -3183,7 +3206,8 @@
    "parent": "axle_1",
    "kind": "part",
    "meshes": [
-    "ubolts_front_L"
+    "ubolts_front_L",
+    "mud_p_ubolts_front_L"
    ]
   },
   "p_ubolts_front_R": {
@@ -3891,8 +3915,7 @@
     "side_marker_R",
     "lens_marker_side_R",
     "reflector_marker_side_R",
-    "bulb_marker_side_R",
-    "mud_p_side_marker_R"
+    "bulb_marker_side_R"
    ]
   },
   "roof_hatch": {
@@ -4115,12 +4138,36 @@
    "head": [
     0.1850000023841858,
     0.0,
-    1.5485000610351562
+    1.533168911933899
    ],
    "parent": "cab",
    "kind": "part",
    "meshes": [
     "int_engine_cover"
+   ]
+  },
+  "engine_lid": {
+   "head": [
+    -0.14,
+    -0.08,
+    1.82
+   ],
+   "parent": "cab",
+   "kind": "mechanism",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "limits": {
+    "open_deg": [
+     -75,
+     0
+    ]
+   },
+   "note": "engine cover lid: hinged along its rear edge, the front lifts",
+   "meshes": [
+    "int_engine_lid"
    ]
   },
   "p_int_sleeper": {
@@ -4232,18 +4279,31 @@
     "switch_starter",
     "switch_ignition",
     "int_plate_label",
+    "bezel_tell_turn_left",
     "tell_turn_left",
+    "bezel_tell_turn_right",
     "tell_turn_right",
+    "bezel_tell_high_beam",
     "tell_high_beam",
+    "bezel_tell_lights",
     "tell_lights",
+    "bezel_tell_diff_lock",
     "tell_diff_lock",
+    "bezel_tell_low_range",
     "tell_low_range",
+    "bezel_tell_oil",
     "tell_oil",
+    "bezel_tell_charge",
     "tell_charge",
+    "bezel_tell_coolant",
     "tell_coolant",
+    "bezel_tell_air_front",
     "tell_air_front",
+    "bezel_tell_air_rear",
     "tell_air_rear",
+    "bezel_tell_park_brake",
     "tell_park_brake",
+    "bezel_tell_stop",
     "tell_stop",
     "instrument_faces",
     "instrument_bezels"
@@ -4781,6 +4841,114 @@
    "kind": "part",
    "meshes": [
     "int_first_aid"
+   ]
+  },
+  "p_int_vent_L": {
+   "head": [
+    0.7870000600814819,
+    1.0049999952316284,
+    2.0
+   ],
+   "parent": "p_dashboard",
+   "kind": "part",
+   "meshes": [
+    "int_vent_L"
+   ]
+  },
+  "p_int_vent_R": {
+   "head": [
+    0.7870000600814819,
+    -1.0049999952316284,
+    2.0
+   ],
+   "parent": "p_dashboard",
+   "kind": "part",
+   "meshes": [
+    "int_vent_R"
+   ]
+  },
+  "p_int_dash_fan": {
+   "head": [
+    0.9325000643730164,
+    -0.6200000047683716,
+    2.1937499046325684
+   ],
+   "parent": "p_dashboard",
+   "kind": "part",
+   "meshes": [
+    "int_dash_fan"
+   ]
+  },
+  "p_int_clipboard": {
+   "head": [
+    0.9599999189376831,
+    -0.18000000715255737,
+    2.0900001525878906
+   ],
+   "parent": "p_dashboard",
+   "kind": "part",
+   "meshes": [
+    "int_clipboard"
+   ]
+  },
+  "p_int_curtain_L": {
+   "head": [
+    -0.17076963186264038,
+    0.9869999885559082,
+    2.2300000190734863
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "int_curtain_L"
+   ]
+  },
+  "p_int_curtain_tie_L": {
+   "head": [
+    -0.16499999165534973,
+    0.9800000190734863,
+    2.115000009536743
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "int_curtain_tie_L"
+   ]
+  },
+  "p_int_curtain_R": {
+   "head": [
+    -0.17076963186264038,
+    -0.9869999885559082,
+    2.2300000190734863
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "int_curtain_R"
+   ]
+  },
+  "p_int_curtain_tie_R": {
+   "head": [
+    -0.16499999165534973,
+    -0.9800000190734863,
+    2.115000009536743
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "int_curtain_tie_R"
+   ]
+  },
+  "p_int_curtain_rail": {
+   "head": [
+    -0.1599999964237213,
+    0.0,
+    2.630000114440918
+   ],
+   "parent": "cab",
+   "kind": "part",
+   "meshes": [
+    "int_curtain_rail"
    ]
   },
   "bed": {
