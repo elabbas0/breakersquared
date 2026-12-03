@@ -364,10 +364,7 @@ namespace Breaker.EditorTools
                         if (input.Cabin != null) { input.Cabin.ParkBrake = false; input.Cabin.ParkHold = 0f; }
                         if (ctl != null && ctl.Sim != null && ctl.Sim.Engine.Running) InDrive(input);
                         var sim = ctl != null ? ctl.Sim : null;
-                        var shake = input.GetComponent<Breaker.Vehicle.EngineShake>();
-                        Transform eng = shake != null && shake.Rig != null ? shake.Rig.Find("engine") : null;
-                        string sh = eng != null ? $" shake {shake.Intensity:0.00} engine {eng.localEulerAngles.ToString("0.000")} {eng.localPosition.ToString("0.0000")}" : " no engine shake";
-                        return sim == null ? "ok" : $"ok running {sim.Engine.Running} rpm {sim.EngineRpm:0} gear {sim.Transmission.Gear} selector {input.Selector} speed {ctl.ForwardSpeed:0.0}" + sh;
+                        return sim == null ? "ok" : $"ok running {sim.Engine.Running} rpm {sim.EngineRpm:0} gear {sim.Transmission.Gear} selector {input.Selector} speed {ctl.ForwardSpeed:0.0} park {(input.Cabin != null && input.Cabin.ParkBrake)} brake {ctl.LastControls.Brake:0.00}";
                     }
                 case "pedal":
                     // game pedal <throttle> <steer> [brake] | game pedal off
@@ -377,6 +374,50 @@ namespace Breaker.EditorTools
                     Breaker.Vehicle.HaulerDriverInput.DevSteer = Mathf.Clamp(F(3), -1f, 1f);
                     Breaker.Vehicle.HaulerDriverInput.DevBrake = Mathf.Clamp01(F(4));
                     return "ok";
+                case "hold":
+                    // game hold: what the player's right hand is holding, where it was asked to be and where it is
+                    {
+                        var body = rig != null ? rig.GetComponent<Breaker.Vehicle.PlayerBody>() : null;
+                        if (body == null) return "failed: no body";
+                        var hand = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None);
+                        Transform shown = null;
+                        foreach (var t in hand) if (t.name == "hand_R" && t.root.name == "PlayerBody") shown = t;
+                        return $"ok holding {body.Holding} enabled {body.enabled} down {body.Down} wrist {body.HoldWrist.ToString("0.00")} hand {(shown != null ? shown.position.ToString("0.00") : "?")} cup {(Breaker.Vehicle.HeldCup.Instance != null && Breaker.Vehicle.HeldCup.Instance.InHand)}";
+                    }
+                case "results":
+                    // game results: the end-of-day card, as day one shows it, with made-up figures
+                    Breaker.Vehicle.DayResults.Show("DAY ONE  ·  THE VILLAGE IS CUT OFF", new[] { "TIME ON THE JOB      6 H 12 M", "RECOVERIES PAID FOR      0", "EARNED      1,840", "NOBODY LOST" }, 3);
+                    return "ok";
+                case "vehicles":
+                    // game vehicles: each vehicle, where it stands, which way it faces, and how far it can go ahead and back
+                    {
+                        var sb = new System.Text.StringBuilder("ok");
+                        foreach (var v in UnityEngine.Object.FindObjectsByType<Breaker.Vehicle.VehicleController>(FindObjectsSortMode.None))
+                        {
+                            Bounds b = new Bounds(v.transform.position, Vector3.zero);
+                            foreach (var c in v.GetComponentsInChildren<Collider>()) if (!c.isTrigger) b.Encapsulate(c.bounds);
+                            Vector3 half = new Vector3(1.0f, 0.5f, 0.3f);
+                            Vector3 o = v.transform.position + Vector3.up * 1.2f;
+                            float Clear(Vector3 dir)
+                            {
+                                float best = 30f;
+                                foreach (var h in Physics.BoxCastAll(o, half, dir, v.transform.rotation, 30f, ~0, QueryTriggerInteraction.Ignore))
+                                    if (!h.collider.transform.IsChildOf(v.transform) && !(h.collider is TerrainCollider) && h.distance > 0f) best = Mathf.Min(best, h.distance);
+                                return best;
+                            }
+                            var dmg = v.GetComponent<Breaker.Vehicle.VehicleDamage>(); var el = v.GetComponent<Breaker.Vehicle.VehicleElectrics>();
+                            sb.Append($" | {v.name} {v.transform.position.ToString("0.0")} yaw {v.transform.eulerAngles.y:0} ahead {Clear(v.transform.forward):0.0} back {Clear(-v.transform.forward):0.0} dents {(dmg != null ? dmg.Dents : -1)} worst {(dmg != null ? dmg.Worst : 0f):0.00} lamps-out {(el != null ? el.BrokenLamps : 0)}");
+                        }
+                        return sb.ToString();
+                    }
+                case "push":
+                    // game push <m/s>: a shove forward on the vehicle the player sits in (diagnostics)
+                    {
+                        var ctl = rig != null && rig.Current != null ? rig.Current.GetComponent<Breaker.Vehicle.VehicleController>() : null;
+                        if (ctl == null) return "failed: not in a vehicle";
+                        ctl.Body.AddForce(ctl.transform.forward * F(2), ForceMode.VelocityChange);
+                        return $"ok sim {Physics.simulationMode} v {ctl.Body.linearVelocity.magnitude:0.00} pos {ctl.Body.position.ToString("0.00")} tf {ctl.transform.position.ToString("0.00")}";
+                    }
                 case "tp":
                     // game tp <x> <z> <yaw>: the vehicle the player sits in, stood on the ground there
                     {

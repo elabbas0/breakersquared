@@ -88,6 +88,7 @@ namespace Breaker.Vehicle
         private sealed class Lamp
         {
             public Renderer Lens, Bulb, Glare;
+            public bool Broken;         // smashed in a crash: dark for good
             public Vector3 Facing;      // world direction the lamp shines in, in its parent's space
             public float Size;
             public bool Spot;
@@ -114,6 +115,23 @@ namespace Breaker.Vehicle
         // Big headlamp filaments are slow, small signal bulbs quick (seconds to ~63 %).
         private static readonly float[] Rise = { 0.16f, 0.16f, 0.14f, 0.16f, 0.07f, 0.09f, 0.09f, 0.09f, 0.07f, 0.09f, 0.07f, 0.16f, 0.07f, 0.06f };
         private static readonly float[] Fall = { 0.30f, 0.30f, 0.26f, 0.30f, 0.14f, 0.17f, 0.17f, 0.17f, 0.14f, 0.17f, 0.14f, 0.30f, 0.14f, 0.12f };
+
+        /// <summary>Break every lamp whose glass lies within <paramref name="radius"/> of <paramref name="world"/> (a crash). Returns how many went.</summary>
+        public int BreakNear(Vector3 world, float radius)
+        {
+            int broke = 0;
+            float r2 = radius * radius;
+            foreach (Lamp lamp in _lamps)
+            {
+                if (lamp.Broken || lamp.Lens == null || lamp.Lens.bounds.SqrDistance(world) > r2) continue;
+                lamp.Broken = true;
+                broke++;
+            }
+            return broke;
+        }
+
+        /// <summary>Lamps broken so far.</summary>
+        public int BrokenLamps { get { int n = 0; foreach (Lamp l in _lamps) if (l.Broken) n++; return n; } }
 
         private void Awake()
         {
@@ -401,7 +419,7 @@ namespace Breaker.Vehicle
             {
                 Lamp lamp = _lamps[i];
                 LampFilament fa = _fil[(int)lamp.A], fb = _fil[(int)lamp.B];
-                float output = Mathf.Max(fa.Output, fb.Output * lamp.WeightB);
+                float output = lamp.Broken ? 0f : Mathf.Max(fa.Output, fb.Output * lamp.WeightB);
                 float kelvin = fa.Output >= fb.Output * lamp.WeightB ? fa.Kelvin : fb.Kelvin;
                 LampFilament.KelvinToRgb(kelvin, out float r, out float g, out float b);
                 // Seen by an eye (or camera) adapted to WhitePointKelvin: warm yellow-white, not orange.

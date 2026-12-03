@@ -546,6 +546,16 @@ namespace Breaker.Vehicle
             SetSoft(false);
         }
 
+        /// <summary>Where the body's own eyes are now, in its head (standing, seated or lying), or false before it is built.</summary>
+        public bool HeadEye(out Vector3 at)
+        {
+            at = Vector3.zero;
+            if (!_built) return false;
+            Transform head = _show[Head];
+            at = head.position + head.rotation * Quaternion.Inverse(_restWorld[Head]) * new Vector3(0f, 0.09f * _scale, 0.08f * _scale);
+            return true;
+        }
+
         /// <summary>Where the eyes are while climbing or lying on the ground. False when the player's own eyes (on foot, or in the seat) are the ones to use.</summary>
         public bool Eye(float eyeHeight, out Vector3 at, out Quaternion facing)
         {

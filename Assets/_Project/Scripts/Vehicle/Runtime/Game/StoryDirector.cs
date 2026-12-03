@@ -183,11 +183,80 @@ namespace Breaker.Vehicle
             if (Now > Stage.Supply) _phone.Tick(2);
         }
 
+        /// <summary>The yard the story points at now (−1 when none): it is marked on the compass and named under it until the player gets there.</summary>
+        public int Goal { get; private set; } = -1;
+
+        [Tooltip("Seconds a new line under the compass stands out before it settles (it stays while the step lasts).")]
+        public float ObjectiveBright = 9f;
+        [Tooltip("Seconds without getting closer to the story's place before Marta texts the way again (once per step).")]
+        public float NudgeAfter = 240f;
+        [Tooltip("Metres closer to the story's place that count as progress.")]
+        public float NudgeProgress = 150f;
+        private float _since, _closest;
+        private float _aimIn;
+        private bool _nudged;
+
+        /// <summary>A new line stands out for a moment; the same line again does not.</summary>
         private void Tell()
         {
-            Objective = Now == Stage.Mast ? "GET UP TO THE RADIO MAST" : Now == Stage.Section ? "BRIDGE SECTION: SAWMILL TO THE WASHOUT"
-                      : Now == Stage.Supply ? "DRUMS AND THE CLINIC BOX: DEPOT TO THE VILLAGE" : Now == Stage.DayDone ? "DAY ONE DONE" : "";
-            ObjectiveUntil = Time.time + 9f;
+            Aim();
+            ObjectiveUntil = Time.time + ObjectiveBright;
+        }
+
+        /// <summary>Work out the place the story points at and the line for it, from the stage and what is on the truck.</summary>
+        private void Aim()
+        {
+            string carrying = _game.Cargo != null && _game.Cargo.Type != null ? _game.Cargo.Type.Name : "";
+            bool scout = _game.TruckName.ToUpperInvariant().Contains("BANZ");
+            int goal = -1;
+            string line = "";
+            switch (Now)
+            {
+                case Stage.Mast:
+                    goal = _mast; line = "DRIVE UP TO THE RADIO MAST";
+                    break;
+                case Stage.Section:
+                    if (carrying == Section.Name) { goal = _washout; line = "BRIDGE SECTION TO THE WASHOUT"; }
+                    else if (scout) { goal = 0; line = "THE SECTION NEEDS A TRUCK: FORILLA OR GROG AT THE DEPOT"; }
+                    else { goal = _sawmill; line = "LOAD THE BRIDGE SECTION AT THE SAWMILL"; }
+                    break;
+                case Stage.Supply:
+                    if (carrying == Drums.Name) { goal = _village; line = "DRUMS TO THE VILLAGE"; }
+                    else if (carrying == Box.Name) { goal = _village; line = "CLINIC BOX TO THE VILLAGE"; }
+                    else
+                    {
+                        goal = 0;
+                        line = !_drums && !_box ? "LOAD THE DRUMS (TRUCK) AND THE CLINIC BOX (BANZ) AT THE DEPOT"
+                             : !_drums ? "LOAD THE DRUMS AT THE DEPOT, IN A TRUCK" : "LOAD THE CLINIC BOX AT THE DEPOT, IN THE BANZ";
+                    }
+                    break;
+                case Stage.DayDone:
+                    line = "DAY ONE DONE";
+                    break;
+            }
+            // Marta has said where it is, so it is on the compass whether or not anyone has been there.
+            if (goal >= 0 && !_game.Known(goal)) _game.Reveal(goal, true);
+            if (line != Objective || goal != Goal)
+            {
+                if (line != Objective) ObjectiveUntil = Time.time + ObjectiveBright;
+                Objective = line;
+                Goal = goal;
+                _since = Time.time;
+                _closest = float.MaxValue;
+                _nudged = false;
+            }
+        }
+
+        /// <summary>No closer for a long while: Marta texts the way again, from where the player is now.</summary>
+        private void Nudge()
+        {
+            if (Goal < 0 || _nudged || _phone.Ringing || _phone.InCall) return;
+            Vector3 here = _game.Here(), there = _game.SiteAt(Goal);
+            float d = Vector2.Distance(new Vector2(here.x, here.z), new Vector2(there.x, there.z));
+            if (_closest == float.MaxValue || d < _closest - NudgeProgress) { _closest = d; _since = Time.time; }
+            if (d < 60f || Time.time < _since + NudgeAfter) return;
+            _nudged = true;
+            _phone.Text($"{Objective}. {_game.SiteName(Goal)} IS {DeliveryGame.Way(here, there)} OF YOU. FOLLOW THE SIGNS. M");
         }
 
         /// <summary>Developer builds: jump the day to a stage (editor remote), with the bridge and notes to match.</summary>
@@ -212,11 +281,11 @@ namespace Breaker.Vehicle
         private DeliveryGame.Offer Offer(int site, string truck)
         {
             bool scout = truck.ToUpperInvariant().Contains("BANZ");
-            if (Now == Stage.Section && site == _sawmill && !scout) return new DeliveryGame.Offer { Cargo = Section, To = _washout, Pay = 2400 };
+            if (Now == Stage.Section && site == _sawmill && !scout) return new DeliveryGame.Offer { Cargo = Section, To = _washout, Pay = 2400, Story = true };
             if (Now == Stage.Supply && site == 0)
             {
-                if (!scout && !_drums) return new DeliveryGame.Offer { Cargo = Drums, To = _village, Pay = 1900 };
-                if (scout && !_box) return new DeliveryGame.Offer { Cargo = Box, To = _village, Pay = 900 };
+                if (!scout && !_drums) return new DeliveryGame.Offer { Cargo = Drums, To = _village, Pay = 1900, Story = true };
+                if (scout && !_box) return new DeliveryGame.Offer { Cargo = Box, To = _village, Pay = 900, Story = true };
             }
             return null;
         }
@@ -246,6 +315,8 @@ namespace Breaker.Vehicle
         {
             NetSession net = NetSession.Instance;
             RunClock();
+            _aimIn -= Time.deltaTime;
+            if (_aimIn <= 0f) { _aimIn = 0.25f; Aim(); }
             if (net != null && net.Online && !net.IsHost) return;          // the host's game tells the story
 
             switch (Now)
@@ -257,6 +328,7 @@ namespace Breaker.Vehicle
                     _phone.Call("day1.brief", "MARTA", () =>
                     {
                         _phone.Text(DialogueLines.Text("day1.list"));
+                        _game.Reveal(_mast, true);
                         Go(Stage.Mast);
                     });
                     break;
@@ -271,6 +343,7 @@ namespace Breaker.Vehicle
             }
 
             Help();
+            Nudge();
 
             // The scout's stakes: from the scout car, beside the track, while there are any left.
             if (Controls.Stake.Pressed && _game.Truck != null && _game.TruckName.ToUpperInvariant().Contains("BANZ"))

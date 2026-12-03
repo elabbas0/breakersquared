@@ -48,7 +48,7 @@ namespace Breaker.Vehicle
                 new Line("MARTA", "Still on your tea? Finish it. I've got a job and it won't wait."),
                 new Line("MARTA", "Storm took the long bridge out last night. The village has been on generators for two days."),
                 new Line("MARTA", "Diesel's nearly gone, and the clinic needs its supplies."),
-                new Line("MARTA", "Take the BANZ up to the old radio mast, east past the river. From up there you'll see what's left of the bridge and which tracks are still standing."),
+                new Line("MARTA", "Take the BANZ up to the old radio mast, east past the river. It's on your compass. From up there you'll see what's left of the bridge and which tracks are still standing."),
                 new Line("MARTA", "Stake the ones that'll hold a truck. Then the bridge section comes from the sawmill to the washout, and the drums go over."),
                 new Line("MARTA", "Low range and the diff lock where it's soup. Let some air out of the tyres if you're sinking."),
                 new Line("MARTA", "Get it there before dark. Signal's rubbish down by the river, so get up high if you need me. I'll text you the list."),

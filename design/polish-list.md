@@ -6,11 +6,13 @@ Brief: `design/game-brief.md`. Evidence: `production/qa/evidence/` (dated 2026-1
 
 - [x] The day clock never ran on any map (`TimeOfDay.Running` was off in every scene): the sun stood still, the dusk text could never come, and the results card always said 0 h 00 m. Now the story runs it at 4 real minutes per game hour (`StoryDirector.MinutesPerGameHour`) from the first job to the end of the day, and stops it in the hut and once the day is done · from: day 1 play-through
 - [x] On a call, the arm crossed the view (fixed at the ear earlier today), and when seated and looking aside the elbow was aimed into the chest. The elbow now aims from the chest, not the eyes · from: you said
-- [ ] Money carried over from test sessions in PlayerPrefs (−2,086 at the start). Clear the save before a pitch build · from: day 1 play-through
-- [ ] An automatic truck creeps at up to 13 km/h in drive with no pedal on a slope · from: day 1 play-through
-- [ ] Yard offers stay on screen behind the day-results card · from: day 1 play-through
-- [ ] In the orbit view the seated call pose uses the standing eye height · from: day 1 play-through
+- [x] Money carried over from test sessions in PlayerPrefs (−2,086 at the start). NEW GAME now clears the demo map's save (money, runs, known sites, story and its flags, needs) before loading it (`DeliveryGame.ClearSave`) · from: day 1 play-through
+- [x] An automatic truck creeps at up to 13 km/h in drive with no pedal on a slope. Stopped in R or D with no pedal, the service brake now holds it at 0.4 until the throttle is pressed (`HaulerDriverInput.StandstillHold`, `StandstillBelow`); checked uphill and after coasting to a stop (`standstill-hold-2026-12-03.png`) · from: day 1 play-through
+- [x] Yard offers stay on screen behind the day-results card: the job panel and compass now hide while the card is up (`DayResults.Open`, `results-card-hides-job-hud-2026-12-03.png`) · from: day 1 play-through
+- [x] In the orbit view the seated call pose uses the standing eye height: the ear is now found from the body's own head (`PlayerBody.HeadEye`); standing call pose checked from outside (`call-pose-outside-2026-12-03.png`) · from: day 1 play-through
 - [ ] A loose wheel and axle appeared beside the FORILLA once, after a seat change (seen in `paint-after-forilla`); not reproduced yet · from: paint check
+- [x] A long destination in a yard offer ran into its pay ("1.5 KM E+1,560"): the line now wraps under the name and keeps distance and tonnage whole · from: day 1 screenshots
+- [ ] On a call the hand is at the ear but the handset itself is not drawn there, so from outside (or to the other player) the hand is empty · from: call pose check
 
 Day 1 itself completes: hut call → mast (call rings) → bridge section sawmill→washout (bridge spans) → drums and clinic box → end call → results card, 3 stars.
 
@@ -24,4 +26,7 @@ Day 1 itself completes: hut call → mast (call rings) → bridge section sawmil
 - [x] Interiors: more detail; seat eye positions checked per vehicle. FORILLA: eyeball vents, dash fan, clipboard, curtains; GROG: clipboard, thermos, first-aid box, extinguisher, cloth on the bench; BANZ: new cab throughout. The BANZ dials were hidden behind the cluster face; now in front of it · from: you said
 - [x] Tell-tales show their symbol (arrows, beam, oil can, battery, thermometer, P, AIR, diff lock, 4L, STOP), dark until lit, then only the symbol glows (`kz_common.icon_texture`) · from: you said
 - [x] Engine bays on every vehicle: FORILLA V8 diesel and GROG air-cooled V12 under a cab engine cover that opens (ENGINE COVER), BANZ inline four under the bonnet. The engine rocks on its mounts with the revs, leans against torque and lurches as it catches or stops (`EngineShake`). Needs your feel · from: you said
-- [ ] Crash physics: a light vehicle must not shove a heavy one; visible damage with soft-body dents · from: you said
+- [x] Crash physics: a light vehicle must not shove a heavy one; visible damage with soft-body dents · from: you said · done: shove measured as plausible (BANZ at 10 m/s moves a braked GROG 0.5 m), dents, broken lamps, crash sound and driver jolt per design/quick-specs/crash-damage-2026-12-03.md; evidence crash-*-2026-12-03.png
+- [ ] Crash damage, not yet: glass breaking, parts coming off, damage to handling, repair, saving damage, other players seeing dents · from: crash damage spec
+- [x] After the first call players did not know where to go: the next place was hidden (the line went after 9 s, the mast was not on the compass) · from: you said · done: the story always names a place, marked as a diamond on the compass, with a line under it that stays (with distance and direction), FOR MARTA on her loads, a reminder text after 4 min with no progress; design/quick-specs/story-wayfinding-2026-12-03.md, evidence story-*-2026-12-03.png
+- [ ] The 4-minute reminder text was not seen in play (built, not waited out) · from: story wayfinding check

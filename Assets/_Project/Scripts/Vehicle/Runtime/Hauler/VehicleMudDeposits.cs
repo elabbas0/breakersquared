@@ -245,7 +245,7 @@ namespace Breaker.Vehicle
         /// The cab's inside: dash, seats, trims, controls. A wheel never reaches them, but the sampling does not test for
         /// a wall in between, and in a small car the dash sits within reach of the front wheels.
         /// </summary>
-        private static bool InCab(string nm) =>
+        internal static bool InCab(string nm) =>
             nm.StartsWith("dashboard", StringComparison.Ordinal) || nm.StartsWith("seat", StringComparison.Ordinal) || nm.StartsWith("int_", StringComparison.Ordinal)
             || nm == "console" || nm == "cabin_trim" || nm == "cab_interior" || nm == "floor_mats" || nm.EndsWith("_card", StringComparison.Ordinal)
             || nm.StartsWith("steering_", StringComparison.Ordinal) || nm.StartsWith("pedal_", StringComparison.Ordinal) || nm.StartsWith("tell_", StringComparison.Ordinal)

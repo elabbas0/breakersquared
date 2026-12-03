@@ -107,7 +107,7 @@ namespace Breaker.Vehicle
             int demoAt = _maps.FindIndex(m => m.Scene == "Map_Demo");
             bool hasDemo = demoAt >= 0;
             Map demo = hasDemo ? _maps[demoAt] : default;
-            if (hasDemo) s.Add(MenuUi.T("menu.new_game"), () => { Breaker.Net.SessionPlan.Solo(); Play(demo); });
+            if (hasDemo) s.Add(MenuUi.T("menu.new_game"), () => { DeliveryGame.ClearSave("Demo"); Breaker.Net.SessionPlan.Solo(); Play(demo); });
             if (hasDemo) s.Add(MenuUi.T("menu.together"), ShowTogether);
             if (BreakerBuild.Dev || !hasDemo) s.Add(MenuUi.T("menu.maps"), ShowMaps);
             s.Add(MenuUi.T("menu.settings"), () => ShowSettings(0));

@@ -68,6 +68,8 @@ namespace Breaker.Vehicle
             public CargoType Cargo;
             public int To;
             public int Pay;
+            /// <summary>One of the story's own loads (Marta's), marked as such in the yard's list.</summary>
+            public bool Story;
         }
 
         public int Money { get; private set; }
@@ -119,6 +121,17 @@ namespace Breaker.Vehicle
         private static readonly string[] Winds = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
 
         private string Key(string what) => $"breaker.{MapName}.{what}";
+
+        /// <summary>
+        /// Forgets everything saved for <paramref name="map"/>: money, runs, the sites known, the story, the body's needs.
+        /// A new game starts from here.
+        /// </summary>
+        public static void ClearSave(string map)
+        {
+            foreach (string what in new[] { "money", "runs", "known", "story", "story.drums", "story.box", "needs" })
+                PlayerPrefs.DeleteKey($"breaker.{map}.{what}");
+            PlayerPrefs.Save();
+        }
 
         private void Awake()
         {

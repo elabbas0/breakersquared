@@ -60,6 +60,11 @@ namespace Breaker.Vehicle
         [Tooltip("Automatic: engine speed for a downshift on a light pedal and with it flat.")]
         public Vector2 DownshiftRpm = new Vector2(850f, 1050f);
         public float MinShiftInterval = 1.3f;
+        [Tooltip("Automatic: once stopped in R or D with no pedal, the service brake holds the truck at this much (0..1) until the throttle is pressed, so it does not creep away on a slope.")]
+        public float StandstillHold = 0.4f;
+        [Tooltip("Automatic: below this speed (m/s) with no pedal the hold comes on.")]
+        public float StandstillBelow = 0.35f;
+        private bool _holding;
 
         /// <summary>Automatic selector: −1 reverse, 0 neutral, +1 drive.</summary>
         public int Selector { get; private set; }
@@ -297,6 +302,15 @@ namespace Breaker.Vehicle
                 }
             }
             DriveGearbox(ref input, throttle, dt);
+            // Automatic: stopped with no pedal, it holds where it is (on the service brake, so only with air) until the
+            // throttle asks it to go.
+            if (Mode == DrivingMode.Automatic && Selector != 0)
+            {
+                if (throttle > 0.05f) _holding = false;
+                else if (throttle < 0.02f && Mathf.Abs(_vehicle.ForwardSpeed) < StandstillBelow) _holding = true;
+                if (_holding) input.Brake = Mathf.Max(input.Brake, StandstillHold * air);
+            }
+            else _holding = false;
             _vehicle.SetInput(input);
         }
 

@@ -168,7 +168,7 @@ namespace Breaker.Vehicle
         private Voice[] _eng;
         private Voice _starter, _turbo, _intake, _whine, _ctisHiss, _buzzer, _primer, _rattle, _roll, _mud, _scrub, _squeal, _wind, _wiper;
         private TyreSqueal _squealer;
-        private Voice _shotEngine, _shotExhaust, _shotCab, _shotChassis, _shotCreak, _shotDoor;
+        private Voice _shotEngine, _shotExhaust, _shotCab, _shotChassis, _shotCreak, _shotDoor, _shotCrash;
         private float _creakWait, _lastActivity, _rattleWait;
         private readonly System.Collections.Generic.List<Voice> _all = new System.Collections.Generic.List<Voice>(40);
         private Transform _listener;
@@ -250,6 +250,9 @@ namespace Breaker.Vehicle
             _shotCreak.Bus = Db(CabDb);
             _shotDoor = Shot("shots_door", CabPosition, true, 1.2f, 60f);
             _shotDoor.Both = true;
+            _shotCrash = Shot("shots_crash", Vector3.zero, true, 3f, 260f);
+            _shotCrash.Both = true;
+            _shotCrash.Bus = Db(OneShotDb);
             _shotEngine.Bus = _shotExhaust.Bus = _shotChassis.Bus = _shotCab.Bus = _shotDoor.Bus = Db(OneShotDb);
             if (Parts != null) { Parts.Opening += OnPartOpening; Parts.Closed += OnPartClosed; }
             _wasPark = Cabin == null || Cabin.ParkBrakeApplied;
@@ -343,6 +346,23 @@ namespace Breaker.Vehicle
 
         private void OnPartOpening(VehicleParts.Part p) => PlayPart(p, true);
         private void OnPartClosed(VehicleParts.Part p) => PlayPart(p, false);
+
+        /// <summary>
+        /// A collision, heard where it happened: a crunch of metal with its ring, the chassis taking the blow, a hard creak
+        /// from a big one, and loose things in the cab thrown about. <paramref name="strength"/> 0..1 (see VehicleDamage).
+        /// </summary>
+        public void Crash(Vector3 at, float strength)
+        {
+            if (_shotCrash == null) return;
+            float s = Mathf.Clamp01(strength);
+            _shotCrash.Source.transform.position = at;
+            _shotCrash.Source.spatialBlend = 1f - 0.6f * _inside;
+            Play(_shotCrash, CrashSound.Crunch(), 0.45f + 0.55f * s, s > 0.35f);
+            _shotCrash.Source.pitch = Mathf.Lerp(1.12f, 0.82f, s) + UnityEngine.Random.Range(-PitchScatter, PitchScatter);
+            Play(_shotChassis, SuspensionThump, 0.55f + 0.45f * s);
+            if (s > 0.3f) Play(_shotChassis, CreakHard, s);
+            Play(_shotCab, RattleShot, 0.4f + 0.6f * s);
+        }
 
         /// <summary>Someone has sat down in this truck (<paramref name="entered"/>) or climbed out of it.</summary>
         public void SeatChanged(bool entered) => Play(_shotCab, entered ? SeatEnter : SeatExit, 0.8f);

@@ -260,17 +260,29 @@ namespace Breaker.Vehicle
                 row.Add(cap);
                 var words = new VisualElement { pickingMode = PickingMode.Ignore };
                 words.style.flexGrow = 1f;
+                words.style.flexShrink = 1f;          // a long destination wraps under the name; it never runs into the pay
+                words.style.minWidth = 0f;
                 Label name = MenuUi.Text(o.Cargo.Name, 14f, UiTheme.Ink, true);
                 name.style.letterSpacing = 1.5f;
                 words.Add(name);
-                Label detail = MenuUi.Text($"{o.Cargo.Kg / 1000f:0.0} T   {Game.SiteName(o.To)}   {Game.WayTo(o.To)}", 11f, Game.Known(o.To) ? UiTheme.Dim : UiTheme.Warn, true);
+                if (o.Story)
+                {
+                    row.style.borderLeftWidth = 3f;
+                    row.style.borderLeftColor = UiTheme.Accent;
+                    Label marta = MenuUi.Text("FOR MARTA", 10f, UiTheme.Accent, true);
+                    marta.style.letterSpacing = 2f;
+                    words.Add(marta);
+                }
+                Label detail = MenuUi.Text($"{o.Cargo.Kg / 1000f:0.0} T   {Game.SiteName(o.To)}   {Game.WayTo(o.To).Replace(' ', ' ')}", 11f, Game.Known(o.To) ? UiTheme.Dim : UiTheme.Warn, true);
                 detail.style.letterSpacing = 1f;
                 detail.style.marginTop = 1f;
+                detail.style.whiteSpace = WhiteSpace.Normal;
                 words.Add(detail);
                 row.Add(words);
                 Label pay = MenuUi.Text($"+{o.Pay:N0}", 14f, UiTheme.Accent, true);
                 pay.style.letterSpacing = 1f;
                 pay.style.marginLeft = 8f;
+                pay.style.flexShrink = 0f;
                 row.Add(pay);
                 _offerRows.Add(row);
             }
@@ -281,7 +293,9 @@ namespace Breaker.Vehicle
             bool inTruck = Game.Truck != null;
             _panel.style.display = inTruck ? DisplayStyle.Flex : DisplayStyle.None;
             int to = Game.To;
-            _bearing.style.display = to >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            // The story's own line already gives the way when the load is Marta's; the bearing would say it twice.
+            bool storySays = StoryDirector.Instance != null && StoryDirector.Instance.Goal == to;
+            _bearing.style.display = to >= 0 && !storySays ? DisplayStyle.Flex : DisplayStyle.None;
             if (to >= 0)
             {
                 _bearing.text = Game.Known(to) ? $"{Game.SiteName(to)}  {DeliveryGame.Way(Game.Here(), Game.SiteAt(to))}" : $"{Game.SiteName(to)}  ?";
@@ -341,7 +355,7 @@ namespace Breaker.Vehicle
                 e.style.display = seen ? DisplayStyle.Flex : DisplayStyle.None;
                 if (seen) e.style.left = mid + off * perDegree - (e is Label ? 20f : 1f);
             }
-            int sites = Game.SiteCount, to = Game.To;
+            int sites = Game.SiteCount, to = Game.To, goal = StoryDirector.Instance != null ? StoryDirector.Instance.Goal : -1;
             while (_pips.Count < sites)
             {
                 VisualElement pip = Abs(new VisualElement(), 26f, 7f, 7f, UiTheme.Ink);
@@ -356,17 +370,18 @@ namespace Breaker.Vehicle
                 float dx = at.x - here.x, dz = at.z - here.z;
                 bool show = i < sites && Game.Known(i) && dx * dx + dz * dz > 20f * 20f;
                 float off = show ? Mathf.DeltaAngle(heading, Mathf.Atan2(dx, dz) * Mathf.Rad2Deg) : 0f;
-                bool target = i == to;
+                bool target = i == to, story = i == goal;
                 // The yard the load is for never leaves the strip: off to one side, it waits at that end.
-                if (target) off = Mathf.Clamp(off, -TapeArc * 0.5f + 2f, TapeArc * 0.5f - 2f);
+                if (target || story) off = Mathf.Clamp(off, -TapeArc * 0.5f + 2f, TapeArc * 0.5f - 2f);
                 show &= Mathf.Abs(off) < TapeArc * 0.5f;
                 pip.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
                 if (!show) continue;
-                float size = target ? 9f : 6f;
+                float size = story ? 11f : target ? 9f : 6f;
                 pip.style.width = size; pip.style.height = size;
-                pip.style.top = target ? 24f : 26f;
+                pip.style.top = story ? 22f : target ? 24f : 26f;
+                pip.style.rotate = new Rotate(story ? 45f : 0f);          // the story's place is a diamond, a yard a square
                 pip.style.left = mid + off * perDegree - size * 0.5f;
-                pip.style.backgroundColor = target ? UiTheme.Accent : Game.SiteHasFuel(i) ? UiTheme.Warn : UiTheme.Dim;
+                pip.style.backgroundColor = target || story ? UiTheme.Accent : Game.SiteHasFuel(i) ? UiTheme.Warn : UiTheme.Dim;
             }
         }
 
@@ -381,7 +396,7 @@ namespace Breaker.Vehicle
             if (_layer.parent != root) root.Add(_layer);              // the HUD clears its document when it is switched back on
 
             NetSession net = NetSession.Instance;
-            bool hidden = !Game.enabled || (net != null && net.MenuOpen) || !_hud.enabled;
+            bool hidden = !Game.enabled || (net != null && net.MenuOpen) || !_hud.enabled || DayResults.Open;
             _layer.style.display = hidden ? DisplayStyle.None : DisplayStyle.Flex;
             if (hidden) return;
 
@@ -396,9 +411,24 @@ namespace Breaker.Vehicle
 
             bool waiting = net != null && net.CrewHold;
             StoryDirector story = StoryDirector.Instance;
-            bool told = !waiting && story != null && Time.time < story.ObjectiveUntil && story.Objective.Length > 0;
+            bool bright = story != null && Time.time < story.ObjectiveUntil;
+            bool told = !waiting && story != null && story.Objective.Length > 0 && (bright || story.Goal >= 0);
             _crew.style.display = waiting || told ? DisplayStyle.Flex : DisplayStyle.None;
-            if (told && _crew.text != story.Objective) _crew.text = story.Objective;
+            if (told)
+            {
+                // The story's line stays while the step lasts, with the way to its place; new, it stands out for a moment.
+                string line = story.Objective;
+                if (story.Goal >= 0)
+                {
+                    Vector3 here = Game.Here(), there = Game.SiteAt(story.Goal);
+                    float dx = there.x - here.x, dz = there.z - here.z;
+                    if (dx * dx + dz * dz > 40f * 40f) line += "  ·  " + DeliveryGame.Way(here, there);
+                }
+                if (_crew.text != line) _crew.text = line;
+                _crew.style.color = bright ? UiTheme.Accent : UiTheme.Ink;
+                _crew.style.fontSize = bright ? 14f : 12f;
+            }
+            else { _crew.style.color = UiTheme.Ink; _crew.style.fontSize = 12f; }
             if (waiting)
             {
                 string line = $"WAITING FOR THE CREW  {net.Present}/{net.ExpectedCrew}";

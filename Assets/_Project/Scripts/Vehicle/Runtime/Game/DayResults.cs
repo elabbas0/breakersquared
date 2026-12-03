@@ -13,6 +13,12 @@ namespace Breaker.Vehicle
     {
         private VisualElement _card;
         private float _shownAt;
+        private static int _open;
+
+        /// <summary>True while a results card is on screen: the job HUD stands aside for it.</summary>
+        public static bool Open => _open > 0;
+
+        private void Awake() => _open++;
 
         public static void Show(string title, string[] lines, int stars)
         {
@@ -64,6 +70,7 @@ namespace Breaker.Vehicle
 
         private void OnDestroy()
         {
+            _open = Mathf.Max(0, _open - 1);
             _card?.RemoveFromHierarchy();
         }
     }

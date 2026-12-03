@@ -530,7 +530,12 @@ namespace Breaker.Vehicle
             // Held at the chest and tilted up to the eyes, as people do, not at arm's length in front of the face. Where
             // the eyes are: the camera, or, with the camera stood off (developing), the head of the body it is looking at.
             bool outside = _rig != null && _rig.Orbit;
-            Vector3 eyeAt = outside ? _rig.transform.position + Vector3.up * _rig.EyeHeight : cam.transform.position;
+            Vector3 eyeAt = cam.transform.position;
+            if (outside)     // the body's head where it has one (seated it is far below the standing eye height), else standing eyes
+            {
+                PlayerBody body = _body != null ? _body : _rig.GetComponent<PlayerBody>();
+                if (body == null || !body.enabled || !body.HeadEye(out eyeAt)) eyeAt = _rig.transform.position + Vector3.up * _rig.EyeHeight;
+            }
             Quaternion eyeTurn = outside ? _rig.transform.rotation : cam.transform.rotation;
             Quaternion bodyTurn = Quaternion.Euler(0f, eyeTurn.eulerAngles.y, 0f);
 
