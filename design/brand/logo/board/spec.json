@@ -1,0 +1,36 @@
+{
+  "brand": "breaker²",
+  "tagline": "Co-op trucking in the lake country. Keep your radio on.",
+  "brief": "A co-op off-road trucking sim: heavy trucks, deep mud, walkie-talkies and phones with real signal loss, a cold lake country, and a quiet thread of things nobody can explain. For indie and PC sim players on itch.io and Steam. It must stand apart from the genre's mud-splatter and tyre-tread logos and work as a 16 px icon.",
+  "adjectives": ["rugged", "cold", "analog", "cooperative", "quietly uneasy"],
+  "criteria": "Success: unlike other off-road game logos, readable at 16 px, works in one colour, carries both the mud and the radio.",
+  "mockups": ["app-icon", "website", "signage", "social", "sticker", "tshirt"],
+  "nav": ["Play the demo", "Devlog", "Community"],
+  "brand_color": "#E9A23B",
+  "tile_color": "#14181B",
+  "greyscale": false,
+  "final": true,
+  "designer": "breaker² design",
+  "concepts": [
+    {
+      "name": "Mud voice",
+      "symbol": "../breaker-symbol.svg",
+      "lockup": "../breaker-horizontal.svg",
+      "stacked": "../breaker-stacked.svg",
+      "avatar": "../breaker-app-icon.svg",
+      "symbol_on_tile": "../breaker-symbol-dark.svg",
+      "stacked_on_tile": "../breaker-stacked-dark.svg",
+      "symbol_on_dark": "../breaker-symbol-dark.svg",
+      "lockup_on_dark": "../breaker-horizontal-dark.svg",
+      "stacked_on_dark": "../breaker-stacked-dark.svg",
+      "idea": "A voice on the radio whose waveform bars are cut like tyre-tread lugs; the peak of the call is lit like a transmit lamp.",
+      "rationale": [
+        "Mud and radio in one shape: the two halves of the game",
+        "One amber detail (the peak) is the ownable hook and the brand's accent",
+        "Custom wordmark drawn as geometry: no font licence, no lookalikes",
+        "Avoids the genre's mud splatter, treads and stencils"
+      ]
+    }
+  ],
+  "recommendation": "Use the horizontal lockup on store pages and the title screen, the stacked lockup on merch and posters, and the app icon (small-size cut) for the game icon, favicon and avatars."
+}
