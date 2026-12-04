@@ -11,5 +11,7 @@ namespace Breaker.Vehicle
         [Range(0f, 1f)] public float Mud;
         [Tooltip("Colour used by the debug overlay for contacts on this surface.")]
         public Color DebugColor = Color.gray;
+        [Tooltip("Natural ground (forest floor, grass): far from the roads it is hard going, see RoadNetwork.WildFrom.")]
+        public bool Wild;
     }
 }

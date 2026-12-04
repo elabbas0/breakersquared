@@ -35,6 +35,10 @@ namespace Breaker.Vehicle
         public float PrevCompression;
         public float PrevSteerAngle;
         public float SurfaceGrip;
+        /// <summary>How far from the roads the wheel last measured (0 by a road, 1 deep in the wild), and where.</summary>
+        public float Wild;
+        public Vector3 WildAt;
+        public bool WildMeasured;
         /// <summary>The wheel is on something hard (asphalt, concrete, rock) rather than loose or soft ground.</summary>
         public bool Hard;
         /// <summary>Surface under the deepest sample (null = default). Read .name only in debug UI (it allocates).</summary>
@@ -331,6 +335,28 @@ namespace Breaker.Vehicle
                 bool hard = Weather.IsHard(wr.Surface);
                 wr.Hard = hard;
                 if (c.Surface.Loose <= 0f && !hard) c.Surface.Loose = Mathf.Clamp01((0.82f - c.Surface.Grip) / 0.3f);
+                // Natural ground far from any road is hard going: across the forest is never the short way.
+                if (wr.Surface != null && wr.Surface.Wild && cp.Grounded)
+                {
+                    RoadNetwork roads = RoadNetwork.Instance;
+                    if (roads != null)
+                    {
+                        if (!wr.WildMeasured || (cp.Point - wr.WildAt).sqrMagnitude > 1f)
+                        {
+                            wr.Wild = roads.Wildness(cp.Point);
+                            wr.WildAt = cp.Point;
+                            wr.WildMeasured = true;
+                        }
+                        float w = wr.Wild;
+                        if (w > 0f)
+                        {
+                            float bumps = Mathf.Min(1f + roads.WildSpeedDrag * c.LongSpeed * c.LongSpeed, roads.WildDragCap);
+                            c.Surface.RollingResistance *= Mathf.Lerp(1f, roads.WildResistance * bumps, w);
+                            c.Surface.Grip *= Mathf.Lerp(1f, roads.WildGrip, w);
+                            c.Surface.Loose = Mathf.Clamp01(c.Surface.Loose + roads.WildLoose * w);
+                        }
+                    }
+                }
                 float wet = Weather.Wetness;
                 if (wet > 0f)
                 {

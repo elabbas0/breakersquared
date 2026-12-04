@@ -23,4 +23,4 @@ MonoBehaviour:
     DamperFastRatio: 0.45
     BumpStopLength: 0.05
     BumpStopStiffness: 600000
-    AntiRollStiffness: 5000
+    AntiRollStiffness: 12000

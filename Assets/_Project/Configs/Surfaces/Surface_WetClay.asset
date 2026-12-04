@@ -17,3 +17,4 @@ MonoBehaviour:
     RollingResistance: 3.5
   Mud: 0.55
   DebugColor: {r: 0.5, g: 0.3, b: 0.2, a: 1}
+  Wild: 1

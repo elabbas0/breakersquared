@@ -577,11 +577,11 @@ namespace Breaker.EditorTools
                 v.Axles = new[]
                 {
                     new AxleSetup { Name = "Front", PositionZ = 0f, HalfTrack = 1.005f, StrutTopHeight = fTop, Tire = tire, Suspension = front, SteerFactor = 1f,
-                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 11000f, HandbrakeTorque = 0f },
+                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 4000f, HandbrakeTorque = 0f },
                     new AxleSetup { Name = "Middle", PositionZ = -3.340f, HalfTrack = 1.005f, StrutTopHeight = bTop, Tire = tire, Suspension = bogie, SteerFactor = 0f,
-                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 13000f, HandbrakeTorque = 14000f },
+                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 4700f, HandbrakeTorque = 14000f },
                     new AxleSetup { Name = "Rear", PositionZ = -4.660f, HalfTrack = 1.005f, StrutTopHeight = bTop, Tire = tire, Suspension = bogie, SteerFactor = 0f,
-                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 13000f, HandbrakeTorque = 14000f },
+                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 4700f, HandbrakeTorque = 14000f },
                 };
             });
         }
@@ -613,7 +613,7 @@ namespace Breaker.EditorTools
                 AxleSetup Axle(string name, float z, float halfTrack, float steer, float handbrake) => new AxleSetup
                 {
                     Name = name, PositionZ = z, HalfTrack = halfTrack, StrutTopHeight = top, Tire = like.Tire, Suspension = like.Suspension, SteerFactor = steer,
-                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 12000f, HandbrakeTorque = handbrake,
+                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 5200f, HandbrakeTorque = handbrake,
                 };
                 v.Axles = new[]
                 {
@@ -646,9 +646,9 @@ namespace Breaker.EditorTools
             // Long-travel set-up: softer springs that let each wheel follow the ground, dampers to match, and anti-roll
             // bars slack enough for the axles to cross-articulate.
             sp.Travel = 0.27f; sp.UnsprungMass = 88f; sp.SpringRate = 36000f; sp.Preload = 1200f; sp.BumpDamping = 3000f; sp.ReboundDamping = 5600f;
-            sp.BumpStopLength = 0.05f; sp.BumpStopStiffness = 600000f; sp.AntiRollStiffness = 5000f;
+            sp.BumpStopLength = 0.05f; sp.BumpStopStiffness = 600000f; sp.AntiRollStiffness = 12000f;
             SuspensionParams front = sp;
-            sp.UnsprungMass = 104f; sp.SpringRate = 44000f; sp.BumpDamping = 3400f; sp.ReboundDamping = 6200f; sp.AntiRollStiffness = 2000f;
+            sp.UnsprungMass = 104f; sp.SpringRate = 44000f; sp.BumpDamping = 3400f; sp.ReboundDamping = 6200f; sp.AntiRollStiffness = 6000f;
             SuspensionParams rear = sp;
             SuspensionConfig frontCfg = LoadAndSet<SuspensionConfig>(ConfigDir + "/Suspension_BanzFront.asset", c => c.Params = front);
             SuspensionConfig rearCfg = LoadAndSet<SuspensionConfig>(ConfigDir + "/Suspension_BanzRear.asset", c => c.Params = rear);
@@ -675,7 +675,7 @@ namespace Breaker.EditorTools
             return LoadAndSet<VehicleConfig>(ConfigDir + "/Vehicle_Banz.asset", v =>
             {
                 v.TotalMass = 2050f;                 // a compact wagon, laden
-                v.CenterOfMass = new Vector3(0f, 0.76f, -1.30f);
+                v.CenterOfMass = new Vector3(0f, 0.66f, -1.30f);
                 v.InertiaBoxSize = new Vector3(1.69f, 1.70f, 4.47f);
                 v.Engine = engine;
                 v.Transmission = trans;
@@ -694,9 +694,9 @@ namespace Breaker.EditorTools
                 v.Axles = new[]
                 {
                     new AxleSetup { Name = "Front", PositionZ = 0f, HalfTrack = 0.715f, StrutTopHeight = top, Tire = tire, Suspension = frontCfg, SteerFactor = 1f,
-                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 3200f, HandbrakeTorque = 0f },
+                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 1000f, HandbrakeTorque = 0f },
                     new AxleSetup { Name = "Rear", PositionZ = -2.625f, HalfTrack = 0.7125f, StrutTopHeight = top, Tire = tire, Suspension = rearCfg, SteerFactor = 0f,
-                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 2600f, HandbrakeTorque = 3600f },
+                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 800f, HandbrakeTorque = 3600f },
                 };
             });
         }

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Vehicle_Banz
   m_EditorClassIdentifier: Breaker.Vehicle::Breaker.Vehicle.VehicleConfig
   TotalMass: 2050
-  CenterOfMass: {x: 0, y: 0.76, z: -1.3}
+  CenterOfMass: {x: 0, y: 0.66, z: -1.3}
   InertiaBoxSize: {x: 1.69, y: 1.7, z: 4.47}
   Axles:
   - Name: Front
@@ -28,7 +28,7 @@ MonoBehaviour:
     Differential: 1
     LsdPreload: 0
     LsdBias: 0
-    BrakeTorque: 3200
+    BrakeTorque: 1000
     HandbrakeTorque: 0
   - Name: Rear
     PositionZ: -2.625
@@ -42,7 +42,7 @@ MonoBehaviour:
     Differential: 1
     LsdPreload: 0
     LsdBias: 0
-    BrakeTorque: 2600
+    BrakeTorque: 800
     HandbrakeTorque: 3600
   Engine: {fileID: 11400000, guid: 13ed101d43612c2408ef95f0b31d0918, type: 2}
   Transmission: {fileID: 11400000, guid: 0d2d4c7b272d3484d87b9fab27ad0fab, type: 2}

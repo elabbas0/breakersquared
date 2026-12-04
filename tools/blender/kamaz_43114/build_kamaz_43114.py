@@ -861,8 +861,8 @@ def mirror_set(sn, s, y_in, y_out, heads):
     add(arm, mb)
     for k, (z0, z1, w) in enumerate(heads):
         zc = (z0 + z1) / 2
-        head = K.join(f"mirror_head_{sn}{k}", [K.box("h", (1.058, 1.100), (s * (ya - w / 2), s * (ya + w / 2)), (z0, z1), PLASTIC, 0.014),
-                                               K.box("g", (1.054, 1.060), (s * (ya - w / 2 + 0.012), s * (ya + w / 2 - 0.012)), (z0 + 0.012, z1 - 0.012), MIRROR),
+        head = K.join(f"mirror_head_{sn}{k}", [K.prism("h", K.rounded_rect(w, z1 - z0, 0.045, 6, s * ya, zc), 1.058, 1.100, PLASTIC, axis="x", bev=0.008),     # rounded truck head
+                                               K.prism("g", K.rounded_rect(w - 0.024, z1 - z0 - 0.024, 0.036, 6, s * ya, zc), 1.054, 1.060, MIRROR, axis="x"),
                                                K.box("clamp", (1.095, post_x + 0.018), (s * (ya - 0.03), s * (ya + 0.03)), (zc - 0.035, zc + 0.035), PLASTIC, 0.006)])
         add(head, mb)
 

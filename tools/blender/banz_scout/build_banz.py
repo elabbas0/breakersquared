@@ -497,8 +497,8 @@ for s, sn in ((1, "L"), (-1, "R")):
     head = Vector((-0.78, s * 0.875, 1.27))
     add(K.join(f"mirror_{sn}", [K.prism("sail", [(-0.62, 1.20), (-0.80, 1.20), (-0.80, 1.30), (-0.70, 1.30)], s * (BELT_HALF_W - 0.01), s * (BELT_HALF_W + 0.03), PLASTIC, axis="y", bev=0.006),
                                 K.box("arm", (-0.74, -0.80), (s * (BELT_HALF_W + 0.02), head.y - s * 0.06), (1.22, 1.25), PLASTIC, 0.008),
-                                K.box("shell", (head.x - 0.035, head.x + 0.03), (head.y - 0.075, head.y + 0.075), (head.z - 0.075, head.z + 0.075), PLASTIC, 0.022),
-                                K.box("glass", (head.x - 0.040, head.x - 0.034), (head.y - 0.064, head.y + 0.064), (head.z - 0.064, head.z + 0.064), MIRROR)]), f"door_{sn}")
+                                K.prism("shell", K.rounded_rect(0.175, 0.125, 0.045, 6, head.y, head.z), head.x - 0.035, head.x + 0.03, PLASTIC, axis="x", bev=0.008),     # rounded head, wider than tall
+                                K.prism("glass", K.rounded_rect(0.155, 0.105, 0.036, 6, head.y, head.z), head.x - 0.040, head.x - 0.034, MIRROR, axis="x")]), f"door_{sn}")
     for door, (x0, x1) in ((f"door_{sn}", FRONT_DOOR_X), (f"rear_door_{sn}", REAR_DOOR_X)):
         bits = [K.box("handle", (x1 + 0.06, x1 + 0.19), (s * (BODY_HALF_W - 0.004), s * (BODY_HALF_W + 0.018)), (1.06, 1.09), PLASTIC, 0.006)]
         bits += [K.box("seam", (xx - 0.004, xx + 0.004), (s * (BODY_HALF_W - 0.002), s * (BODY_HALF_W + 0.004)), (SILL_Z + 0.04, BELT_Z - 0.01), DARK) for xx in (x0, x1)]

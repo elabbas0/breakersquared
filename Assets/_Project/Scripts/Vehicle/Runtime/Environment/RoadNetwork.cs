@@ -23,6 +23,45 @@ namespace Breaker.Vehicle
         [Tooltip("Metres within which a road that meets no other is joined to the nearest one by its nearer end.")]
         public float LonelyReach = 60f;
 
+        [Header("Wild ground (spec: design/quick-specs/handling-and-wild-ground-2026-12-04.md)")]
+        [Tooltip("Metres from the nearest road beyond which natural ground starts to be hard going.")]
+        public float WildFrom = 8f;
+        [Tooltip("Metres from the nearest road at which the hard going is at full strength.")]
+        public float WildFull = 16f;
+        [Tooltip("Rolling resistance multiplier on wild ground at full strength.")]
+        public float WildResistance = 2.8f;
+        [Tooltip("Extra rolling resistance on wild ground that grows with the square of speed (per (m/s)²): rough ground is slow because of the bumps. 0.12 roughly doubles it at 11 km/h and caps it at about 25 km/h.")]
+        public float WildSpeedDrag = 0.12f;
+        [Tooltip("The most the speed term may multiply the rolling resistance by, so running off a road at speed slows the vehicle hard but not like a wall.")]
+        public float WildDragCap = 5f;
+        [Tooltip("Grip multiplier on wild ground at full strength.")]
+        public float WildGrip = 0.8f;
+        [Tooltip("Added looseness on wild ground at full strength.")]
+        public float WildLoose = 0.35f;
+
+        [Tooltip("Metres from a site's centre (depot, quarry, sawmill...) within which its yard is never wild ground; yards are levelled and gravelled to about 37 m.")]
+        public float YardReach = 45f;
+
+        private Vector3[] _yards;
+
+        /// <summary>How wild a place is, 0 (by a road or in a yard) to 1 (at least <see cref="WildFull"/> from every road).</summary>
+        public float Wildness(Vector3 p)
+        {
+            if (Count == 0 || WildFull <= WildFrom) return 0f;
+            if (_yards == null)
+            {
+                DeliveryGame game = FindFirstObjectByType<DeliveryGame>();
+                _yards = new Vector3[game != null ? game.SiteCount : 0];
+                for (int k = 0; k < _yards.Length; k++) _yards[k] = game.SiteAt(k);
+            }
+            foreach (Vector3 y in _yards)
+                if ((y.x - p.x) * (y.x - p.x) + (y.z - p.z) * (y.z - p.z) < YardReach * YardReach) return 0f;
+            int i = Nearest(p, WildFull);
+            if (i < 0) return 1f;
+            float d = Mathf.Sqrt((X[i] - p.x) * (X[i] - p.x) + (Z[i] - p.z) * (Z[i] - p.z));
+            return Mathf.Clamp01((d - WildFrom) / (WildFull - WildFrom));
+        }
+
         /// <summary>How many road samples have a way to the current goal (for checking the network is joined up).</summary>
         /// <summary>For checking: each road, how much of it has a way to the goal, and where its ends are.</summary>
         public string Roads()

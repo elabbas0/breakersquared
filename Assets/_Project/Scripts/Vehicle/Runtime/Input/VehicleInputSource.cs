@@ -12,10 +12,10 @@ namespace Breaker.Vehicle
     public sealed class VehicleInputSource : MonoBehaviour
     {
         [Header("Keyboard ramps (units/s)")]
-        public float ThrottleRise = 3f;
-        public float ThrottleFall = 6f;
-        public float BrakeRise = 4f;
-        public float BrakeFall = 8f;
+        public float ThrottleRise = 0.62f;
+        public float ThrottleFall = 4f;
+        public float BrakeRise = 0.9f;
+        public float BrakeFall = 6.7f;
         public float SteerRise = 2.5f;
         public float SteerReturn = 4f;
         [Tooltip("Clutch pedal: pressing is fast, releasing is slow so a key can do a progressive launch.")]

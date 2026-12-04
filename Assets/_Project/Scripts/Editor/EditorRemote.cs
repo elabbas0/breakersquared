@@ -26,8 +26,11 @@ namespace Breaker.EditorTools
         private static double _nextLook;
         private static bool _startedHere { get => SessionState.GetBool("breaker.remote.play", false); set => SessionState.SetBool("breaker.remote.play", value); }
 
+        private static string _lastError = "none";
+
         static EditorRemote()
         {
+            Application.logMessageReceived += (msg, stack, type) => { if (type == LogType.Exception || type == LogType.Error) _lastError = msg + " @ " + (stack ?? "").Split('\n')[0]; };
             EditorApplication.update += Look;
             // Say when this code was loaded: between a compile finishing and the new code being loaded the old code
             // is still running, and whoever sends a command wants it done by the new.
@@ -388,6 +391,32 @@ namespace Breaker.EditorTools
                     // game results: the end-of-day card, as day one shows it, with made-up figures
                     Breaker.Vehicle.DayResults.Show("DAY ONE  ·  THE VILLAGE IS CUT OFF", new[] { "TIME ON THE JOB      6 H 12 M", "RECOVERIES PAID FOR      0", "EARNED      1,840", "NOBODY LOST" }, 3);
                     return "ok";
+                case "dent":
+                    // game dent <depth> [side x] [height y] [along z]: dent the vehicle the player sits in, at a point in its own frame (front left by default), pushed in from outside
+                    {
+                        var ctl = rig != null && rig.Current != null ? rig.Current.GetComponent<Breaker.Vehicle.VehicleController>() : null;
+                        var dmg = ctl != null ? ctl.GetComponent<Breaker.Vehicle.VehicleDamage>() : null;
+                        if (dmg == null) return "failed: not in a vehicle with damage";
+                        Bounds b = new Bounds(ctl.transform.position, Vector3.zero);
+                        foreach (var r in ctl.GetComponentsInChildren<MeshRenderer>()) b.Encapsulate(r.bounds);
+                        Vector3 local = new Vector3(a.Length > 3 ? F(3) : -0.6f, a.Length > 4 ? F(4) : 0.9f, a.Length > 5 ? F(5) : 99f);
+                        Vector3 world = ctl.transform.TransformPoint(local);
+                        // Start from outside the body and find the skin along the push.
+                        Vector3 inward = local.z > 50f ? -ctl.transform.forward : -ctl.transform.right * Mathf.Sign(local.x);
+                        if (local.z > 50f) world = ctl.transform.TransformPoint(new Vector3(local.x, local.y, 0f)) + ctl.transform.forward * (b.extents.magnitude + 2f);
+                        else world -= inward * 2f;
+                        Vector3 at = world;
+                        foreach (var h in Physics.RaycastAll(world, inward, 12f, ~0, QueryTriggerInteraction.Ignore))
+                            if (h.collider.transform.IsChildOf(ctl.transform) && (at == world || h.distance < Vector3.Distance(world, at))) at = h.point;
+                        dmg.Dent(at, inward, F(2), 0.35f);
+                        return $"ok dents {dmg.Dents} worst {dmg.Worst:0.00} at {ctl.transform.InverseTransformPoint(at).ToString("0.00")}";
+                    }
+                case "trial":
+                    // game trial [launch | roll <km/h> | run <s>]: a timed driving trial (DriveTrial); alone, the last result
+                    return DriveTrial.Run(a, rig != null && rig.Current != null ? rig.Current.GetComponent<Breaker.Vehicle.VehicleController>() : null);
+                case "spot":
+                    // game spot road|wild: somewhere clear to run a trial, as "x z yaw" for game tp
+                    return DriveTrial.Spot(a.Length > 2 ? a[2] : "road", rig != null ? rig.transform.position : Vector3.zero);
                 case "perf":
                     // game perf | game perf reset | game perf off|on <what> [value]: frame time and what costs it (PerfProbe)
                     return PerfProbe.Run(a);
@@ -574,7 +603,7 @@ namespace Breaker.EditorTools
                 {
                     case "state":
                         // Is someone playing in the editor? (Whoever sends commands should not walk in on them.)
-                        result = EditorApplication.isPlaying ? (_startedHere ? "ok playing (started from here)" : "ok playing (started by hand)") : "ok idle";
+                        result = (EditorApplication.isPlaying ? (_startedHere ? "ok playing (started from here)" : "ok playing (started by hand)") : "ok idle") +(EditorApplication.isPaused ? " PAUSED" : "") + " | last error: " + _lastError;
                         break;
                     case "play":
                         EditorApplication.ExecuteMenuItem("Window/General/Game");

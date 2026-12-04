@@ -137,6 +137,7 @@ namespace Breaker.EditorTools
             SurfaceConfig gravel = Surface("Surface_Gravel", 0.72f, 1.8f, 0f, new Color(0.6f, 0.58f, 0.5f));
             SurfaceConfig asphalt = Surface("Surface_Asphalt", 1.0f, 1.0f, 0f, new Color(0.25f, 0.25f, 0.27f));
             SurfaceConfig deepMud = Surface("Surface_DeepMud", 0.36f, 9.0f, 1.0f, new Color(0.3f, 0.2f, 0.1f));
+            forest.Wild = grass.Wild = wet.Wild = rock.Wild = gravel.Wild = true;     // natural ground (gravel is also the lake beds): far from the roads and yards it is hard going (RoadNetwork.WildFrom)
             SurfaceConfig[] byLayer = { forest, forest, grass, track, wet, rock, gravel, asphalt };
 
             Transform world = new GameObject(MapName).transform;

@@ -73,13 +73,24 @@ namespace Breaker.Vehicle
         private float _autoTimer, _spaceHeld;
         private bool _spaceMetering;
 
-        [Header("Keyboard ramps (units/s)")]
-        public float ThrottleRise = 2.2f;
-        public float ThrottleFall = 5f;
-        public float BrakeRise = 3f;
-        public float BrakeFall = 7f;
+        [Header("Keyboard ramps (pedal travel per second)")]
+        [Tooltip("A held key presses the pedal down this fast: 0.62 = floored in 1.6 s.")]
+        public float ThrottleRise = 0.62f;
+        public float ThrottleFall = 4f;
+        [Tooltip("0.9 = the brake pedal floored in 1.1 s.")]
+        public float BrakeRise = 0.9f;
+        public float BrakeFall = 6.7f;
+        [Header("Pedal curves (pedal travel 0..1 to what the engine and brakes get)")]
+        [Tooltip("A light press does little; the last third of travel gives the most. Default pedal^1.8. Keyboard and gamepad both go through it.")]
+        public AnimationCurve ThrottleCurve = PowerCurve(1.8f);
+        [Tooltip("Default pedal^1.6: a touch of brake slows gently, a stamp still stops.")]
+        public AnimationCurve BrakeCurve = PowerCurve(1.6f);
         public float SteerRise = 1.4f;
         public float SteerReturn = 2.2f;
+        [Tooltip("A held steering key turns the wheel only this far (share of full lock) at SteerFadeSpeed and above: a driver does not throw a tall vehicle to full lock at speed. A gamepad stick is not limited.")]
+        public float SteerAtSpeed = 0.45f;
+        [Tooltip("km/h at which held-key steering is down to SteerAtSpeed; full lock is allowed below about 10 km/h.")]
+        public float SteerFadeSpeed = 60f;
         public float ClutchPress = 6f;
         public float ClutchRelease = 1.0f;
         [Range(0f, 0.4f)] public float StickDeadzone = 0.08f;
@@ -240,7 +251,8 @@ namespace Breaker.Vehicle
             _brake = Ramp(_brake, kBrake, BrakeRise, BrakeFall, dt);
             _clutch = Ramp(_clutch, kClutch, ClutchPress, ClutchRelease, dt);
             if (Mathf.Approximately(kSteer, 0f) || Mathf.Sign(kSteer) != Mathf.Sign(_steer)) _steer = Mathf.MoveTowards(_steer, 0f, SteerReturn * dt);
-            if (!Mathf.Approximately(kSteer, 0f)) _steer = Mathf.MoveTowards(_steer, kSteer, SteerRise * dt);
+            float steerReach = Mathf.Lerp(1f, SteerAtSpeed, Mathf.InverseLerp(10f, SteerFadeSpeed, Mathf.Abs(_vehicle != null ? _vehicle.SpeedKmh : 0f)));
+            if (!Mathf.Approximately(kSteer, 0f)) _steer = Mathf.MoveTowards(_steer, kSteer * steerReach, SteerRise * dt);
             float throttle = _throttle, brake = _brake, steer = _steer, clutch = _clutch;
 
             if (gp != null)
@@ -279,8 +291,8 @@ namespace Breaker.Vehicle
             // Air brakes: the pedal only works as well as the reservoir pressure allows, and the spring brakes
             // come on by themselves when the handle is pulled or the air is gone.
             float air = Cabin != null ? Cabin.Air.ServiceBrakeFactor : 1f;
-            input.Throttle = throttle;
-            input.Brake = brake * air;
+            input.Throttle = Mathf.Clamp01(ThrottleCurve.Evaluate(throttle));
+            input.Brake = Mathf.Clamp01(BrakeCurve.Evaluate(brake)) * air;
             input.Steer = steer;
             input.Clutch = clutch;
             input.Handbrake = Cabin != null ? Cabin.ParkBrakeForce : 0f;
@@ -364,6 +376,18 @@ namespace Breaker.Vehicle
             bool selecting = want <= 0 || gear <= 0;           // moving the selector is quick; changing ratio takes its time
             if (want > gear) input.ShiftUp = 1; else input.ShiftDown = 1;
             _autoTimer = selecting ? 0.2f : MinShiftInterval;
+        }
+
+        /// <summary>pedal^<paramref name="exponent"/> as a curve (eleven keys with matching slopes), for the pedal-curve defaults.</summary>
+        public static AnimationCurve PowerCurve(float exponent)
+        {
+            var keys = new Keyframe[11];
+            for (int i = 0; i <= 10; i++)
+            {
+                float x = i / 10f, slope = exponent * Mathf.Pow(Mathf.Max(x, 1e-4f), exponent - 1f);
+                keys[i] = new Keyframe(x, Mathf.Pow(x, exponent), slope, slope);
+            }
+            return new AnimationCurve(keys);
         }
 
         private static float Ramp(float current, float target, float rise, float fall, float dt) =>

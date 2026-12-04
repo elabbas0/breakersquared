@@ -38,9 +38,13 @@ namespace Breaker.Vehicle
         [Tooltip("The lighter vehicle takes more: share = 2·other/(self+other), clamped to this range. A wall or tree counts as 1.")]
         public Vector2 Share = new Vector2(0.25f, 1.6f);
         [Tooltip("How much the dented metal buckles sideways into folds, as a fraction of the dent's depth.")]
-        [Range(0f, 1.5f)] public float Wrinkle = 0.7f;
+        [Range(0f, 1.5f)] public float Wrinkle = 0.25f;
         [Tooltip("Size of the folds (m).")]
-        public float FoldSize = 0.09f;
+        public float FoldSize = 0.22f;
+        [Tooltip("At its first dent a panel's mesh is refined until no edge is longer than this (m), so a dent bends a surface instead of pulling one corner of a big triangle into a spike.")]
+        public float Refine = 0.07f;
+        [Tooltip("Most vertices a refined panel may have.")]
+        public int RefineCap = 60000;
 
         [Header("What else")]
         [Tooltip("Closing speed (m/s) from which lamps inside the dent break.")]
@@ -64,6 +68,7 @@ namespace Breaker.Vehicle
             public Vector3[] Now;
             public Vector3[] RestNormals;
             public bool[] Moved;
+            public int[] Place;             // for each vertex, the first vertex at the same point (split vertices share it)
         }
 
         private readonly List<Panel> _panels = new List<Panel>();
@@ -176,7 +181,7 @@ namespace Breaker.Vehicle
             {
                 if (p.Filter == null || p.Renderer == null) continue;
                 if (p.Renderer.bounds.SqrDistance(at) > r2) continue;
-                if (p.Mesh == null && !Own(p)) continue;
+                if (p.Mesh == null && !Own(p, Refine, RefineCap)) continue;
                 Transform tf = p.Filter.transform;
                 bool moved = false;
                 for (int i = 0; i < p.Now.Length; i++)
@@ -188,7 +193,7 @@ namespace Breaker.Vehicle
                     // Pressed in, and buckled: metal folds sideways into creases rather than sinking smooth.
                     Vector3 rest = tf.TransformPoint(p.Rest[i]);
                     Vector3 fold = transform.TransformDirection(Fold(transform.InverseTransformPoint(rest) / FoldSize)) * (Wrinkle * depth * w);
-                    Vector3 local = tf.InverseTransformPoint(world + inward * (depth * w * Jitter(p.Rest[i])) + fold);
+                    Vector3 local = tf.InverseTransformPoint(world + inward * (depth * w) + fold);
                     Vector3 off = local - p.Rest[i];
                     float most = MaxTotal / Mathf.Max(1e-4f, tf.lossyScale.x);
                     if (off.sqrMagnitude > most * most) local = p.Rest[i] + off.normalized * most;
@@ -200,30 +205,60 @@ namespace Breaker.Vehicle
                 if (!moved) continue;
                 any = true;
                 p.Mesh.SetVertices(p.Now);
-                // New normals where the metal moved; the model's own everywhere else.
-                p.Mesh.RecalculateNormals();
-                Vector3[] normals = p.Mesh.normals;
-                for (int i = 0; i < normals.Length; i++) if (!p.Moved[i]) normals[i] = p.RestNormals[i];
-                p.Mesh.normals = normals;
+                p.Mesh.normals = DentNormals(p);
                 p.Mesh.RecalculateBounds();
             }
             if (any) Dents++;
         }
 
-        private static bool Own(Panel p)
+        /// <summary>
+        /// Normals after a dent: worked out afresh where the metal moved, the model's own everywhere else. Where the
+        /// model's surface was smooth (split vertices at one point with nearly the same normal: a UV seam, not an edge),
+        /// those vertices are given one shared normal, so the dent shows no seam.
+        /// </summary>
+        private static Vector3[] DentNormals(Panel p)
+        {
+            p.Mesh.RecalculateNormals();
+            Vector3[] normals = p.Mesh.normals;
+            var shared = new Dictionary<int, Vector3>();
+            for (int i = 0; i < normals.Length; i++)
+            {
+                if (!p.Moved[i]) { normals[i] = p.RestNormals[i]; continue; }
+                int at = p.Place[i];
+                if (Vector3.Dot(p.RestNormals[i], p.RestNormals[at]) < 0.8f) continue;          // a real edge: keep its own side
+                shared[at] = (shared.TryGetValue(at, out Vector3 s) ? s : Vector3.zero) + normals[i];
+            }
+            for (int i = 0; i < normals.Length; i++)
+                if (p.Moved[i] && Vector3.Dot(p.RestNormals[i], p.RestNormals[p.Place[i]]) >= 0.8f && shared.TryGetValue(p.Place[i], out Vector3 s))
+                    normals[i] = s.normalized;
+            return normals;
+        }
+
+        private static bool Own(Panel p, float refine, int cap)
         {
             Mesh shared = p.Filter.sharedMesh;
             if (shared == null || !shared.isReadable) return false;
             Mesh own = Instantiate(shared);
             own.name = shared.name + "_dented";
+            float scale = Mathf.Max(1e-4f, p.Filter.transform.lossyScale.x);
+            MeshRefine.Split(own, refine / scale, cap);
             own.MarkDynamic();
             p.Filter.sharedMesh = own;
             p.Mesh = own;
-            p.Rest = shared.vertices;
+            p.Rest = own.vertices;
             p.Now = (Vector3[])p.Rest.Clone();
-            p.RestNormals = shared.normals;
+            p.RestNormals = own.normals;
             if (p.RestNormals == null || p.RestNormals.Length != p.Rest.Length) p.RestNormals = new Vector3[p.Rest.Length];
             p.Moved = new bool[p.Rest.Length];
+            p.Place = new int[p.Rest.Length];
+            var first = new Dictionary<Vector3Int, int>(p.Rest.Length);
+            for (int i = 0; i < p.Rest.Length; i++)
+            {
+                Vector3 v = p.Rest[i] * 10000f;
+                var key = new Vector3Int(Mathf.RoundToInt(v.x), Mathf.RoundToInt(v.y), Mathf.RoundToInt(v.z));
+                if (!first.TryGetValue(key, out int f)) first[key] = f = i;
+                p.Place[i] = f;
+            }
             return true;
         }
 
@@ -246,14 +281,6 @@ namespace Breaker.Vehicle
             int h = x * 73856093 ^ y * 19349663 ^ z * 83492791;
             h ^= h >> 13; h *= 1274126177; h ^= h >> 16;
             return (h & 0xFFFF) / 32767.5f - 1f;
-        }
-
-        /// <summary>0.8..1.2 from the vertex's own position: the same for split vertices at one point, so the panel never tears.</summary>
-        private static float Jitter(Vector3 v)
-        {
-            int h = Mathf.RoundToInt(v.x * 997f) * 73856093 ^ Mathf.RoundToInt(v.y * 997f) * 19349663 ^ Mathf.RoundToInt(v.z * 997f) * 83492791;
-            h ^= h >> 13; h *= 1274126177; h ^= h >> 16;
-            return 0.8f + 0.4f * ((h & 0xFFFF) / 65535f);
         }
     }
 }
