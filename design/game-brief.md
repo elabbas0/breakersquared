@@ -55,7 +55,7 @@ The first real trouble is the first mud stretch on day 1, about 10 minutes in: a
 - [x] Morning in the hut: tea at the table, key board, your truck flashes
 - [x] The phone: calls, texts, mast coverage, the day's notes, mouse controls
 - [x] Day 1 story "The village is cut off" (written; never played through)
-- [ ] Days 2 and 3 of the story, and the ending with credits and Thanks for playing
+- [ ] Ending after day 1: credits (with the FMOD logo, Poly Haven and Freesound credits), Thanks for playing, back to the menu
 - [x] Hunger, thirst, warmth and the vitals panel
 - [x] Fainting and death when alone
 - [ ] Rescue by the other player (find, warm, carry, the clinic)
@@ -71,7 +71,7 @@ The first real trouble is the first mud stretch on day 1, about 10 minutes in: a
 - [x] Weathered vehicle textures
 - [ ] Art: driver clothing, cargo props, hut props
 - [ ] Map dressing: shaped, feathered mud edges, tyre-track decals, water in ruts and fords
-- [ ] Crashes and visible damage
+- [x] Crashes and visible damage
 - [x] Release build: demo profile, no dev controls, key rebinding
 - [ ] Store page, trailer, closed playtest, itch.io launch
 
@@ -99,6 +99,7 @@ The first real trouble is the first mud stretch on day 1, about 10 minutes in: a
 - Steam release in this round (itch.io first; Steam page later)
 - Locked vehicles: all three are usable from the first minute
 - Paid art tools
+- [-] Days 2 and 3 of the story · cut: you said no new additions: the demo is day 1, ending in credits (2026-12-06)
 
 ## Build order
 1. Play day 1 start to finish solo and fix what breaks (the slice: mud, the phone, the hut, day 1).
@@ -115,4 +116,4 @@ The first real trouble is the first mud stretch on day 1, about 10 minutes in: a
 
 **Games you love / don't:** not recorded.
 
-**Dates:** target 2027-02-28 (the pitch or demo) · freeze 2027-02-01
+**Dates:** target 2027-02-28 (the pitch or demo) · freeze 2026-12-06

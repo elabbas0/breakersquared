@@ -1,4 +1,4 @@
-# Polish list: breaker² demo
+# Polish list: breaker²
 
 Brief: `design/game-brief.md`. Evidence: `production/qa/evidence/` (dated 2026-12-03).
 
@@ -27,6 +27,14 @@ Day 1 itself completes: hut call → mast (call rings) → bridge section sawmil
 - [x] Tell-tales show their symbol (arrows, beam, oil can, battery, thermometer, P, AIR, diff lock, 4L, STOP), dark until lit, then only the symbol glows (`kz_common.icon_texture`) · from: you said
 - [x] Engine bays on every vehicle: FORILLA V8 diesel and GROG air-cooled V12 under a cab engine cover that opens (ENGINE COVER), BANZ inline four under the bonnet. The engine rocks on its mounts with the revs, leans against torque and lurches as it catches or stops (`EngineShake`). Needs your feel · from: you said
 - [x] Crash physics: a light vehicle must not shove a heavy one; visible damage with soft-body dents · from: you said · done: shove measured as plausible (BANZ at 10 m/s moves a braked GROG 0.5 m), dents, broken lamps, crash sound and driver jolt per design/quick-specs/crash-damage-2026-12-03.md; evidence crash-*-2026-12-03.png
-- [ ] Crash damage, not yet: glass breaking, parts coming off, damage to handling, repair, saving damage, other players seeing dents · from: crash damage spec
 - [x] After the first call players did not know where to go: the next place was hidden (the line went after 9 s, the mast was not on the compass) · from: you said · done: the story always names a place, marked as a diamond on the compass, with a line under it that stays (with distance and direction), FOR MARTA on her loads, a reminder text after 4 min with no progress; design/quick-specs/story-wayfinding-2026-12-03.md, evidence story-*-2026-12-03.png
 - [ ] The 4-minute reminder text was not seen in play (built, not waited out) · from: story wayfinding check
+- [ ] The engine sound banks (the sounds-v1 zip) have no licence on record: confirm the right to ship them publicly · from: release check of 2026-12-06
+- [ ] steam_appid.txt is 480, Steam's test id: leave it out of the itch.io build · from: release check of 2026-12-06
+- [ ] The itch.io upload pushes build/Demo whole, including breaker2_BurstDebugInformation_DoNotShip: leave that folder out · from: release check of 2026-12-06
+- [ ] Two-player co-op of day 1 has never run between two PCs · from: release check of 2026-12-06
+- [ ] The editor paused once on a NullReferenceException in PlayerBody.Plan (PlayerBody.cs:779) as play started · from: release check of 2026-12-06
+- [ ] Play day 1 through again after the off-road change: every stage reachable by road, the yards and the washout driving normally · from: release check of 2026-12-06
+- [ ] build/Demo is older than commit 8f654a2 (handling, off-road, mirrors): rebuild it · from: release check of 2026-12-06
+- [ ] Version is 0.1.0 with no demo-v tag; BUTLER_API_KEY and the Unity licence secrets are not yet in GitHub · from: release check of 2026-12-06
+- [ ] Launch checks: a clean Windows machine without Unity, a controller-only play-through, Alt-Tab and resolution changes, a save surviving an update · from: release check of 2026-12-06
