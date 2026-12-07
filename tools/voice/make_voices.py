@@ -2,7 +2,7 @@
 
 Run with the Python that has `qwen-tts` installed (not part of the game; see the spec's "The tool"):
 
-    python make_voices.py design  --work <dir>            # 2 takes of each voice's reference line, from its description
+    python make_voices.py design  --work <dir> [--device cuda:0]   # 2 takes of each voice's reference line, from its description
     python make_voices.py lines   --work <dir> [--take N] # every line in lines.tsv, cloned from each voice's chosen take
     python make_voices.py finish  --work <dir> --project <repo>   # trim, normalise, check, copy into the project
 
@@ -64,13 +64,19 @@ def read_lines():
     return rows
 
 
+DEVICE = "cpu"
+
+
 def load(name):
     import torch
     from qwen_tts import Qwen3TTSModel
 
-    torch.set_num_threads(os.cpu_count() or 8)
     t = time.time()
-    model = Qwen3TTSModel.from_pretrained(name, device_map="cpu", dtype=torch.float32)
+    if DEVICE == "cpu":
+        torch.set_num_threads(os.cpu_count() or 8)
+        model = Qwen3TTSModel.from_pretrained(name, device_map="cpu", dtype=torch.float32)
+    else:  # an NVIDIA GPU, e.g. "cuda:0": half the memory, many times the speed
+        model = Qwen3TTSModel.from_pretrained(name, device_map=DEVICE, dtype=torch.bfloat16)
     print(f"loaded {name} in {time.time() - t:.0f}s", flush=True)
     return model
 
@@ -169,7 +175,10 @@ def main():
     p.add_argument("--work", required=True)
     p.add_argument("--take", action="append", default=[], help="voice=N: which designed take to clone (default 1)")
     p.add_argument("--project", default="")
+    p.add_argument("--device", default="cpu", help="cpu, or cuda:0 for an NVIDIA GPU")
     a = p.parse_args()
+    global DEVICE
+    DEVICE = a.device
     if a.stage == "design":
         design(a.work)
     elif a.stage == "lines":

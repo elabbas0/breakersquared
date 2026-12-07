@@ -98,3 +98,14 @@ Day 1 itself completes: hut call → mast (call rings) → bridge section sawmil
 
 - [x] The ruts left a smooth black strip: the water under the mud was a flat near-black mirror (no texture, smoothness 0.93). Now it is slurry: the bog mud's own photo and relief, darker, under a glossy clear coat; and rut bottoms keep torn clods (`TreadClods` 0.5, was 0.3) that stand through it · from: you said · evidence rut-water-before/after-banz-2026-12-07.png · you: "looks good"
 - [ ] HaulerGlassMaterials.ValidateHdrp falls back to glass (transparent) keywords in batch runs because HDRP's validator isn't found there; MudLook sets its own keywords, but other materials made in batch may come out wrong · from: building the slurry, 2026-12-07
+
+## 2026-12-07: spoken voice lines (design/quick-specs/voice-lines-2026-12-07.md; game side built, clips not yet made; hand-over in tools/voice/HANDOVER.md)
+
+- [x] Every spoken line has a key, and plays its clip with its subtitle when there is one (Marta and 0000 through the phone's band, the driver on a voice of their own); a line with no clip shows its subtitle as before · from: you said · compiles, 0 errors; not yet played with clips
+- [x] Two driver voices, a man's and a woman's, chosen in Settings > Audio > YOUR VOICE · from: you said · built, not yet played
+- [x] Marta's "what's next" says the next job in words (three lines by the note), and the last stake says "That was the last one" · from: you approved the line list
+- [ ] Voice takes: Marta and the driver (man) have two each in tools/voice/takes/, not yet picked; the driver (woman) and 0000 still to design · from: stopped to move PCs, 2026-12-07
+- [ ] Generate the 99 lines with Qwen3-TTS (1.7B Base, cloned from the chosen takes), finish them and copy into Assets/_Project/Audio/Voice/; build the table (VoiceLinesBuilder.Build) · from: stopped to move PCs, 2026-12-07
+- [ ] Build the demo and play it: the log shows `[voice] … clip` for Marta's first call and the flask; screenshot to evidence · from: voice lines, 2026-12-07
+- [ ] A voice volume slider apart from the master volume (VoiceLines.DriverVolume and PhoneVolume are only in the asset for now) · from: voice lines, 2026-12-07
+- [ ] CiBuild.Demo doesn't rebuild the voice table: run VoiceLinesBuilder.Build after adding clips, or have the demo build call it · from: voice lines, 2026-12-07

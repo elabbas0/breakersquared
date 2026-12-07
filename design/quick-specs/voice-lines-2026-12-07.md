@@ -5,7 +5,7 @@
 **GDD Reference**: `design/game-brief.md`; `design/quick-specs/playtest-fixes-2026-12-06.md` (the phone's babble voice);
 `design/quick-specs/ui-overhaul-2026-12-07.md` (H6/P8, speaker subtitles)
 **Date**: 2026-12-07
-**Status**: APPROVED 2026-12-07: the line list as written (with both ✱ changes), the voices, two driver voices, and generation on the CPU with Qwen's official package and the 1.7B models.
+**Status**: APPROVED 2026-12-07: the line list as written (with both ✱ changes), the voices, two driver voices, and generation on the CPU with Qwen's official package and the 1.7B models. Game side built (compiles); clips not yet made: see `tools/voice/HANDOVER.md`.
 
 ## Change Summary
 
