@@ -37,44 +37,66 @@ namespace Breaker.Vehicle
     {
         public struct Line
         {
-            public string Speaker, Text;
-            public Line(string speaker, string text) { Speaker = speaker; Text = text; }
+            /// <summary>The line's voice key (<see cref="VoiceLines"/>), who says it, and its English (a translation under the key wins).</summary>
+            public string Key, Speaker, Text;
+            public Line(string key, string speaker, string text) { Key = key; Speaker = speaker; Text = text; }
         }
 
         private static readonly Dictionary<string, Line[]> Calls = new Dictionary<string, Line[]>
         {
             ["day1.brief"] = new[]
             {
-                new Line("MARTA", "Still on your tea? Finish it. I've got a job and it won't wait."),
-                new Line("MARTA", "Storm took the long bridge out last night. The village has been on generators for two days."),
-                new Line("MARTA", "Diesel's nearly gone, and the clinic needs its supplies."),
-                new Line("MARTA", "Take the BANZ up to the old radio mast, east past the river. It's on your compass. From up there you'll see what's left of the bridge and which tracks are still standing."),
-                new Line("MARTA", "Stake the ones that'll hold a truck. Then the bridge section comes from the sawmill to the washout, and the drums go over."),
-                new Line("MARTA", "Low range and the diff lock where it's soup. Let some air out of the tyres if you're sinking."),
-                new Line("MARTA", "Get it there before dark. Signal's rubbish down by the river, so get up high if you need me. I'll text you the list."),
+                new Line("marta.day1.brief.1", "MARTA", "Still on your tea? Finish it. I've got a job and it won't wait."),
+                new Line("marta.day1.brief.2", "MARTA", "Storm took the long bridge out last night. The village has been on generators for two days."),
+                new Line("marta.day1.brief.3", "MARTA", "Diesel's nearly gone, and the clinic needs its supplies."),
+                new Line("marta.day1.brief.4", "MARTA", "Take the BANZ up to the old radio mast, east past the river. It's on your compass. From up there you'll see what's left of the bridge and which tracks are still standing."),
+                new Line("marta.day1.brief.5", "MARTA", "Stake the ones that'll hold a truck. Then the bridge section comes from the sawmill to the washout, and the drums go over."),
+                new Line("marta.day1.brief.6", "MARTA", "Low range and the diff lock where it's soup. Let some air out of the tyres if you're sinking."),
+                new Line("marta.day1.brief.7", "MARTA", "Get it there before dark. Signal's rubbish down by the river, so get up high if you need me. I'll text you the list."),
             },
             ["day1.mast"] = new[]
             {
-                new Line("MARTA", "You're at the mast? Good. Then you've seen it for yourself."),
-                new Line("MARTA", "The section is on the deck at the sawmill. Mind the soft ground on the way back."),
+                new Line("marta.day1.mast.1", "MARTA", "You're at the mast? Good. Then you've seen it for yourself."),
+                new Line("marta.day1.mast.2", "MARTA", "The section is on the deck at the sawmill. Mind the soft ground on the way back."),
             },
             ["day1.bridge"] = new[]
             {
-                new Line("MARTA", "They tell me the bridge is holding. Well done."),
-                new Line("MARTA", "Drums and the clinic box are waiting at the depot. Straight over to the village with them."),
+                new Line("marta.day1.bridge.1", "MARTA", "They tell me the bridge is holding. Well done."),
+                new Line("marta.day1.bridge.2", "MARTA", "Drums and the clinic box are waiting at the depot. Straight over to the village with them."),
             },
             ["anomaly.names"] = new[]
             {
-                new Line("0000", "…"),
-                new Line("0000", "Halvorsen. Lindqvist. Aro. Petrov. Halvorsen. Niemi."),
-                new Line("0000", "…and you."),
+                new Line("0000.names.1", "0000", "…"),
+                new Line("0000.names.2", "0000", "Halvorsen. Lindqvist. Aro. Petrov. Halvorsen. Niemi."),
+                new Line("0000.names.3", "0000", "…and you."),
             },
             ["day1.end"] = new[]
             {
-                new Line("MARTA", "That's the lot. The village has its diesel and the clinic has its box."),
-                new Line("MARTA", "Go and get warm. There's tea. Tomorrow it's the power line."),
+                new Line("marta.day1.end.1", "MARTA", "That's the lot. The village has its diesel and the clinic has its box."),
+                new Line("marta.day1.end.2", "MARTA", "Go and get warm. There's tea. Tomorrow it's the power line."),
             },
         };
+
+        /// <summary>Marta's answer when rung, by which of the day's notes is next (<see cref="Phone.SetNotes"/>'s order).</summary>
+        private static readonly string[] Next =
+        {
+            "It's on your list: up to the mast, to see the way. That's next.",
+            "It's on your list: the bridge section to the washout. That's next.",
+            "It's on your list: the drums and the box to the village. That's next.",
+        };
+
+        /// <summary>What Marta says when rung: <paramref name="next"/> is the index of the first note not done, or −1 if all are.</summary>
+        public static Line[] Dial(int next)
+        {
+            var lines = new List<Line> { new Line("marta.dial.open", "MARTA", "What is it? I'm up to my neck here.") };
+            if (next >= 0)
+            {
+                lines.Add(new Line($"marta.dial.next.{next}", "MARTA", next < Next.Length ? Next[next] : "It's on your list. That's next."));
+                lines.Add(new Line("marta.dial.stakes", "MARTA", "Follow the stakes where there are any. And mind the soft ground."));
+            }
+            else lines.Add(new Line("marta.dial.done", "MARTA", "Nothing left for you today. Go and get warm."));
+            return lines.ToArray();
+        }
 
         private static readonly Dictionary<string, string> Texts = new Dictionary<string, string>
         {
@@ -84,6 +106,7 @@ namespace Breaker.Vehicle
             ["day1.done"] = "GOOD DAY'S WORK. TEA'S ON. M",
             ["help.stuck"] = "SINKING? DROP YOUR PRESSURE. LOCK IT. LOW RANGE",
             ["help.dusk"] = "GETTING DARK. LAMPS ON",
+            ["help.map"] = "LOST? PHONE > MAP SHOWS THE WAY. M",
         };
 
         public static Line[] Call(string id) => Calls.TryGetValue(id, out Line[] lines) ? lines : new Line[0];
@@ -105,7 +128,7 @@ namespace Breaker.Vehicle
 
         public sealed class Note { public string Text; public bool Done; }
         public sealed class Message { public string Text; public bool Read; }
-        public enum Page { Home, Inbox, Message, Today }
+        public enum Page { Home, Inbox, Message, Today, Map }
 
         public readonly List<Note> Notes = new List<Note>();
         /// <summary>Everything that has come in, newest first.</summary>
@@ -136,7 +159,15 @@ namespace Breaker.Vehicle
         public int Stamp { get; private set; }
         public TimeOfDay Clock { get; private set; }
 
-        public static readonly string[] HomeLines = { "MESSAGES", "TODAY", "CALL MARTA", "TORCH" };
+        public static readonly string[] HomeLines = { "MESSAGES", "TODAY", "MAP", "CALL MARTA", "TORCH" };
+
+        /// <summary>The map's zoom levels, metres across; 0 shows the whole road network (<see cref="PhoneMap"/>).</summary>
+        [Tooltip("The map's zoom levels in metres across the screen; 0 = the whole road network.")]
+        public float[] MapSpans = { 250f, 600f, 1500f, 0f };
+        [Tooltip("How many times a second the open map is redrawn.")]
+        public float MapRedraw = 4f;
+        /// <summary>Which of <see cref="MapSpans"/> the map is at.</summary>
+        public int MapZoom { get; private set; } = 1;
 
         private DeliveryGame _game;
         private PhoneHandset _handset;
@@ -146,7 +177,11 @@ namespace Breaker.Vehicle
         private string _ringing;
         private Action _afterCall;
         private float _ringFor, _measureIn;
-        private AudioSource _sound;
+        private AudioSource _sound, _voice;
+        private AudioHighPassFilter _bandLow;
+        private AudioLowPassFilter _bandHigh;
+        [Tooltip("Loudness of the caller's babble in the earpiece (PhoneVoice) when a line has no recording, 0..1. Recorded lines use VoiceLines.PhoneVolume.")]
+        public float VoiceVolume = 0.7f;
         private AudioClip _ring, _beep, _key, _tone;
 
         private void Awake()
@@ -156,6 +191,16 @@ namespace Breaker.Vehicle
             _sound = gameObject.AddComponent<AudioSource>();
             _sound.playOnAwake = false;
             _sound.spatialBlend = 0f;
+            // The voice is on a child of its own: its band filters must not touch the ring and the key beeps.
+            var earpiece = new GameObject("Earpiece");
+            earpiece.transform.SetParent(transform, false);
+            _voice = earpiece.AddComponent<AudioSource>();
+            _voice.playOnAwake = false;
+            _voice.spatialBlend = 0f;
+            _voice.volume = VoiceVolume;
+            _bandLow = earpiece.AddComponent<AudioHighPassFilter>();
+            _bandHigh = earpiece.AddComponent<AudioLowPassFilter>();
+            _bandLow.enabled = _bandHigh.enabled = false;
             _ring = Tone("ring", new[] { 1319f, 1568f, 1319f, 1568f, 0f, 1319f, 1568f, 1319f, 1568f, 0f, 0f, 0f }, 0.09f);
             _beep = Tone("beep", new[] { 1760f, 0f, 1760f }, 0.07f);
             _key = Tone("key", new[] { 1245f }, 0.035f);
@@ -261,10 +306,24 @@ namespace Breaker.Vehicle
             Stamp++;
             foreach (DialogueLines.Line line in lines)
             {
-                // A bad line drops words. The subtitle keeps them all: it is there so nothing is missed.
-                float seconds = 1.1f + line.Text.Length * 0.058f;
-                Subtitle.Say($"{line.Speaker}:  {line.Text}", seconds + 0.3f);
-                yield return new WaitForSeconds(seconds);
+                // Heard in the earpiece: the recorded line through the phone's band if there is one (VoiceLines),
+                // otherwise babble, not words. The subtitle keeps every word either way: it is there so nothing is missed.
+                AudioClip recorded = VoiceLines.Clip(line.Key);
+                VoiceLines.Log(line.Key, recorded);
+                VoiceLines table = VoiceLines.Table;
+                float seconds = recorded != null ? recorded.length + table.PhoneGap : 1.1f + line.Text.Length * 0.058f;
+                Subtitle.Say(VoiceLines.Words(line.Key, line.Text), seconds + 0.3f, line.Speaker);
+                AudioClip voice = recorded != null ? recorded : PhoneVoice.Babble(line.Speaker, line.Text, seconds);
+                _bandLow.enabled = _bandHigh.enabled = recorded != null;
+                if (recorded != null) { _bandLow.cutoffFrequency = table.PhoneHighPass; _bandHigh.cutoffFrequency = table.PhoneLowPass; }
+                _voice.volume = recorded != null ? table.PhoneVolume : VoiceVolume;
+                _voice.clip = voice;
+                _voice.Play();
+                // A lost line cuts the words off where they are.
+                for (float t = 0f; t < seconds && Coverage.Bars > 0; t += Time.deltaTime) yield return null;
+                _voice.Stop();
+                _voice.clip = null;
+                if (recorded == null) Destroy(voice);
                 if (Coverage.Bars == 0) { Subtitle.Say("CALL LOST", 2.5f); break; }
             }
             InCall = false;
@@ -283,16 +342,8 @@ namespace Breaker.Vehicle
             _sound.clip = _tone; _sound.loop = false; _sound.Play();
             yield return new WaitForSeconds(2.6f);
             Dialling = false;
-            string next = null;
-            foreach (Note n in Notes) if (!n.Done) { next = n.Text; break; }
-            var lines = new List<DialogueLines.Line> { new DialogueLines.Line("MARTA", "What is it? I'm up to my neck here.") };
-            if (next != null)
-            {
-                lines.Add(new DialogueLines.Line("MARTA", $"It's on your list: {next.ToLowerInvariant()}. That's next."));
-                lines.Add(new DialogueLines.Line("MARTA", "Follow the stakes where there are any. And mind the soft ground."));
-            }
-            else lines.Add(new DialogueLines.Line("MARTA", "Nothing left for you today. Go and get warm."));
-            yield return Speak(lines.ToArray());
+            int next = Notes.FindIndex(n => !n.Done);
+            yield return Speak(DialogueLines.Dial(next));
         }
 
         // ------------------------------------------------------------------ the keys
@@ -366,7 +417,8 @@ namespace Breaker.Vehicle
                     if (!open) return;
                     if (Cursor == 0) { if (Inbox.Count > 0) { Showing = Page.Inbox; Cursor = 0; } else Say("NO MESSAGES"); }
                     else if (Cursor == 1) { Showing = Page.Today; Cursor = 0; }
-                    else if (Cursor == 2) { if (Coverage.Bars > 0) StartCoroutine(Dial()); else Say("NO SIGNAL"); }
+                    else if (Cursor == 2) { Showing = Page.Map; Cursor = 0; }
+                    else if (Cursor == 3) { if (Coverage.Bars > 0) StartCoroutine(Dial()); else Say("NO SIGNAL"); }
                     else Torch = !Torch;
                     return;
                 case Page.Inbox:
@@ -377,6 +429,11 @@ namespace Breaker.Vehicle
                 case Page.Message:
                     Cursor = Mathf.Max(0, Cursor + step + (open ? 1 : 0));
                     if (back) { Showing = Page.Inbox; Cursor = Mathf.Clamp(Open, 0, Mathf.Max(0, Inbox.Count - 1)); }
+                    return;
+                case Page.Map:
+                    // up/down or OK step the zoom; back goes home with the mark left on MAP
+                    if (MapSpans.Length > 0) MapZoom = ((MapZoom + step + (open ? 1 : 0)) % MapSpans.Length + MapSpans.Length) % MapSpans.Length;
+                    if (back) { Showing = Page.Home; Cursor = 2; }
                     return;
                 default:
                     if (back || open) { Showing = Page.Home; Cursor = 1; }

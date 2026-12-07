@@ -120,14 +120,19 @@ namespace Breaker.Vehicle
             TimeOfDay clock = FindFirstObjectByType<TimeOfDay>();
             float hours = clock != null ? Mathf.Repeat(clock.Hours - _dayStartHours, 24f) : 0f;
             int recoveries = VehicleRecovery.Count - _dayStartRecoveries, earned = _game.Money - _dayStartMoney;
-            int stars = recoveries == 0 && hours < 11f ? 3 : recoveries <= 1 ? 2 : 1;
+            // Three stars, each for a goal: the day done; no more than one recovery; none at all, inside eleven hours.
+            int lost = PlayerCondition.Instance != null ? PlayerCondition.Instance.Deaths : 0;
             DayResults.Show("DAY ONE  ·  THE VILLAGE IS CUT OFF", new[]
             {
-                $"TIME ON THE JOB      {Mathf.FloorToInt(hours)} H {Mathf.FloorToInt((hours % 1f) * 60f):00} M",
-                $"RECOVERIES PAID FOR      {recoveries}",
-                $"EARNED      {earned:N0}",
-                PlayerCondition.Instance != null && PlayerCondition.Instance.Deaths > 0 ? $"DRIVERS LOST      {PlayerCondition.Instance.Deaths}" : "NOBODY LOST",
-            }, stars);
+                ("THE VILLAGE HAS ITS BRIDGE", true),
+                ("NO MORE THAN ONE RECOVERY", recoveries <= 1),
+                ("NO RECOVERY, INSIDE 11 HOURS", recoveries == 0 && hours < 11f),
+            }, new[]
+            {
+                ("TIME ON THE JOB", $"{Mathf.FloorToInt(hours)} H {Mathf.FloorToInt((hours % 1f) * 60f):00} M"),
+                ("RECOVERIES PAID FOR", recoveries.ToString()),
+                ("DRIVERS LOST", lost.ToString()),
+            }, ("EARNED", $"{earned:N0}"), DemoEnding.Play);   // day one is the whole demo: its card leads into the credits
         }
 
         private float _dayStartHours;
@@ -171,7 +176,7 @@ namespace Breaker.Vehicle
             PlayerPrefs.SetInt(Key, (int)Now);
             PlayerPrefs.SetInt(Key + ".drums", _drums ? 1 : 0);
             PlayerPrefs.SetInt(Key + ".box", _box ? 1 : 0);
-            PlayerPrefs.Save();
+            GameSave.Flush();
         }
 
         /// <summary>The list as it stands in the phone's notes.</summary>
@@ -234,6 +239,14 @@ namespace Breaker.Vehicle
                     line = "DAY ONE DONE";
                     break;
             }
+            // There: the line says what to do here, not where to go.
+            if (goal >= 0 && Now != Stage.Mast && _game.Truck != null && Within(goal, _game.SiteRadius))
+            {
+                bool loaded = carrying.Length > 0;
+                if (Now == Stage.Section && loaded) line = "HERE: STOP BY THE BROKEN BRIDGE AND HOLD STILL. THE SECTION GOES IN";
+                else if (Now == Stage.Supply && loaded) line = "HERE: STOP IN THE VILLAGE AND HOLD STILL TO UNLOAD";
+                else if (!loaded && !(Now == Stage.Section && scout)) line = $"HERE: STOP IN THE YARD, THEN PRESS {Controls.Load1.Key} TO TAKE THE LOAD";
+            }
             // Marta has said where it is, so it is on the compass whether or not anyone has been there.
             if (goal >= 0 && !_game.Known(goal)) _game.Reveal(goal, true);
             if (line != Objective || goal != Goal)
@@ -247,6 +260,13 @@ namespace Breaker.Vehicle
             }
         }
 
+        /// <summary>The player is within <paramref name="reach"/> metres of a site (on the ground plan).</summary>
+        private bool Within(int site, float reach)
+        {
+            Vector3 here = _game.Here(), there = _game.SiteAt(site);
+            return (here.x - there.x) * (here.x - there.x) + (here.z - there.z) * (here.z - there.z) < reach * reach;
+        }
+
         /// <summary>No closer for a long while: Marta texts the way again, from where the player is now.</summary>
         private void Nudge()
         {
@@ -256,7 +276,7 @@ namespace Breaker.Vehicle
             if (_closest == float.MaxValue || d < _closest - NudgeProgress) { _closest = d; _since = Time.time; }
             if (d < 60f || Time.time < _since + NudgeAfter) return;
             _nudged = true;
-            _phone.Text($"{Objective}. {_game.SiteName(Goal)} IS {DeliveryGame.Way(here, there)} OF YOU. FOLLOW THE SIGNS. M");
+            _phone.Text($"{Objective}. {_game.SiteName(Goal)} IS {DeliveryGame.Way(here, there)} OF YOU. SEE THE MAP ON YOUR PHONE. M");
         }
 
         /// <summary>Developer builds: jump the day to a stage (editor remote), with the bridge and notes to match.</summary>
@@ -327,7 +347,7 @@ namespace Breaker.Vehicle
                     _called = true;
                     _phone.Call("day1.brief", "MARTA", () =>
                     {
-                        _phone.Text(DialogueLines.Text("day1.list"));
+                        _phone.Text(DialogueLines.Text("day1.list")); _phone.Text(DialogueLines.Text("help.map"));
                         _game.Reveal(_mast, true);
                         Go(Stage.Mast);
                     });
@@ -348,7 +368,7 @@ namespace Breaker.Vehicle
             // The scout's stakes: from the scout car, beside the track, while there are any left.
             if (Controls.Stake.Pressed && _game.Truck != null && _game.TruckName.ToUpperInvariant().Contains("BANZ"))
             {
-                if (_stakes <= 0) Subtitle.Say("Out of stakes.", 2.5f);
+                if (_stakes <= 0) DriverVoice.Say("driver.stake.out", "Out of stakes.", 2.5f);
                 else
                 {
                     Transform car = _game.Truck.transform;
@@ -356,7 +376,7 @@ namespace Breaker.Vehicle
                     if (Physics.Raycast(at + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 8f, _game.Truck.GroundMask, QueryTriggerInteraction.Ignore)) at = hit.point;
                     RouteStake.Plant(at);
                     _stakes--;
-                    Subtitle.Say($"Stake in. {_stakes} left.", 2f);
+                    DriverVoice.Say($"driver.stake.left.{_stakes}", _stakes > 0 ? $"Stake in. {_stakes} left." : "Stake in. That was the last one.", 2f);
                 }
             }
         }

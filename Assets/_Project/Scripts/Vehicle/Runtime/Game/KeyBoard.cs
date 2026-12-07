@@ -49,7 +49,8 @@ namespace Breaker.Vehicle
         {
             CrewKeys.Take(_vehicles[index]);
             bool scout = CrewKeys.Scout;
-            Subtitle.Say(scout ? "The scout car. I find the way, then." : $"{Names[index]}. Right.", 3f);
+            if (scout) DriverVoice.Say("driver.keys.scout", "The scout car. I find the way, then.", 3f);
+            else DriverVoice.Say("driver.keys." + Names[index].ToLowerInvariant(), $"{Names[index]}. Right.", 3f);
         }
 
         /// <summary>A ring that has been taken is not on its hook.</summary>

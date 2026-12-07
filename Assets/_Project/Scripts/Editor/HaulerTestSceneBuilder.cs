@@ -522,7 +522,7 @@ namespace Breaker.EditorTools
                 Marker = Mat("M_CourseMarker", new Color(0.85f, 0.35f, 0.08f), 0.3f),
             };
             SurfaceConfig hard = Surface("Surface_HardPack", 0.80f, 1.6f, 0f, new Color(0.55f, 0.45f, 0.3f));
-            SurfaceConfig mud = Surface("Surface_DeepMud", 0.36f, 9.0f, 1.0f, new Color(0.3f, 0.2f, 0.1f));
+            SurfaceConfig mud = Surface("Surface_DeepMud", 0.40f, 7.0f, 1.0f, new Color(0.3f, 0.2f, 0.1f));
             SurfaceConfig clay = Surface("Surface_WetClay", 0.48f, 3.5f, 0.55f, new Color(0.5f, 0.3f, 0.2f));
             SurfaceConfig rock = Surface("Surface_Boulder", 0.85f, 1.1f, 0f, new Color(0.5f, 0.5f, 0.55f));
             s.Database = LoadOrCreate<SurfaceDatabase>(SurfaceDir + "/SurfaceDatabase_Hauler.asset", db => { });
@@ -577,11 +577,11 @@ namespace Breaker.EditorTools
                 v.Axles = new[]
                 {
                     new AxleSetup { Name = "Front", PositionZ = 0f, HalfTrack = 1.005f, StrutTopHeight = fTop, Tire = tire, Suspension = front, SteerFactor = 1f,
-                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 4000f, HandbrakeTorque = 0f },
+                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 7000f, HandbrakeTorque = 0f },
                     new AxleSetup { Name = "Middle", PositionZ = -3.340f, HalfTrack = 1.005f, StrutTopHeight = bTop, Tire = tire, Suspension = bogie, SteerFactor = 0f,
-                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 4700f, HandbrakeTorque = 14000f },
+                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 6400f, HandbrakeTorque = 14000f },
                     new AxleSetup { Name = "Rear", PositionZ = -4.660f, HalfTrack = 1.005f, StrutTopHeight = bTop, Tire = tire, Suspension = bogie, SteerFactor = 0f,
-                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 4700f, HandbrakeTorque = 14000f },
+                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 6400f, HandbrakeTorque = 14000f },
                 };
             });
         }
@@ -613,7 +613,7 @@ namespace Breaker.EditorTools
                 AxleSetup Axle(string name, float z, float halfTrack, float steer, float handbrake) => new AxleSetup
                 {
                     Name = name, PositionZ = z, HalfTrack = halfTrack, StrutTopHeight = top, Tire = like.Tire, Suspension = like.Suspension, SteerFactor = steer,
-                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 5200f, HandbrakeTorque = handbrake,
+                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 7800f, HandbrakeTorque = handbrake,
                 };
                 v.Axles = new[]
                 {
@@ -694,9 +694,9 @@ namespace Breaker.EditorTools
                 v.Axles = new[]
                 {
                     new AxleSetup { Name = "Front", PositionZ = 0f, HalfTrack = 0.715f, StrutTopHeight = top, Tire = tire, Suspension = frontCfg, SteerFactor = 1f,
-                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 1000f, HandbrakeTorque = 0f },
+                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 1800f, HandbrakeTorque = 0f },
                     new AxleSetup { Name = "Rear", PositionZ = -2.625f, HalfTrack = 0.7125f, StrutTopHeight = top, Tire = tire, Suspension = rearCfg, SteerFactor = 0f,
-                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 800f, HandbrakeTorque = 3600f },
+                                    DriveShare = 1f, PrimaryDrive = true, Differential = DiffType.Locker, BrakeTorque = 1350f, HandbrakeTorque = 3600f },
                 };
             });
         }
@@ -1185,7 +1185,7 @@ namespace Breaker.EditorTools
             ps.scaleMode = UnityEngine.UIElements.PanelScaleMode.ScaleWithScreenSize;
             ps.referenceResolution = new Vector2Int(1920, 1080);
             ps.screenMatchMode = UnityEngine.UIElements.PanelScreenMatchMode.MatchWidthOrHeight;
-            ps.match = 0.5f;
+            ps.match = 1f;          // match height (design/quick-specs/ui-overhaul-2026-12-07.md): the HUD keeps its size, a wider window gets more room at the sides
             ps.sortingOrder = 10;
             EditorUtility.SetDirty(ps);
             return ps;

@@ -122,6 +122,23 @@ namespace Breaker.EditorTools
             if (ambient != null) { ambient.Silenced = false; ambient.BedLevel = 0.035f; ambient.WindLevel = 0.045f; EditorUtility.SetDirty(ambient); }
         }
 
+        /// <summary>
+        /// How many grass blades at plan node (<paramref name="gx"/>, <paramref name="gz"/>), from its ground layers
+        /// <paramref name="w"/>: thick in the open, a little under the trees, none on rock, road or mud, and rank along
+        /// the edges of the tracks, where nothing drives and nothing shades it.
+        /// </summary>
+        internal static int GrassAt(float[] w, int gx, int gz, int seed)
+        {
+            float open = w[WorldPlan.LayerGrass], wood = w[WorldPlan.LayerForest] + w[WorldPlan.LayerNeedles];
+            uint h = (uint)(gx * 374761393 + gz * 668265263 + seed);
+            h = (h ^ (h >> 13)) * 1274126177u;
+            float roll = ((h ^ (h >> 16)) & 0xFFFF) / 65535f;
+            int blades = open > 0.55f ? (roll < 0.7f ? 2 : 1) : wood > 0.6f && roll < 0.22f ? 1 : 0;
+            float fringe = w[WorldPlan.LayerDirt];
+            if (fringe > 0.03f && fringe < 0.55f) blades = 3;
+            return blades;
+        }
+
         private static void BuildWorldGround(Surfaces s)
         {
             string dir = $"{MapDir}/{MapName}";
@@ -136,7 +153,7 @@ namespace Breaker.EditorTools
             SurfaceConfig rock = Surface("Surface_Boulder", 0.85f, 1.1f, 0f, new Color(0.5f, 0.5f, 0.55f));
             SurfaceConfig gravel = Surface("Surface_Gravel", 0.72f, 1.8f, 0f, new Color(0.6f, 0.58f, 0.5f));
             SurfaceConfig asphalt = Surface("Surface_Asphalt", 1.0f, 1.0f, 0f, new Color(0.25f, 0.25f, 0.27f));
-            SurfaceConfig deepMud = Surface("Surface_DeepMud", 0.36f, 9.0f, 1.0f, new Color(0.3f, 0.2f, 0.1f));
+            SurfaceConfig deepMud = Surface("Surface_DeepMud", 0.40f, 7.0f, 1.0f, new Color(0.3f, 0.2f, 0.1f));
             forest.Wild = grass.Wild = wet.Wild = rock.Wild = gravel.Wild = true;     // natural ground (gravel is also the lake beds): far from the roads and yards it is hard going (RoadNetwork.WildFrom)
             SurfaceConfig[] byLayer = { forest, forest, grass, track, wet, rock, gravel, asphalt };
 
@@ -229,15 +246,7 @@ namespace Breaker.EditorTools
                         {
                             plan.Ground(x0 + x, z0 + z, w);
                             for (int k = 0; k < WorldPlan.Layers; k++) paint[z, x, k] = w[k];
-                            // Grass: thick in the open, a little under the trees, none on rock, road or mud.
-                            float open = w[WorldPlan.LayerGrass], wood = w[WorldPlan.LayerForest] + w[WorldPlan.LayerNeedles];
-                            uint h = (uint)((x0 + x) * 374761393 + (z0 + z) * 668265263 + seed);
-                            h = (h ^ (h >> 13)) * 1274126177u;
-                            float roll = ((h ^ (h >> 16)) & 0xFFFF) / 65535f;
-                            blades[z, x] = open > 0.55f ? (roll < 0.7f ? 2 : 1) : wood > 0.6f && roll < 0.22f ? 1 : 0;
-                            // Rank grass along the edges of the tracks, where nothing drives and nothing shades it.
-                            float fringe = w[WorldPlan.LayerDirt];
-                            if (fringe > 0.03f && fringe < 0.55f) blades[z, x] = 3;
+                            blades[z, x] = GrassAt(w, x0 + x, z0 + z, seed);
                         }
                     });
                     data.SetAlphamaps(0, 0, paint);

@@ -77,14 +77,14 @@ namespace Breaker.Vehicle
         [Tooltip("A held key presses the pedal down this fast: 0.62 = floored in 1.6 s.")]
         public float ThrottleRise = 0.62f;
         public float ThrottleFall = 4f;
-        [Tooltip("0.9 = the brake pedal floored in 1.1 s.")]
-        public float BrakeRise = 0.9f;
+        [Tooltip("2.2 = the brake pedal floored in 0.45 s.")]
+        public float BrakeRise = 2.2f;
         public float BrakeFall = 6.7f;
         [Header("Pedal curves (pedal travel 0..1 to what the engine and brakes get)")]
         [Tooltip("A light press does little; the last third of travel gives the most. Default pedal^1.8. Keyboard and gamepad both go through it.")]
         public AnimationCurve ThrottleCurve = PowerCurve(1.8f);
-        [Tooltip("Default pedal^1.6: a touch of brake slows gently, a stamp still stops.")]
-        public AnimationCurve BrakeCurve = PowerCurve(1.6f);
+        [Tooltip("Default pedal^1.25: a touch of brake slows gently, a stamp stops hard.")]
+        public AnimationCurve BrakeCurve = PowerCurve(1.25f);
         public float SteerRise = 1.4f;
         public float SteerReturn = 2.2f;
         [Tooltip("A held steering key turns the wheel only this far (share of full lock) at SteerFadeSpeed and above: a driver does not throw a tall vehicle to full lock at speed. A gamepad stick is not limited.")]
@@ -117,9 +117,10 @@ namespace Breaker.Vehicle
         }
         private float _throttle, _brake, _steer, _clutch;
         private float _heldBackAt = -99f;
-        private static readonly string[] HeldBack =
+        private static readonly (string key, string english)[] HeldBack =
         {
-            "Not going anywhere without the others.", "I can't go alone. Wait for the crew.", "Better let the others get here first.", "Not yet. We go together.",
+            ("driver.held.1", "Not going anywhere without the others."), ("driver.held.2", "I can't go alone. Wait for the crew."),
+            ("driver.held.3", "Better let the others get here first."), ("driver.held.4", "Not yet. We go together."),
         };
         private bool _turnCancelArmed;
 
@@ -310,7 +311,7 @@ namespace Breaker.Vehicle
                 if (tried && Time.unscaledTime > _heldBackAt + 6f)
                 {
                     _heldBackAt = Time.unscaledTime;
-                    Subtitle.SayOneOf(HeldBack);
+                    DriverVoice.SayOneOf(HeldBack);
                 }
             }
             DriveGearbox(ref input, throttle, dt);

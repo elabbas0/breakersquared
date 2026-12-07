@@ -266,7 +266,8 @@ namespace Breaker.Vehicle
         {
             if (enter && seat == 0 && !Breaker.Vehicle.CrewKeys.CanDrive(v))
             {
-                Subtitle.Say(Breaker.Vehicle.CrewKeys.Mine == null ? "No keys. They are on the board in the hut." : "Not my keys.", 3f);
+                if (Breaker.Vehicle.CrewKeys.Mine == null) Breaker.Vehicle.DriverVoice.Say("driver.keys.none", "No keys. They are on the board in the hut.", 3f);
+                else Breaker.Vehicle.DriverVoice.Say("driver.keys.not_mine", "Not my keys.", 3f);
                 return;
             }
             if (NetSession.Instance != null) NetSession.Instance.RequestSeat(v, seat, enter);

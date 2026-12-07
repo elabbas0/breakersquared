@@ -6,7 +6,7 @@ namespace Breaker.Vehicle
     /// <summary>
     /// The map's roads and tracks as the world builder laid them, kept in the scene (written by the editor's
     /// <c>bake-roads</c>): centre lines sampled every two metres. It answers one question, the way along the roads from
-    /// a place to a goal (<see cref="Route"/>), for <see cref="GuidePath"/>. The whole network is searched once per goal
+    /// a place to a goal (<see cref="Route"/>), for the phone's map (<see cref="PhoneMap"/>). The whole network is searched once per goal
     /// (shortest way from every sample to the goal), after which any start costs only a walk down the answer.
     /// </summary>
     public sealed class RoadNetwork : MonoBehaviour
@@ -16,6 +16,8 @@ namespace Breaker.Vehicle
         [HideInInspector] public float[] X = new float[0], Y = new float[0], Z = new float[0];
         [Tooltip("Index of the first sample of each road or track; it runs to the next start.")]
         [HideInInspector] public int[] Starts = new int[0];
+        [Tooltip("For each road, whether it is metalled (true) or a track; empty when not known.")]
+        [HideInInspector] public bool[] Paved = new bool[0];
         [Tooltip("Metres within which the end of a track counts as meeting another road.")]
         public float JoinReach = 9f;
         [Tooltip("Metres within which two roads passing each other count as crossing.")]
@@ -42,7 +44,17 @@ namespace Breaker.Vehicle
         [Tooltip("Metres from a site's centre (depot, quarry, sawmill...) within which its yard is never wild ground; yards are levelled and gravelled to about 37 m.")]
         public float YardReach = 45f;
 
+        [Tooltip("Metres round a story bridge's missing span within which the way along the roads does not go while it is out.")]
+        public float GapMargin = 3f;
+        [Tooltip("Metres from a missing bridge span within which a way that cannot reach its goal by road is never made to end (it ends at the next nearest point of its roads instead).")]
+        public float DeadEndClear = 60f;
+        [Tooltip("Metres across beyond which a bridge's measured gap is taken for a mismeasure and ignored.")]
+        public float GapMaxSize = 150f;
+        [Tooltip("Metres from the player within which the way joins the nearest road.")]
+        public float JoinFrom = 600f;
+
         private Vector3[] _yards;
+        private int _bridges = -1;
 
         /// <summary>How wild a place is, 0 (by a road or in a yard) to 1 (at least <see cref="WildFull"/> from every road).</summary>
         public float Wildness(Vector3 p)
@@ -81,11 +93,48 @@ namespace Breaker.Vehicle
         private List<int>[] _links;
         private float[] _toGoal;
         private int[] _next;
+        private int[] _part;
         private Vector3 _goal = new Vector3(float.NaN, 0f, 0f);
         private readonly Dictionary<long, List<int>> _cells = new Dictionary<long, List<int>>();
         private const float CellSize = 20f;
 
         public int Count => X.Length;
+        /// <summary>How many roads and tracks there are.</summary>
+        public int RoadCount => Starts.Length;
+        /// <summary>The first sample of road <paramref name="r"/> and one past its last.</summary>
+        public int RoadFrom(int r) => Starts[r];
+        public int RoadTo(int r) => r + 1 < Starts.Length ? Starts[r + 1] : X.Length;
+        /// <summary>Whether road <paramref name="r"/> is metalled; true when the network does not know.</summary>
+        public bool IsPaved(int r) => Paved == null || Paved.Length != Starts.Length || Paved[r];
+
+        private Rect _extent;
+        private bool _measured;
+        /// <summary>The ground the roads cover, as x and z.</summary>
+        public Rect Extent
+        {
+            get
+            {
+                if (_measured) return _extent;
+                _measured = true;
+                if (X.Length == 0) return _extent = new Rect(0f, 0f, 1f, 1f);
+                float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue;
+                for (int i = 0; i < X.Length; i++) { x0 = Mathf.Min(x0, X[i]); x1 = Mathf.Max(x1, X[i]); z0 = Mathf.Min(z0, Z[i]); z1 = Mathf.Max(z1, Z[i]); }
+                return _extent = Rect.MinMaxRect(x0, z0, x1, z1);
+            }
+        }
+
+        /// <summary>
+        /// Put a new set of roads in: centre lines sampled about every two metres, where each road starts, and (optionally)
+        /// which are metalled. Everything worked out from the old ones is forgotten. For the map baker now, and for a map
+        /// made from a seed at run time later.
+        /// </summary>
+        public void Load(float[] x, float[] y, float[] z, int[] starts, bool[] paved = null)
+        {
+            X = x ?? new float[0]; Y = y ?? new float[0]; Z = z ?? new float[0]; Starts = starts ?? new int[0];
+            Paved = paved ?? new bool[0];
+            _links = null; _toGoal = null; _next = null; _part = null; _cells.Clear(); _yards = null; _measured = false;
+            _goal = new Vector3(float.NaN, 0f, 0f);
+        }
         public Vector3 At(int i) => new Vector3(X[i], Y[i], Z[i]);
 
         private void Awake() => Instance = this;
@@ -176,14 +225,19 @@ namespace Breaker.Vehicle
             return best;
         }
 
-        /// <summary>The way along the roads from <paramref name="from"/> towards <paramref name="goal"/>, up to <paramref name="metres"/> of it, as road samples in order. Empty when off the network or already there.</summary>
+        /// <summary>
+        /// The way along the roads from <paramref name="from"/> towards <paramref name="goal"/>, up to
+        /// <paramref name="metres"/> of it, as road samples in order: from the road sample nearest the start (within
+        /// <see cref="JoinFrom"/>) to the goal, or, where the roads do not reach it, to the point of those roads nearest it
+        /// (the rest is across country). Empty when no road is near the start.
+        /// </summary>
         public void Route(Vector3 from, Vector3 goal, float metres, List<Vector3> into)
         {
             into.Clear();
             if (X.Length == 0) return;
             if (_links == null) Link();
-            if (_toGoal == null || !((goal - _goal).sqrMagnitude <= 1f)) Search(goal);
-            int i = Nearest(from, 60f, -1, -1, true);
+            if (_toGoal == null || !((goal - _goal).sqrMagnitude <= 1f) || _bridges != StoryBridge.Version) Search(goal);
+            int i = Nearest(from, JoinFrom, -1, -1, true);
             if (i < 0 || float.IsInfinity(_toGoal[i])) return;
             float run = 0f;
             Vector3 last = At(i);
@@ -198,19 +252,79 @@ namespace Breaker.Vehicle
             }
         }
 
-        /// <summary>Shortest way from every sample to the one nearest the goal (Dijkstra over the samples).</summary>
+        /// <summary>
+        /// Shortest way from every sample towards the goal (Dijkstra over the samples). The roads fall into pieces that
+        /// do not meet (a missing span cuts one in two; a valley's tracks may join nothing): each piece's way ends at its
+        /// own sample nearest the goal, so wherever the player is on the roads there is a way, to the goal itself when
+        /// their piece reaches it and otherwise as near as their roads go. A way never ends at the edge of a missing span
+        /// (<see cref="DeadEndClear"/>): that was the dead end players could not make sense of.
+        /// </summary>
         private void Search(Vector3 goal)
         {
             _goal = goal;
+            _bridges = StoryBridge.Version;
             int n = X.Length;
             _toGoal ??= new float[n];
             _next ??= new int[n];
-            for (int i = 0; i < n; i++) { _toGoal[i] = float.PositiveInfinity; _next[i] = -1; }
-            int start = Nearest(goal, 400f);
-            if (start < 0) return;
+            _part ??= new int[n];
+            for (int i = 0; i < n; i++) { _toGoal[i] = float.PositiveInfinity; _next[i] = -1; _part[i] = -1; }
+            // A bridge with its span out is no way across: the samples over the gap are left out.
+            var gaps = new List<Bounds>();
+            foreach (StoryBridge b in FindObjectsByType<StoryBridge>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (b.Repaired) continue;
+                Bounds g = b.Gap;
+                // A span is a few tens of metres. A box far bigger than that is a mismeasure, and would cut the player off every road.
+                if (g.size.x > GapMaxSize || g.size.z > GapMaxSize) { Debug.LogWarning($"[RoadNetwork] {b.name}'s missing span measures {g.size.x:0} × {g.size.z:0} m; left out of the way."); continue; }
+                g.Expand(new Vector3(GapMargin * 2f, 0f, GapMargin * 2f));
+                gaps.Add(g);
+            }
+            bool Within(int i, float margin)
+            {
+                foreach (Bounds g in gaps)
+                    if (X[i] >= g.min.x - margin && X[i] <= g.max.x + margin && Z[i] >= g.min.z - margin && Z[i] <= g.max.z + margin) return true;
+                return false;
+            }
+            bool Over(int i) => gaps.Count > 0 && Within(i, 0f);
+
+            // The pieces.
+            int parts = 0;
+            var stack = new Stack<int>();
+            for (int s = 0; s < n; s++)
+            {
+                if (_part[s] >= 0 || Over(s)) continue;
+                _part[s] = parts;
+                stack.Push(s);
+                while (stack.Count > 0)
+                {
+                    int i = stack.Pop();
+                    foreach (int j in _links[i])
+                        if (_part[j] < 0 && !Over(j)) { _part[j] = parts; stack.Push(j); }
+                }
+                parts++;
+            }
+            // Each piece's end: its sample nearest the goal, away from a missing span if it can be.
+            var end = new int[parts];
+            var endSq = new float[parts];
+            for (int p = 0; p < parts; p++) { end[p] = -1; endSq[p] = float.MaxValue; }
+            var settled = new bool[parts];
+            for (int pass = 0; pass < 2; pass++)
+            {
+                // First pass: away from the missing spans. Second: a piece that lies wholly by one takes its nearest anyway.
+                for (int i = 0; i < n; i++)
+                {
+                    int p = _part[i];
+                    if (p < 0 || settled[p]) continue;
+                    if (pass == 0 && gaps.Count > 0 && Within(i, DeadEndClear)) continue;
+                    float ex = X[i] - goal.x, ez = Z[i] - goal.z, d = ex * ex + ez * ez;
+                    if (d < endSq[p]) { end[p] = i; endSq[p] = d; }
+                }
+                for (int p = 0; p < parts; p++) settled[p] = end[p] >= 0;
+            }
+
             var open = new SortedSet<(float, int)>();
-            _toGoal[start] = 0f;
-            open.Add((0f, start));
+            foreach (int e in end)
+                if (e >= 0) { _toGoal[e] = 0f; open.Add((0f, e)); }
             while (open.Count > 0)
             {
                 (float d, int i) = open.Min;
@@ -220,6 +334,7 @@ namespace Breaker.Vehicle
                 {
                     float ex = X[j] - X[i], ez = Z[j] - Z[i], nd = d + Mathf.Sqrt(ex * ex + ez * ez);
                     if (nd >= _toGoal[j]) continue;
+                    if (gaps.Count > 0 && Over(j)) continue;
                     if (!float.IsInfinity(_toGoal[j])) open.Remove((_toGoal[j], j));
                     _toGoal[j] = nd;
                     _next[j] = i;

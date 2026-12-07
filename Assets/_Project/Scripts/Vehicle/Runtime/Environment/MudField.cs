@@ -12,6 +12,8 @@ namespace Breaker.Vehicle
     /// <para>What the truck feels: ploughing fresh mud costs the full rolling resistance of the surface under the
     /// wheel; a wheel following a rut that is already cut moves almost nothing and rolls far more easily
     /// (<see cref="Plough"/>, read by <see cref="VehicleController"/>).</para>
+    /// <para>The mud bears a rolling tyre <see cref="Sink"/> below its resting surface (<see cref="Bear"/>); a tyre
+    /// that spins digs that level down, to the floor at worst (design/quick-specs/mud-bearing-2026-12-07.md).</para>
     /// <para>The firm floor is found once at start by casting down through the field, so the mud is as deep as the
     /// pit under it and thins out to nothing over the ramps. The object sits at the mud's resting level; its
     /// MeshFilter is filled here. Local to each player's game.</para>
@@ -55,11 +57,25 @@ namespace Breaker.Vehicle
         [Tooltip("How far below the hubs the lowest part of the chassis hangs (m): axle beams and differentials.")]
         public float BellyBelowHub = 0.16f;
 
+        [Header("Bearing (design/quick-specs/mud-bearing-2026-12-07.md)")]
+        [Tooltip("How far a rolling tyre sinks into fresh mud before the mud bears it (m). Below that it is carried, never deeper than the firm floor.")]
+        [Range(0.02f, 0.8f)] public float Sink = 0.18f;
+        [Tooltip("How far a spinning tyre digs the mud it stands on down, per metre its tread slips over the ground beyond DigFrom (m/m).")]
+        [Range(0f, 0.3f)] public float DigRate = 0.025f;
+        [Tooltip("Slip of the tread over the ground (m/s) a tyre may have before it digs. Ordinary traction slip stays under it.")]
+        public float DigFrom = 1.5f;
+        [Tooltip("Load on a tyre per metre of its width (N/m) at which it sinks the full Sink. A lighter tyre sinks less, a heavier one more (as the square root), between half and one and a half times Sink.")]
+        public float SinkLoad = 40000f;
+        [Tooltip("Most the belly and axles ploughing mud can hold a truck back, as a share of its weight.")]
+        [Range(0f, 0.5f)] public float BellyMax = 0.15f;
+
         [Header("Look")]
         [Tooltip("Height of the clods mud breaks into where it has been churned and thrown up (m).")]
         public float ClodHeight = 0.11f;
         [Tooltip("How broken the surface lies before anything has driven on it (0 = smooth, 1 = all clods).")]
         [Range(0f, 1f)] public float RestChurn = 0.6f;
+        [Tooltip("How broken the bottom of a rut is left under a tyre (0 = pressed smooth, 1 = all clods). Lumps standing through the water in a rut keep it from reading as a flat strip.")]
+        [Range(0f, 1f)] public float TreadClods = 0.5f;
         [Tooltip("Water standing in the mud, as a depth below the resting surface (m): it shows wherever a rut or a hollow is cut deeper than this. 0 = no water.")]
         public float WaterDepth = 0.12f;
         [Tooltip("Material of that water. None = no water.")]
@@ -85,7 +101,7 @@ namespace Breaker.Vehicle
         }
 
         private int _nx, _nz;
-        private float[] _h, _rest, _floor;
+        private float[] _h, _rest, _floor, _pan;
         private bool[] _fixed;
         private float[] _churn, _clod, _show;
         private Vector3[] _verts, _normals;
@@ -126,6 +142,7 @@ namespace Breaker.Vehicle
             _h = new float[n];
             _rest = new float[n];
             _floor = new float[n];
+            _pan = new float[n];
             _fixed = new bool[n];
             _churn = new float[n];
             _clod = new float[n];
@@ -178,6 +195,7 @@ namespace Breaker.Vehicle
                 if (_fixed[i]) _rest[i] = Mathf.Min(_rest[i], _floor[i]) - 0.02f;     // tucked under the ground that covers it
                 else _rest[i] = Mathf.Max(_rest[i], _floor[i] + 0.01f);
                 _h[i] = _rest[i];
+                _pan[i] = Mathf.Max(_floor[i], _rest[i] - Sink);
                 // Clods: where mud is churned it stands up in lumps a hand to a forearm across, ridged, never the same twice.
                 float cx = (i % _nx) * Cell, cz = (i / _nx) * Cell;
                 float ridge = 1f - Mathf.Abs(Mathf.PerlinNoise(cx * 2.9f + 17f, cz * 2.9f + 41f) * 2f - 1f);
@@ -234,6 +252,55 @@ namespace Breaker.Vehicle
                 if (All[f].Sample(world, out y)) return true;
             y = 0f;
             return false;
+        }
+
+        /// <summary>
+        /// Where the mud bears a tyre: if a field lies under the tyre's tread, how far (m, along the field's up) the
+        /// tyre's bottom is below the highest level the mud bears under its footprint, and that up. False when no
+        /// field is under it; <paramref name="penetration"/> is then 0. Negative = the tyre is above that level.
+        /// </summary>
+        public static bool Bear(Vector3 hubWorld, Vector3 axleWorld, float radius, float width, float load, out float penetration, out Vector3 upWorld)
+        {
+            for (int f = 0; f < All.Count; f++)
+                if (All[f].BearOne(hubWorld, axleWorld, radius, width, load, out penetration, out upWorld)) return true;
+            penetration = 0f;
+            upWorld = Vector3.up;
+            return false;
+        }
+
+        private bool BearOne(Vector3 hubWorld, Vector3 axleWorld, float radius, float width, float load, out float penetration, out Vector3 upWorld)
+        {
+            penetration = 0f;
+            upWorld = transform.up;
+            if (_pan == null) return false;
+            Transform tf = transform;
+            Vector3 hub = tf.InverseTransformPoint(hubWorld);
+            float hx = hub.x + Size.x * 0.5f, hz = hub.z + Size.y * 0.5f;
+            if (hx < 0f || hz < 0f || hx > Size.x || hz > Size.y) return false;
+            Vector3 a3 = tf.InverseTransformDirection(axleWorld);
+            var a = new Vector2(a3.x, a3.z);
+            if (a.sqrMagnitude < 0.01f) return false;                              // on its side: the casts deal with it
+            a.Normalize();
+            var fw = new Vector2(-a.y, a.x);
+            float halfW = width * 0.5f, halfL = radius / 3f, reach = halfW + halfL;
+            int x0 = Mathf.Max(0, Mathf.FloorToInt((hx - reach) / Cell)), x1 = Mathf.Min(_nx - 1, Mathf.CeilToInt((hx + reach) / Cell));
+            int z0 = Mathf.Max(0, Mathf.FloorToInt((hz - reach) / Cell)), z1 = Mathf.Min(_nz - 1, Mathf.CeilToInt((hz + reach) / Cell));
+            // The pan is where the mud bears a tyre loaded to SinkLoad; a lighter one stands higher on it, a heavier one lower.
+            float sinkShare = Mathf.Clamp(Mathf.Sqrt(Mathf.Max(0f, load) / Mathf.Max(0.05f, width) / Mathf.Max(1f, SinkLoad)), 0.5f, 1.5f);
+            float above = Sink * (1f - sinkShare);
+            float best = float.NegativeInfinity;
+            for (int iz = z0; iz <= z1; iz++)
+                for (int ix = x0; ix <= x1; ix++)
+                {
+                    int i = iz * _nx + ix;
+                    if (_fixed[i]) continue;
+                    float ox = ix * Cell - hx, oz = iz * Cell - hz;
+                    if (Mathf.Abs(ox * a.x + oz * a.y) > halfW || Mathf.Abs(ox * fw.x + oz * fw.y) > halfL) continue;
+                    { float level = Mathf.Max(_floor[i], _pan[i] + above); if (level > best) best = level; }
+                }
+            if (float.IsNegativeInfinity(best)) return false;
+            penetration = best - (hub.y - radius);
+            return true;
         }
 
         /// <summary>
@@ -318,13 +385,14 @@ namespace Breaker.Vehicle
                     tr.LastHub[i] = hub;
                     if (move.sqrMagnitude > 1f) move = Vector3.zero;                 // placed somewhere else, not driven there
                     Vector3 axle = Quaternion.AngleAxis(wr[i].SteerAngle, up) * right;
-                    float volume = Carve(hub, axle, ws.CurrentRadius, ws.Tire.Width, ws.Tire.ShoulderDrop, move, out float thick, out float dist);
+                    float volume = Carve(hub, axle, ws.CurrentRadius, ws.Tire.Width, ws.Tire.ShoulderDrop, move, out float thick, out float dist, out float sunk);
                     if (thick <= 0f) { tr.Plough[i] = -1f; continue; }
                     float now = tr.Plough[i] < 0f ? 1f : tr.Plough[i];              // a wheel arriving meets fresh mud
                     if (dist > 0.0005f)
                     {
-                        // Cross-section of mud cut per metre travelled, against the tyre's width times the mud's depth.
-                        float cut = volume / dist / (ws.Tire.Width * Mathf.Max(0.05f, thick));
+                        // Cross-section of mud cut per metre travelled, against the tyre's width times what a rolling tyre cuts:
+                        // the mud's depth, or as far as it sinks before the mud bears it.
+                        float cut = volume / dist / (ws.Tire.Width * Mathf.Max(0.05f, Mathf.Min(thick, Sink)));
                         now = Mathf.Lerp(now, Mathf.Min(1.3f, cut), blend);
                     }
                     tr.Plough[i] = now;
@@ -338,11 +406,19 @@ namespace Breaker.Vehicle
                         float load = Mathf.Max(0f, ws.AvgStrutForce);
                         if (speed > 0.05f && load > 0f)
                         {
-                            float deep = Mathf.Clamp01(thick / Mathf.Max(0.05f, ClingDepth));
+                            float deep = Mathf.Clamp01(sunk / Mathf.Max(0.05f, ClingDepth));        // by how far the tyre is in, not how deep the mud is
                             float share = deep * Mathf.Lerp(RutCling, 1f, Mathf.Clamp01(now)) * (Cling.x * speed + Cling.y * speed * speed);
                             float force = Mathf.Min(load * share, load * 1.5f);
                             v.Body.AddForceAtPosition(flat / (speed * dt) * -force, hub, ForceMode.Force);
                         }
+                    }
+
+                    // A tyre spinning over the mud digs down what bears it; a rolling one only packs it.
+                    if (ws.Grounded && dt > 0f && DigRate > 0f)
+                    {
+                        Vector3 fwd = Vector3.Cross(-up, axle);
+                        float slip = Mathf.Abs(ws.AngularVelocity * ws.RollingRadius - Vector3.Dot(move, fwd) / dt);
+                        if (slip > DigFrom) Dig(hub, axle, ws.CurrentRadius, ws.Tire.Width, DigRate * (slip - DigFrom) * dt);
                     }
                 }
                 if (n >= 4 && BellyDrag > 0f && v.Body != null) Belly(tr, v, wr, n, up, blend);
@@ -350,10 +426,11 @@ namespace Breaker.Vehicle
         }
 
         /// <summary>Press one tyre into the field. Returns the volume it moved (m³).</summary>
-        private float Carve(Vector3 hubWorld, Vector3 axleWorld, float radius, float width, float shoulderDrop, Vector3 moveWorld, out float thick, out float dist)
+        private float Carve(Vector3 hubWorld, Vector3 axleWorld, float radius, float width, float shoulderDrop, Vector3 moveWorld, out float thick, out float dist, out float sunk)
         {
             thick = 0f;
             dist = 0f;
+            sunk = 0f;
             Transform tf = transform;
             Vector3 hub = tf.InverseTransformPoint(hubWorld);
             float halfW = width * 0.5f, reach = Mathf.Max(radius, halfW);
@@ -363,6 +440,7 @@ namespace Breaker.Vehicle
             int centre = cz * _nx + cx;
             if (_fixed[centre]) return 0f;
             thick = Mathf.Max(0.02f, _rest[centre] - _floor[centre]);
+            sunk = Mathf.Max(0f, _rest[centre] - (hub.y - radius));               // how far the tyre is in below the resting surface
             if (hub.y - radius > MaxBerm + 0.02f) return 0f;                         // in the air above it
 
             Vector3 a3 = tf.InverseTransformDirection(axleWorld);
@@ -398,7 +476,7 @@ namespace Breaker.Vehicle
                     float d = _h[i] - bottom;
                     if (d <= 0f) continue;
                     _h[i] = bottom;
-                    _churn[i] = Mathf.Min(_churn[i], 0.3f);          // under the tyre the clods are pressed down into its tread marks
+                    _churn[i] = Mathf.Min(_churn[i], TreadClods);   // under the tyre the clods are pressed down, torn lumps of tread left standing
                     moved += d;
                     float push = d * Displaced;
                     float side = al < 0.02f ? ((ix + iz) & 1) == 0 ? 1f : -1f : Mathf.Sign(l);
@@ -412,6 +490,33 @@ namespace Breaker.Vehicle
                 }
             if (moved > 0f) Touched(x0, x1, z0, z1);
             return moved * Cell * Cell;
+        }
+
+        /// <summary>Lower the level the mud bears a tyre on, under its tread, by <paramref name="depth"/> (m); never below the floor.</summary>
+        private void Dig(Vector3 hubWorld, Vector3 axleWorld, float radius, float width, float depth)
+        {
+            Transform tf = transform;
+            Vector3 hub = tf.InverseTransformPoint(hubWorld);
+            float hx = hub.x + Size.x * 0.5f, hz = hub.z + Size.y * 0.5f;
+            Vector3 a3 = tf.InverseTransformDirection(axleWorld);
+            var a = new Vector2(a3.x, a3.z);
+            if (a.sqrMagnitude < 0.01f) return;
+            a.Normalize();
+            var fw = new Vector2(-a.y, a.x);
+            float halfW = width * 0.5f, halfL = radius / 3f, reach = halfW + halfL;
+            int x0 = Mathf.Max(0, Mathf.FloorToInt((hx - reach) / Cell)), x1 = Mathf.Min(_nx - 1, Mathf.CeilToInt((hx + reach) / Cell));
+            int z0 = Mathf.Max(0, Mathf.FloorToInt((hz - reach) / Cell)), z1 = Mathf.Min(_nz - 1, Mathf.CeilToInt((hz + reach) / Cell));
+            if (x1 < x0 || z1 < z0) return;
+            for (int iz = z0; iz <= z1; iz++)
+                for (int ix = x0; ix <= x1; ix++)
+                {
+                    int i = iz * _nx + ix;
+                    if (_fixed[i]) continue;
+                    float ox = ix * Cell - hx, oz = iz * Cell - hz;
+                    if (Mathf.Abs(ox * a.x + oz * a.y) > halfW || Mathf.Abs(ox * fw.x + oz * fw.y) > halfL) continue;
+                    _pan[i] = Mathf.Max(_floor[i], _pan[i] - depth);
+                }
+            Touched(x0, x1, z0, z1);
         }
 
         // Only the part of the field that has been disturbed is kept flowing.
@@ -480,7 +585,7 @@ namespace Breaker.Vehicle
             float area = dist > 0.0005f ? Mathf.Min(1.2f, moved * Cell * Cell / dist) : 0f;       // cross-section being pushed (m²)
             tr.BellyArea = Mathf.Lerp(tr.BellyArea, area, blend);
             if (tr.BellyArea < 0.002f || dist < 0.0005f) return;
-            float force = Mathf.Min(BellyDrag * tr.BellyArea, v.Body.mass * 2.4f);       // it holds a truck back hard; it does not anchor it
+            float force = Mathf.Min(BellyDrag * tr.BellyArea, v.Body.mass * -Physics.gravity.y * BellyMax);       // it holds a truck back hard; it does not anchor it
             v.Body.AddForceAtPosition(-flat / dist * force, centreW, ForceMode.Force);
         }
 
@@ -547,6 +652,9 @@ namespace Breaker.Vehicle
                     if (back > 1e-6f || back < -1e-6f) { h += back; changed = true; }
                     if (h < _floor[i]) h = _floor[i];
                     _h[i] = h;
+                    // What a tyre dug out under itself oozes back with the rut.
+                    float pan = Mathf.Max(_floor[i], _rest[i] - Sink);
+                    if (_pan[i] < pan) _pan[i] += (pan - _pan[i]) * heal;
                 }
             if (changed) _dirty = true;
         }

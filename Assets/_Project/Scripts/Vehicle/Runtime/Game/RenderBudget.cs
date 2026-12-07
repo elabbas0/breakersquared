@@ -9,8 +9,8 @@ namespace Breaker.Vehicle
     /// laptop with integrated graphics, the frame went mostly on the real trees and what grows with them (rocks, ferns,
     /// litter within <see cref="Level.TreeRange"/>), then shadows, then pixels. So a lower level draws the real forest
     /// less far (the far-forest cards take over sooner), switches to simpler levels of detail sooner, thins the grass,
-    /// shortens the shadows, and renders below the window's size, brought back up by STP, which also takes the jagged
-    /// edges off. Every camera that shows the world gets temporal anti-aliasing. See
+    /// shortens the shadows. How far below the window's size the world is rendered (brought back up by STP) is the
+    /// player's own RENDER SCALE setting, apart from the level. STP also takes the jagged edges off. Every camera that shows the world gets temporal anti-aliasing. See
     /// <c>design/quick-specs/performance-and-look-2026-12-04.md</c>.
     /// </summary>
     public static class RenderBudget
@@ -19,8 +19,6 @@ namespace Breaker.Vehicle
         public struct Level
         {
             public string Name;
-            [Tooltip("Share of the window's resolution the world is rendered at (0.5–1); STP brings it back up.")]
-            public float RenderScale;
             [Tooltip("Multiplies every level-of-detail distance: below 1 the simpler models come in sooner and small things are culled sooner.")]
             public float LodBias;
             [Tooltip("Metres to which the terrain draws real trees, rocks and litter; beyond, the far-forest cards.")]
@@ -33,23 +31,41 @@ namespace Breaker.Vehicle
             public float ShadowRange;
             [Tooltip("How many slices the sun's shadow is drawn in (1–4): fewer is cheaper, coarser far away.")]
             public int Cascades;
+            [Tooltip("Where each slice of the sun's shadow ends, as a share of ShadowRange (one fewer than Cascades). A bigger first slice keeps the ground near the player sharp on the levels with few slices.")]
+            public float[] Splits;
+            [Tooltip("How far the sun's shadow is pushed off the surface along its normal: a coarse shadow map needs more, or open ground shadows itself in blotches.")]
+            public float SunNormalBias;
             [Tooltip("How far, in pixels, the terrain's surface may stray from its true shape before it is drawn finer: higher is fewer triangles.")]
             public float TerrainError;
             [Tooltip("Metres beyond which the terrain is drawn from one pre-blended picture of its ground instead of blending every layer.")]
             public float BasemapRange;
             [Tooltip("Screen effects this level does without (HDRP frame settings), on every world camera.")]
             public FrameSettingsField[] Off;
+            [Tooltip("Metres to which the world is drawn at all (the camera's far plane). Fog closes in before it, so the world fades rather than ends. 0 leaves the scene's own far plane and fog alone.")]
+            public float DrawDistance;
         }
+
+        /// <summary>
+        /// How many fog lengths (HDRP mean free path) fit in a level's <see cref="Level.DrawDistance"/>. At 3.8 the fog has
+        /// taken all but 2 % of the world by the far plane, so where the drawing stops cannot be seen.
+        /// </summary>
+        public static float FogClosure = 3.8f;
+
+        /// <summary>Metres above the highest ground over which the fog thins out (HDRP fog's maximum height above its base).</summary>
+        public static float FogAbove = 150f;
 
         /// <summary>The budgets, lowest first. A quality level whose name contains a level's name takes that level.</summary>
         public static readonly Level[] Levels =
         {
-            new Level { Name = "Performant", RenderScale = 0.60f, LodBias = 0.5f, TreeRange = 65f, GrassDensity = 0.45f, GrassRange = 35f, ShadowRange = 50f, Cascades = 2, TerrainError = 14f, BasemapRange = 60f,
+            new Level { Name = "Performant", LodBias = 0.5f, TreeRange = 65f, GrassDensity = 0.45f, GrassRange = 35f, ShadowRange = 100f, Cascades = 2, Splits = new[] { 0.12f }, SunNormalBias = 1.8f, TerrainError = 14f, BasemapRange = 60f, DrawDistance = 900f,
                         Off = new[] { FrameSettingsField.Volumetrics, FrameSettingsField.ContactShadows, FrameSettingsField.SSR, FrameSettingsField.SSGI,
                                       FrameSettingsField.MotionBlur, FrameSettingsField.DepthOfField, FrameSettingsField.ChromaticAberration } },
-            new Level { Name = "Balanced", RenderScale = 0.80f, LodBias = 0.75f, TreeRange = 115f, GrassDensity = 0.8f, GrassRange = 60f, ShadowRange = 100f, Cascades = 3, TerrainError = 9f, BasemapRange = 130f, Off = new[] { FrameSettingsField.SSGI } },
-            new Level { Name = "High", RenderScale = 1.00f, LodBias = 1.00f, TreeRange = 150f, GrassDensity = 1f, GrassRange = 70f, ShadowRange = 150f, Cascades = 4, TerrainError = 7f, BasemapRange = 220f, Off = new FrameSettingsField[0] },
+            new Level { Name = "Balanced", LodBias = 0.75f, TreeRange = 115f, GrassDensity = 0.8f, GrassRange = 60f, ShadowRange = 140f, Cascades = 3, Splits = new[] { 0.07f, 0.25f }, SunNormalBias = 1.2f, TerrainError = 9f, BasemapRange = 130f, DrawDistance = 1500f, Off = new[] { FrameSettingsField.SSGI } },
+            new Level { Name = "High", LodBias = 1.00f, TreeRange = 150f, GrassDensity = 1f, GrassRange = 70f, ShadowRange = 180f, Cascades = 4, Splits = new[] { 0.05f, 0.15f, 0.35f }, SunNormalBias = 0.75f, TerrainError = 7f, BasemapRange = 220f, DrawDistance = 2400f, Off = new FrameSettingsField[0] },
         };
+
+        /// <summary>Share of the shadow range over which the sun's shadows fade out at its far edge (HDRP cascade border).</summary>
+        public static float ShadowFade = 0.2f;
 
         /// <summary>The budget in force now.</summary>
         public static Level Current { get; private set; } = Levels[Levels.Length - 1];
@@ -78,7 +94,8 @@ namespace Breaker.Vehicle
             Current = l;
             QualitySettings.lodBias = l.LodBias;
 
-            float scale = Mathf.Clamp(l.RenderScale, 0.5f, 1f) * 100f;
+            // The share of the window the world is drawn at is the player's own setting (GameSettings.RenderScale), not the level's.
+            float scale = Mathf.Clamp(GameSettings.RenderScale, 0.5f, 1f) * 100f;
             DynamicResolutionHandler.SetDynamicResScaler(() => scale, DynamicResScalePolicyType.ReturnsPercentage);
             foreach (Camera c in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None)) Dress(c);
 
@@ -91,6 +108,9 @@ namespace Breaker.Vehicle
                 t.basemapDistance = l.BasemapRange;
                 t.shadowCastingMode = ShadowCastingMode.On;                 // two-sided shadows from every tree doubled their cost for nothing seen
             }
+            // The sun: pushed off the ground as far as this level's shadow map is coarse.
+            foreach (Light sun in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+                if (sun.type == LightType.Directional && sun.TryGetComponent(out HDAdditionalLightData hd)) hd.normalBias = l.SunNormalBias;
             foreach (ForestImpostors f in Object.FindObjectsByType<ForestImpostors>(FindObjectsSortMode.None)) f.Near = l.TreeRange;
 
             // The sun's shadow range, over whatever the map's own volume says.
@@ -104,7 +124,52 @@ namespace Breaker.Vehicle
                 _shadows.sharedProfile = ScriptableObject.CreateInstance<VolumeProfile>();
                 _shadows.sharedProfile.Add<HDShadowSettings>(true);
             }
-            if (_shadows.sharedProfile.TryGet(out HDShadowSettings s)) { s.maxShadowDistance.Override(l.ShadowRange); s.cascadeShadowSplitCount.Override(Mathf.Clamp(l.Cascades, 1, 4)); }
+            if (_shadows.sharedProfile.TryGet(out HDShadowSettings s)) { s.maxShadowDistance.Override(l.ShadowRange); s.cascadeShadowSplitCount.Override(Mathf.Clamp(l.Cascades, 1, 4));
+                // The last slice fades out over its outer fifth, so the shadows end softly rather than at a hard ring round the player.
+                int last = Mathf.Clamp(l.Cascades, 1, 4) - 1;
+                CascadeEndBorderParameter[] borders = { s.cascadeShadowBorder0, s.cascadeShadowBorder1, s.cascadeShadowBorder2, s.cascadeShadowBorder3 };
+                for (int i = 0; i < borders.Length; i++) borders[i].Override(i == last ? ShadowFade : 0f);
+                CascadePartitionSplitParameter[] splits = { s.cascadeShadowSplit0, s.cascadeShadowSplit1, s.cascadeShadowSplit2 };
+                for (int i = 0; i < splits.Length; i++)
+                    if (l.Splits != null && i < l.Splits.Length) splits[i].Override(Mathf.Clamp01(l.Splits[i]));
+            }
+            ApplyFog(l);
+        }
+
+        private static Volume _fog;
+
+        /// <summary>
+        /// The fog that hides where the drawing stops: as thick at every height the ground reaches (its base is the top of
+        /// the scene's terrain, measured, so any map works), closing in over <see cref="FogClosure"/> fog lengths to the far
+        /// plane, and laid on the sky out to the same distance so the horizon and the last hills are one colour. It sits
+        /// over the scene's own fog and under the rain's (<see cref="Weather"/>, priority 40), which still thickens it.
+        /// </summary>
+        private static void ApplyFog(Level l)
+        {
+            if (_fog == null)
+            {
+                var go = new GameObject("RenderBudget Fog");
+                Object.DontDestroyOnLoad(go);
+                _fog = go.AddComponent<Volume>();
+                _fog.isGlobal = true;
+                _fog.priority = 20f;
+                _fog.sharedProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+                _fog.sharedProfile.Add<Fog>(false);           // only what is set below: the scene keeps its colour, volumetrics and the rest
+            }
+            _fog.enabled = l.DrawDistance > 0f;
+            if (l.DrawDistance <= 0f || !_fog.sharedProfile.TryGet(out Fog f)) return;
+
+            float top = float.MinValue;
+            foreach (Terrain t in Terrain.activeTerrains)
+                if (t.terrainData != null) top = Mathf.Max(top, t.GetPosition().y + t.terrainData.bounds.max.y);
+            if (top == float.MinValue) top = (Camera.main != null ? Camera.main.transform.position.y : 0f) + FogAbove;
+
+            f.enabled.Override(true);
+            f.meanFreePath.Override(l.DrawDistance / Mathf.Max(1f, FogClosure));
+            f.baseHeight.Override(top);
+            f.maximumHeight.Override(top + FogAbove);
+            f.maxFogDistance.Override(l.DrawDistance);
+            f.mipFogFar.Override(l.DrawDistance);
         }
 
         /// <summary>A camera that shows the world: rendered at the budget's scale and anti-aliased. Render-texture cameras (mirrors) are left alone.</summary>
@@ -117,6 +182,8 @@ namespace Breaker.Vehicle
             hd.allowDynamicResolution = true;
             hd.antialiasing = HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
             hd.TAAQuality = HDAdditionalCameraData.TAAQualityLevel.Medium;
+            // Nothing beyond the level's draw distance is drawn; the fog has already hidden it.
+            if (Current.DrawDistance > 0f) c.farClipPlane = Mathf.Max(c.nearClipPlane + 1f, Current.DrawDistance);
             // The effects any level does without: off where the current level says, back to on everywhere else.
             hd.customRenderingSettings = true;
             foreach (Level l in Levels)

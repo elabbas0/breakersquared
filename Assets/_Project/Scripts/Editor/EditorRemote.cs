@@ -389,9 +389,14 @@ namespace Breaker.EditorTools
                     }
                 case "results":
                     // game results: the end-of-day card, as day one shows it, with made-up figures
-                    Breaker.Vehicle.DayResults.Show("DAY ONE  ·  THE VILLAGE IS CUT OFF", new[] { "TIME ON THE JOB      6 H 12 M", "RECOVERIES PAID FOR      0", "EARNED      1,840", "NOBODY LOST" }, 3);
+                    Breaker.Vehicle.DayResults.Show("DAY ONE  ·  THE VILLAGE IS CUT OFF", new[] { ("THE VILLAGE HAS ITS BRIDGE", true), ("NO MORE THAN ONE RECOVERY", true), ("NO RECOVERY, INSIDE 11 HOURS", false) }, new[] { ("TIME ON THE JOB", "11 H 12 M"), ("RECOVERIES PAID FOR", "0"), ("DRIVERS LOST", "0") }, ("EARNED", "1,840"));
+                    return "ok";
+                case "ending":
+                    // game ending: the demo's ending (fade, credits, then the main menu on a key)
+                    Breaker.Vehicle.DemoEnding.Play();
                     return "ok";
                 case "dent":
+                case "smash":
                     // game dent <depth> [side x] [height y] [along z]: dent the vehicle the player sits in, at a point in its own frame (front left by default), pushed in from outside
                     {
                         var ctl = rig != null && rig.Current != null ? rig.Current.GetComponent<Breaker.Vehicle.VehicleController>() : null;
@@ -408,6 +413,15 @@ namespace Breaker.EditorTools
                         Vector3 at = world;
                         foreach (var h in Physics.RaycastAll(world, inward, 12f, ~0, QueryTriggerInteraction.Ignore))
                             if (h.collider.transform.IsChildOf(ctl.transform) && (at == world || h.distance < Vector3.Distance(world, at))) at = h.point;
+                        if (a.Length > 1 && a[1] == "smash")
+                        {
+                            // game smash <m/s> [side x] [height y] [along z]: a hit of that closing speed against a wall there: dent, glass, parts
+                            float ms = F(2);
+                            var brk = ctl.GetComponent<Breaker.Vehicle.VehicleBreakage>();
+                            dmg.Dent(at, inward, Mathf.Min(dmg.MaxDepth, dmg.DepthPerMs * Mathf.Max(0f, ms - dmg.DentFrom)), Mathf.Min(dmg.MaxRadius, dmg.BaseRadius + dmg.RadiusPerMs * ms));
+                            if (brk != null) brk.Hit(at, inward, ms, 1f);
+                            return $"ok dents {dmg.Dents} panes {(brk != null ? brk.PanesBroken : -1)} parts {(brk != null ? brk.PartsLost : -1)} at {ctl.transform.InverseTransformPoint(at).ToString("0.00")}";
+                        }
                         dmg.Dent(at, inward, F(2), 0.35f);
                         return $"ok dents {dmg.Dents} worst {dmg.Worst:0.00} at {ctl.transform.InverseTransformPoint(at).ToString("0.00")}";
                     }
@@ -420,20 +434,15 @@ namespace Breaker.EditorTools
                 case "perf":
                     // game perf | game perf reset | game perf off|on <what> [value]: frame time and what costs it (PerfProbe)
                     return PerfProbe.Run(a);
+                case "map":
                 case "guide":
-                    // game guide: the guide line's state and the mirror probes, for checking them
+                    // game map: the road network, the story's place and the way to it along the roads (what the phone's map draws)
                     {
                         var sb = new System.Text.StringBuilder("ok");
-                        var gp = UnityEngine.Object.FindFirstObjectByType<Breaker.Vehicle.GuidePath>();
                         var net = Breaker.Vehicle.RoadNetwork.Instance;
                         var story = Breaker.Vehicle.StoryDirector.Instance;
                         var dg = UnityEngine.Object.FindFirstObjectByType<Breaker.Vehicle.DeliveryGame>();
-                        sb.Append($" guide {(gp != null ? gp.enabled.ToString() : "none")} roads {(net != null ? net.Count : -1)} goal {(story != null ? story.Goal : -9)}");
-                        if (gp != null)
-                        {
-                            var mr = gp.GetComponent<MeshRenderer>(); var mf = gp.GetComponent<MeshFilter>();
-                            sb.Append($" shown {(mr != null && mr.enabled)} verts {(mf != null && mf.sharedMesh != null ? mf.sharedMesh.vertexCount : -1)} bounds {(mr != null ? mr.bounds.center.ToString("0") : "-")}");
-                        }
+                        sb.Append($" roads {(net != null ? net.Count : -1)} goal {(story != null ? story.Goal : -9)}");
                         if (net != null && dg != null)
                         {
                             Vector3 here = dg.Here();
@@ -442,7 +451,7 @@ namespace Breaker.EditorTools
                             if (story != null && story.Goal >= 0)
                             {
                                 var route = new System.Collections.Generic.List<Vector3>();
-                                net.Route(here, dg.SiteAt(story.Goal), 140f, route);
+                                net.Route(here, dg.SiteAt(story.Goal), 20000f, route);
                                 sb.Append($" goalAt {dg.SiteAt(story.Goal):0} route {route.Count} reachable {net.Reachable} pts {(route.Count > 0 ? route[0].ToString("0") : "-")} {(route.Count > 10 ? route[10].ToString("0") : "-")} {(route.Count > 25 ? route[25].ToString("0") : "-")}");
                             }
                         }
@@ -653,6 +662,11 @@ namespace Breaker.EditorTools
                         break;
                     case "bake-roads":
                         result = RoadBake.Bake();
+                        break;
+                    case "add-ford":
+                        // The demo's ford into the map as it stands, then its roads baked again (FordPatch)
+                        result = FordPatch.Apply();
+                        if (result.StartsWith("ok", StringComparison.Ordinal)) result += " | roads: " + RoadBake.Bake();
                         break;
                     case "prop-lods":
                         // A far level of detail into each scanned prop's prefab (WorldProps; run tools/blender/common/prop_lod.py first)

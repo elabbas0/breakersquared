@@ -7,8 +7,9 @@ using UnityEngine.UIElements;
 namespace Breaker.Vehicle
 {
     /// <summary>
-    /// What the main menu and the pause menu are both made of, so they are one interface and match the HUD: flat
-    /// black panels with an accent bar, white capitals, square corners (<see cref="UiTheme"/>).
+    /// What the main menu and the pause menu are both made of, so they are one interface and match the HUD
+    /// (design/quick-specs/ui-overhaul-2026-12-07.md): the menu colour, Barlow Condensed words, mono values, amber for
+    /// what is selected, key caps for the keys (<see cref="UiTheme"/>, <see cref="UiKit"/>).
     /// <para>A menu is a <see cref="MenuScreen"/>: a heading and a column of rows. A row either does something or
     /// holds a value that is stepped left and right. One row is always selected. <see cref="MenuNav"/> moves the
     /// selection from the keyboard and the gamepad; the mouse selects by pointing and acts by clicking. The rows are
@@ -26,13 +27,43 @@ namespace Breaker.Vehicle
             ["menu.not_started"] = "NOT STARTED", ["menu.runs"] = "RUNS", ["menu.paid"] = "PAID", ["menu.test_ground"] = "TEST GROUND",
             ["menu.paused"] = "PAUSED", ["menu.start_without"] = "START WITHOUT THE OTHERS",
             ["menu.new_game"] = "NEW GAME", ["menu.together"] = "PLAY TOGETHER", ["menu.host"] = "HOST", ["menu.join"] = "JOIN", ["menu.crew"] = "CREW", ["menu.start"] = "START",
-            ["menu.address"] = "ADDRESS", ["menu.connect"] = "CONNECT", ["menu.join.how"] = "TYPE THE ADDRESS THE HOST SEES UNDER THEIR COMPASS.",
-            ["menu.host.how"] = "THE GAME STARTS AT ONCE. YOUR CREW JOINS YOU THERE.", ["set.controls"] = "CONTROLS", ["set.consequences"] = "CONSEQUENCES", ["set.anomalies"] = "STRANGE THINGS", ["set.needs"] = "HUNGER, THIRST, COLD", ["set.controls.how"] = "CHOOSE A CONTROL, THEN PRESS ITS NEW KEY. ESC LEAVES IT AS IT IS.",
-            ["set.controls.next"] = "NEXT PAGE", ["set.controls.reset"] = "ALL BACK TO DEFAULT", ["menu.recover"] = "RECOVER VEHICLE", ["menu.resume"] = "RESUME", ["menu.main_menu"] = "MAIN MENU", ["menu.online"] = "THE GAME GOES ON: YOU ARE PLAYING WITH SOMEONE",
-            ["menu.hint"] = "UP / DOWN  SELECT      LEFT / RIGHT  CHANGE      ENTER  CHOOSE      ESC  BACK",
-            ["set.volume"] = "MASTER VOLUME", ["set.quality"] = "GRAPHICS", ["set.fullscreen"] = "FULL SCREEN", ["set.vsync"] = "VSYNC",
+            ["menu.address"] = "ADDRESS", ["menu.connect"] = "CONNECT", ["menu.join.how"] = "Type the address the host sees under their compass.",
+            ["menu.host.how"] = "The game starts at once. Your crew joins you there.", ["set.controls"] = "CONTROLS", ["set.consequences"] = "CONSEQUENCES", ["set.anomalies"] = "STRANGE THINGS", ["set.needs"] = "HUNGER, THIRST, COLD", ["set.controls.how"] = "Choose a control, then press its new key. Esc leaves it as it is.",
+            ["set.controls.next"] = "NEXT PAGE", ["set.controls.reset"] = "ALL BACK TO DEFAULT", ["menu.recover"] = "RECOVER VEHICLE", ["menu.resume"] = "RESUME", ["menu.main_menu"] = "MAIN MENU", ["menu.online"] = "THE GAME GOES ON · YOU ARE PLAYING WITH SOMEONE",
+            ["menu.leave"] = "LEAVE FOR THE MAIN MENU?", ["menu.leave.how"] = "The day is kept as it was last saved.", ["menu.stay"] = "STAY",
+            ["hint.select"] = "SELECT", ["hint.change"] = "CHANGE", ["hint.choose"] = "CHOOSE", ["hint.back"] = "BACK", ["hint.tab"] = "TAB",
+            ["status.time"] = "TIME", ["status.money"] = "MONEY", ["status.load"] = "LOAD", ["status.vehicle"] = "VEHICLE", ["status.saved"] = "LAST SAVE",
+            ["status.on_foot"] = "ON FOOT", ["status.nothing"] = "NOTHING", ["status.never"] = "NOT YET",
+            ["tab.graphics"] = "GRAPHICS", ["tab.audio"] = "AUDIO", ["tab.controls"] = "CONTROLS", ["tab.access"] = "ACCESSIBILITY", ["tab.game"] = "GAME",
+            ["set.volume"] = "MASTER VOLUME", ["set.quality"] = "QUALITY", ["set.scale"] = "RENDER SCALE", ["set.fullscreen"] = "FULL SCREEN", ["set.vsync"] = "VSYNC",
             ["set.mouse"] = "MOUSE SENSITIVITY", ["set.fov"] = "FIELD OF VIEW", ["set.text"] = "TEXT SIZE", ["set.contrast"] = "HIGH CONTRAST",
-            ["set.motion"] = "REDUCED MOTION", ["set.on"] = "ON", ["set.off"] = "OFF",
+            ["set.motion"] = "REDUCED MOTION", ["set.on"] = "ON", ["set.off"] = "OFF", ["set.keys"] = "KEYS",
+            ["set.sub_size"] = "SUBTITLE SIZE", ["set.sub_back"] = "SUBTITLE BACKGROUND", ["set.gear"] = "GEAR ON SCREEN",
+            ["help.volume"] = "Everything you hear, together.",
+            ["set.driver_voice"] = "YOUR VOICE", ["set.voice_man"] = "MAN", ["set.voice_woman"] = "WOMAN",
+            ["help.driver_voice"] = "The voice your driver mutters in. Only you hear it.",
+            ["help.quality"] = "How much the picture is worked on. Lower runs faster.",
+            ["help.scale"] = "The picture is drawn at this share of the window, then stretched. Lower runs faster and looks softer.",
+            ["help.fullscreen"] = "Fill the screen, or play in a window.",
+            ["help.vsync"] = "Wait for the screen between pictures. No tearing; a little more delay.",
+            ["help.fov"] = "How wide you see. Wider shows more of the cab and the road.",
+            ["help.mouse"] = "How far the view turns for a move of the mouse.",
+            ["help.keys"] = "Every control and the key it is on. Choose one, then press its new key.",
+            ["help.text"] = "The size of every word on screen.",
+            ["help.contrast"] = "Solid plates behind the words and brighter amber.",
+            ["help.motion"] = "No sliding, shaking or swelling: things fade in and out instead.",
+            ["help.sub_size"] = "How big the words people say are.",
+            ["help.sub_back"] = "How solid the plate behind the subtitles is.",
+            ["help.gear"] = "Show the gear and the drive mode bottom right while driving. The dashboard says it too.",
+            ["help.needs"] = "How fast you get hungry, thirsty and cold. Off: never.",
+            ["help.consequences"] = "What a crash, a lost load or a fall costs.",
+            ["help.anomalies"] = "How much of the strange the country shows you.",
+            ["help.back"] = "Every change is made and kept at once.",
+            ["end.label"] = "END OF DEMO", ["end.thanks"] = "THANKS FOR DRIVING.", ["end.runs"] = "LOADS DELIVERED", ["end.lost"] = "DRIVERS LOST", ["end.faster"] = "HOLD  ·  FASTER", ["end.skip"] = "SKIP",
+            ["out.title"] = "YOU PASSED OUT", ["out.cold"] = "HYPOTHERMIA", ["out.thirst"] = "THIRST", ["out.hunger"] = "HUNGER", ["out.hit"] = "HIT BY A VEHICLE", ["out.water"] = "UNDER WATER", ["out.faint"] = "EXHAUSTION",
+            ["out.when"] = "It is {0}. Nobody saw it happen.", ["out.wait"] = "WAIT IT OUT", ["out.wait.how"] = "Lie where you fell until you come to. The cold or the water may finish it first.", ["out.wait.cost"] = "COSTS HOURS · MAYBE THE DRIVER",
+            ["out.hut"] = "WAKE IN THE HUT", ["out.hut.how"] = "Somebody finds you and carries you in. You wake fed and warm.", ["out.hut.cost"] = "COSTS {0} HOURS · {1}", ["out.found"] = "SOMEBODY FOUND YOU.", ["out.not_conscious"] = "YOU'RE NOT CONSCIOUS",
+            ["note.read"] = "READ",
             ["map.Hauler_Test"] = "PROVING GROUND", ["map.M1_TireTest"] = "TYRE TEST",
         };
 
@@ -47,125 +78,166 @@ namespace Breaker.Vehicle
         public static bool Has(string key) => UiStrings.Get(key) != key || English.ContainsKey(key);
 
         public static readonly Color Dark = new Color(0.02f, 0.02f, 0.03f);
+        /// <summary>The selected value row's ground.</summary>
+        public static readonly Color Selected = new Color(0x22 / 255f, 0x1F / 255f, 0x12 / 255f);
 
-        public static Label Text(string text, float size, Color color, bool bold)
-        {
-            var l = new Label(text) { pickingMode = PickingMode.Ignore };
-            l.style.fontSize = UiTheme.Size(size);
-            l.style.color = color;
-            l.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
-            l.style.marginLeft = 0f; l.style.marginRight = 0f; l.style.marginTop = 0f; l.style.marginBottom = 0f;
-            l.style.paddingLeft = 0f; l.style.paddingRight = 0f; l.style.paddingTop = 0f; l.style.paddingBottom = 0f;
-            return l;
-        }
+        /// <summary>A label in the game's type: bold is Barlow Condensed 600, plain is Barlow.</summary>
+        public static Label Text(string text, float size, Color color, bool bold) =>
+            UiKit.Text(text, size, color, bold ? UiKit.Face.CondSemi : UiKit.Face.Body);
 
-        public static VisualElement Fill(VisualElement e)
-        {
-            e.style.position = Position.Absolute;
-            e.style.left = 0f; e.style.top = 0f; e.style.right = 0f; e.style.bottom = 0f;
-            return e;
-        }
+        public static VisualElement Fill(VisualElement e) => UiKit.Fill(e);
+
+        private static VisualElement _hints;
+        private static MenuScreen _hintsFor;
+        private static bool _hintsPad;
 
         /// <summary>
-        /// Lay a menu out on <paramref name="root"/>: the game's name top left, the current screen under it, the keys
-        /// along the bottom. Returns the element the current screen goes in. <paramref name="dim"/> darkens the whole
-        /// picture behind (a game going on); otherwise only a band down the left, so a scene behind stays in view.
+        /// Lay a menu out on <paramref name="root"/>: the game's name (168 px, the ² in amber) or a screen title (72 px)
+        /// top left, the current screen under it, key caps for the keys bottom left and the build bottom right. Returns
+        /// the element the current screen goes in. <paramref name="dim"/> covers the whole picture (a game going on);
+        /// otherwise a band down the left, so the scene behind stays in view.
         /// </summary>
         public static VisualElement Frame(VisualElement root, bool dim, string title, string subtitle)
         {
             root.Clear();
             root.style.flexGrow = 1f;
             root.pickingMode = PickingMode.Ignore;
+            bool logo = title.EndsWith("²", StringComparison.Ordinal);
 
             var shade = new VisualElement { pickingMode = PickingMode.Ignore };
             shade.style.position = Position.Absolute;
             shade.style.left = 0f; shade.style.top = 0f; shade.style.bottom = 0f;
-            if (dim) { shade.style.right = 0f; shade.style.backgroundColor = new Color(0.02f, 0.025f, 0.03f, UiTheme.HighContrast ? 0.85f : 0.6f); }
-            else { shade.style.width = Length.Percent(44f); shade.style.backgroundColor = UiTheme.PanelSoft; }
+            Color menu = UiTheme.Menu;
+            if (dim) { shade.style.right = 0f; menu.a = UiTheme.HighContrast ? 0.96f : 0.84f; }
+            else { shade.style.width = Length.Percent(50f); menu.a = UiTheme.HighContrast ? 0.96f : 0.86f; }
+            shade.style.backgroundColor = menu;
             root.Add(shade);
 
-            var column = Fill(new VisualElement { pickingMode = PickingMode.Ignore });
-            column.style.flexDirection = FlexDirection.Column;
-            column.style.justifyContent = Justify.Center;
-            column.style.alignItems = Align.FlexStart;
-            column.style.paddingLeft = 96f;
-            root.Add(column);
-
-            Label name = Text(title, 64f, UiTheme.Ink, true);
-            name.style.letterSpacing = 10f;
-            column.Add(name);
+            Label name = UiKit.Text(logo ? title.Substring(0, title.Length - 1) + $"<color=#{ColorUtility.ToHtmlStringRGB(UiTheme.Amber)}>²</color>" : title,
+                logo ? 168f : 72f, UiTheme.Paper, UiKit.Face.CondBold, logo ? 0.01f : 0.02f);
+            name.enableRichText = true;
+            name.style.position = Position.Absolute;
+            name.style.left = 96f; name.style.top = logo ? 130f : 180f;
+            root.Add(name);
             if (!string.IsNullOrEmpty(subtitle))
             {
-                Label sub = Text(subtitle, 13f, UiTheme.Accent, true);
-                sub.style.letterSpacing = 4f;
-                sub.style.marginTop = 2f;
-                column.Add(sub);
+                Label sub = UiKit.Text(subtitle, 30f, UiTheme.Soft, UiKit.Face.Cond, 0.04f);
+                sub.style.position = Position.Absolute;
+                sub.style.left = 100f; sub.style.top = logo ? 320f : 270f;
+                root.Add(sub);
             }
-            var host = new VisualElement { pickingMode = PickingMode.Ignore };
-            host.style.marginTop = 30f;
-            column.Add(host);
 
-            Label hint = Text(T("menu.hint"), 12f, UiTheme.Dim, true);
-            hint.style.position = Position.Absolute;
-            hint.style.left = 96f; hint.style.bottom = 26f;
-            hint.style.letterSpacing = 1.5f;
-            root.Add(hint);
-            Label version = Text(BreakerBuild.Version.ToUpperInvariant(), 11f, UiTheme.Dim, true);
+            var host = new VisualElement { pickingMode = PickingMode.Ignore };
+            host.style.position = Position.Absolute;
+            host.style.left = 96f; host.style.top = logo ? 400f : 300f; host.style.right = 96f;
+            root.Add(host);
+
+            _hints = UiKit.Row();
+            _hints.pickingMode = PickingMode.Ignore;
+            _hints.style.position = Position.Absolute;
+            _hints.style.left = 96f; _hints.style.bottom = 54f;
+            root.Add(_hints);
+            _hintsFor = null;
+
+            Label version = UiKit.Text(BreakerBuild.Version.ToUpperInvariant(), 15f, UiTheme.Muted, UiKit.Face.Mono, 0.06f);
             version.style.position = Position.Absolute;
-            version.style.right = 40f; version.style.bottom = 26f;
-            version.style.letterSpacing = 2f;
+            version.style.right = 96f; version.style.bottom = 58f;
             root.Add(version);
             return host;
         }
 
+        /// <summary>The key caps along the bottom, for <paramref name="screen"/> and the device used last.</summary>
+        internal static void Hints(MenuScreen screen)
+        {
+            if (_hints == null || screen == null) return;
+            UiKit.Poll();
+            if (screen == _hintsFor && UiKit.PadUsed == _hintsPad) return;
+            _hintsFor = screen; _hintsPad = UiKit.PadUsed;
+            _hints.Clear();
+            bool pad = UiKit.PadUsed;
+            Color c = UiTheme.Soft;
+            if (screen.Items.Count > 1) _hints.Add(UiKit.Hint(T("hint.select"), c, pad ? "D-PAD" : "↑ ↓"));
+            if (screen.Items.Exists(i => i.Adjust != null)) _hints.Add(UiKit.Hint(T("hint.change"), c, pad ? "◀ ▶" : "← →"));
+            if (screen.TabGo != null) _hints.Add(UiKit.Hint(T("hint.tab"), c, pad ? "LB" : "Q", pad ? "RB" : "E"));
+            if (screen.Items.Count > 0) _hints.Add(UiKit.Hint(T("hint.choose"), c, pad ? "A" : "ENTER"));
+            if (screen.Back != null) _hints.Add(UiKit.Hint(T("hint.back"), c, pad ? "B" : "ESC"));
+        }
+
         private static string OnOff(bool on) => T(on ? "set.on" : "set.off");
 
+        /// <summary>The settings tabs, in order.</summary>
+        public static readonly string[] Tabs = { "tab.graphics", "tab.audio", "tab.controls", "tab.access", "tab.game" };
+
         /// <summary>
-        /// The settings screen. Every change is put into effect and saved at once. <paramref name="lookChanged"/> is
-        /// called when text size or contrast changes, because the menu itself then has to be drawn again.
+        /// The settings screen, one tab of it. Every change is put into effect and saved at once. <paramref name="lookChanged"/>
+        /// is called when text size or contrast changes, because the menu itself then has to be drawn again;
+        /// <paramref name="showTab"/> shows another tab.
         /// </summary>
-        public static MenuScreen Settings(Action back, Action lookChanged, Action controls = null)
+        public static MenuScreen Settings(int tab, Action back, Action lookChanged, Action<int> showTab, Action controls = null)
         {
+            tab = ((tab % Tabs.Length) + Tabs.Length) % Tabs.Length;
             var s = new MenuScreen(T("menu.settings"), null) { Back = back };
+            s.SetTabs(Tabs, tab, showTab);
             void Done() { GameSettings.Apply(); GameSettings.Save(); }
 
-            s.AddValue(T("set.volume"), () => Mathf.RoundToInt(GameSettings.MasterVolume * 100f) + " %",
-                d => { GameSettings.MasterVolume = Mathf.Clamp01(Mathf.Round(GameSettings.MasterVolume * 20f + d) / 20f); Done(); });
-
-            string[] levels = QualitySettings.names;
-            if (levels.Length > 1)
-                s.AddValue(T("set.quality"), () => levels[Mathf.Clamp(GameSettings.Quality, 0, levels.Length - 1)].ToUpperInvariant(),
-                    d => { GameSettings.Quality = (GameSettings.Quality + d + levels.Length) % levels.Length; Done(); });
-
-            s.AddValue(T("set.fullscreen"), () => OnOff(GameSettings.Fullscreen), d => { GameSettings.Fullscreen = !GameSettings.Fullscreen; Done(); });
-            s.AddValue(T("set.vsync"), () => OnOff(GameSettings.VSync), d => { GameSettings.VSync = !GameSettings.VSync; Done(); });
-
-            // Shown as 1 to 20: the number underneath means nothing to anyone.
-            s.AddValue(T("set.mouse"), () => Mathf.RoundToInt(GameSettings.MouseSensitivity / 0.02f).ToString(),
-                d => { GameSettings.MouseSensitivity = Mathf.Clamp(Mathf.Round(GameSettings.MouseSensitivity / 0.02f + d) * 0.02f, 0.02f, 0.4f); Done(); });
-
-            s.AddValue(T("set.fov"), () => Mathf.RoundToInt(GameSettings.FieldOfView) + "°",
-                d => { GameSettings.FieldOfView = Mathf.Clamp(Mathf.Round(GameSettings.FieldOfView / 5f + d) * 5f, 50f, 100f); Done(); });
-
-            s.AddValue(T("set.text"), () => Mathf.RoundToInt(UiTheme.TextScale * 100f) + " %",
-                d => { UiTheme.TextScale = Mathf.Round(UiTheme.TextScale * 10f + d) / 10f; PlayerPrefs.Save(); lookChanged?.Invoke(); });
-            s.AddValue(T("set.contrast"), () => OnOff(UiTheme.HighContrast),
-                d => { UiTheme.HighContrast = !UiTheme.HighContrast; PlayerPrefs.Save(); lookChanged?.Invoke(); });
-            s.AddValue(T("set.motion"), () => OnOff(UiTheme.ReducedMotion),
-                d => { UiTheme.ReducedMotion = !UiTheme.ReducedMotion; PlayerPrefs.Save(); });
-
-            // Hunger, thirst and cold: off, gentle, as meant, or harder.
-            string[] needs = { "OFF", "RELAXED", "NORMAL", "HARDY" };
-            s.AddValue(T("set.needs"), () => needs[Mathf.Clamp(PlayerPrefs.GetInt("settings.needs", 2), 0, 3)],
-                d => { PlayerPrefs.SetInt("settings.needs", (PlayerPrefs.GetInt("settings.needs", 2) + d + 4) % 4); PlayerPrefs.Save(); });
-            string[] mercy = { "FORGIVING", "NORMAL", "HARSH" };
-            s.AddValue(T("set.consequences"), () => mercy[Mathf.Clamp(PlayerPrefs.GetInt("settings.consequences", 1), 0, 2)],
-                d => { PlayerPrefs.SetInt("settings.consequences", (PlayerPrefs.GetInt("settings.consequences", 1) + d + 3) % 3); PlayerPrefs.Save(); });
-            string[] odd = { "OFF", "SUBTLE", "NORMAL", "UNSETTLING" };
-            s.AddValue(T("set.anomalies"), () => odd[Mathf.Clamp(PlayerPrefs.GetInt("settings.anomalies", 2), 0, 3)],
-                d => { PlayerPrefs.SetInt("settings.anomalies", (PlayerPrefs.GetInt("settings.anomalies", 2) + d + 4) % 4); PlayerPrefs.Save(); });
-            if (controls != null) s.Add(T("set.controls"), controls);
-            s.Add(T("menu.back"), back);
+            switch (Tabs[tab])
+            {
+                case "tab.graphics":
+                {
+                    string[] levels = QualitySettings.names;
+                    if (levels.Length > 1)
+                        s.AddValue(T("set.quality"), () => levels[Mathf.Clamp(GameSettings.Quality, 0, levels.Length - 1)].ToUpperInvariant(),
+                            d => { GameSettings.Quality = (GameSettings.Quality + d + levels.Length) % levels.Length; Done(); }).Help = T("help.quality");
+                    s.AddValue(T("set.scale"), () => Mathf.RoundToInt(GameSettings.RenderScale * 100f) + " %",
+                        d => { GameSettings.RenderScale = Mathf.Clamp(Mathf.Round(GameSettings.RenderScale * 10f + d) / 10f, 0.5f, 1f); Done(); }).Help = T("help.scale");
+                    s.AddValue(T("set.fullscreen"), () => OnOff(GameSettings.Fullscreen), d => { GameSettings.Fullscreen = !GameSettings.Fullscreen; Done(); }).Help = T("help.fullscreen");
+                    s.AddValue(T("set.vsync"), () => OnOff(GameSettings.VSync), d => { GameSettings.VSync = !GameSettings.VSync; Done(); }).Help = T("help.vsync");
+                    s.AddValue(T("set.fov"), () => Mathf.RoundToInt(GameSettings.FieldOfView) + "°",
+                        d => { GameSettings.FieldOfView = Mathf.Clamp(Mathf.Round(GameSettings.FieldOfView / 5f + d) * 5f, 50f, 100f); Done(); }).Help = T("help.fov");
+                    break;
+                }
+                case "tab.audio":
+                    s.AddValue(T("set.volume"), () => Mathf.RoundToInt(GameSettings.MasterVolume * 100f) + " %",
+                        d => { GameSettings.MasterVolume = Mathf.Clamp01(Mathf.Round(GameSettings.MasterVolume * 20f + d) / 20f); Done(); }).Help = T("help.volume");
+                    s.AddValue(T("set.driver_voice"), () => T(GameSettings.DriverVoice == 1 ? "set.voice_woman" : "set.voice_man"),
+                        d => { GameSettings.DriverVoice = 1 - GameSettings.DriverVoice; }).Help = T("help.driver_voice");
+                    break;
+                case "tab.controls":
+                    // Shown as 1 to 20: the number underneath means nothing to anyone.
+                    s.AddValue(T("set.mouse"), () => Mathf.RoundToInt(GameSettings.MouseSensitivity / 0.02f).ToString(),
+                        d => { GameSettings.MouseSensitivity = Mathf.Clamp(Mathf.Round(GameSettings.MouseSensitivity / 0.02f + d) * 0.02f, 0.02f, 0.4f); Done(); }).Help = T("help.mouse");
+                    if (controls != null) s.Add(T("set.keys"), controls).Help = T("help.keys");
+                    break;
+                case "tab.access":
+                    s.AddValue(T("set.text"), () => Mathf.RoundToInt(UiTheme.TextScale * 100f) + " %",
+                        d => { UiTheme.TextScale = Mathf.Round(UiTheme.TextScale * 10f + d) / 10f; PlayerPrefs.Save(); lookChanged?.Invoke(); }).Help = T("help.text");
+                    s.AddValue(T("set.contrast"), () => OnOff(UiTheme.HighContrast),
+                        d => { UiTheme.HighContrast = !UiTheme.HighContrast; PlayerPrefs.Save(); lookChanged?.Invoke(); }).Help = T("help.contrast");
+                    s.AddValue(T("set.motion"), () => OnOff(UiTheme.ReducedMotion),
+                        d => { UiTheme.ReducedMotion = !UiTheme.ReducedMotion; PlayerPrefs.Save(); }).Help = T("help.motion");
+                    s.AddValue(T("set.sub_size"), () => UiTheme.SubtitleNames[UiTheme.SubtitleSize],
+                        d => { UiTheme.SubtitleSize = Mathf.Clamp(UiTheme.SubtitleSize + d, 0, UiTheme.SubtitlePx.Length - 1); PlayerPrefs.Save(); }).Help = T("help.sub_size");
+                    s.AddValue(T("set.sub_back"), () => Mathf.RoundToInt(UiTheme.SubtitleBackground * 100f) + " %",
+                        d => { UiTheme.SubtitleBackground = Mathf.Clamp01(Mathf.Round(UiTheme.SubtitleBackground * 10f + d) / 10f); PlayerPrefs.Save(); }).Help = T("help.sub_back");
+                    s.AddValue(T("set.gear"), () => OnOff(UiTheme.ScreenGear),
+                        d => { UiTheme.ScreenGear = !UiTheme.ScreenGear; PlayerPrefs.Save(); }).Help = T("help.gear");
+                    break;
+                default:
+                {
+                    // Hunger, thirst and cold: off, gentle, as meant, or harder.
+                    string[] needs = { "OFF", "RELAXED", "NORMAL", "HARDY" };
+                    s.AddValue(T("set.needs"), () => needs[Mathf.Clamp(PlayerPrefs.GetInt("settings.needs", 2), 0, 3)],
+                        d => { PlayerPrefs.SetInt("settings.needs", (PlayerPrefs.GetInt("settings.needs", 2) + d + 4) % 4); PlayerPrefs.Save(); }).Help = T("help.needs");
+                    string[] mercy = { "FORGIVING", "NORMAL", "HARSH" };
+                    s.AddValue(T("set.consequences"), () => mercy[Mathf.Clamp(PlayerPrefs.GetInt("settings.consequences", 1), 0, 2)],
+                        d => { PlayerPrefs.SetInt("settings.consequences", (PlayerPrefs.GetInt("settings.consequences", 1) + d + 3) % 3); PlayerPrefs.Save(); }).Help = T("help.consequences");
+                    string[] odd = { "OFF", "SUBTLE", "NORMAL", "UNSETTLING" };
+                    s.AddValue(T("set.anomalies"), () => odd[Mathf.Clamp(PlayerPrefs.GetInt("settings.anomalies", 2), 0, 3)],
+                        d => { PlayerPrefs.SetInt("settings.anomalies", (PlayerPrefs.GetInt("settings.anomalies", 2) + d + 4) % 4); PlayerPrefs.Save(); }).Help = T("help.anomalies");
+                    break;
+                }
+            }
+            s.Add(T("menu.back"), back).Help = T("help.back");
             s.Select(0);
             return s;
         }
@@ -180,14 +252,14 @@ namespace Breaker.Vehicle
             string[] groups = Controls.Groups;
             page = ((page % groups.Length) + groups.Length) % groups.Length;
             MenuScreen s = null;
-            s = new MenuScreen(T("set.controls") + "  ·  " + groups[page], T("set.controls.how")) { Back = back };
+            s = new MenuScreen(T("set.controls") + "  ·  " + groups[page], T("set.controls.how")) { Back = back, Compact = true };
             foreach (Controls.Control c in Controls.In(groups[page]))
             {
                 Controls.Control control = c;
                 MenuRow row = s.Add(control.Label, () => { Controls.Rebind(control, () => s.Refresh()); s.Refresh(); });
                 row.Read = () => control.Key;
             }
-            s.Add(T("set.controls.next"), () => showPage(page + 1), $"{page + 1} / {groups.Length}");
+            s.Add(T("set.controls.next"), () => showPage(page + 1)).Read = () => $"{page + 1} / {groups.Length}";
             s.Add(T("set.controls.reset"), () => { Controls.Reset(); s.Refresh(); });
             s.Add(T("menu.back"), back);
             s.Refresh();
@@ -199,14 +271,16 @@ namespace Breaker.Vehicle
     /// <summary>One row of a menu.</summary>
     public sealed class MenuRow
     {
-        public VisualElement Row;
-        public Label Name, Value;
+        public VisualElement Row, Mark;
+        public Label Name, Value, Sub;
         /// <summary>What choosing the row does (rows that only do something).</summary>
         public Action Activate;
         /// <summary>Step the row's value down (−1) or up (+1) (rows that hold a value).</summary>
         public Action<int> Adjust;
         /// <summary>The text on the right of the row, read again after every change.</summary>
         public Func<string> Read;
+        /// <summary>What the row does, said in the help panel while it is selected (settings).</summary>
+        public string Help;
     }
 
     /// <summary>A heading and a column of rows, one of them selected.</summary>
@@ -214,49 +288,96 @@ namespace Breaker.Vehicle
     {
         /// <summary>The whole screen: put it in the element <see cref="MenuUi.Frame"/> returned.</summary>
         public readonly VisualElement Root;
-        /// <summary>The panel the rows are in, for anything else a screen wants to show (a progress bar).</summary>
+        /// <summary>The column the rows are in, for anything else a screen wants to show.</summary>
         public readonly VisualElement Body;
         public readonly List<MenuRow> Items = new List<MenuRow>();
         public int Selected { get; private set; } = -1;
         /// <summary>What Escape does on this screen. None = nothing.</summary>
         public Action Back;
+        /// <summary>Rows as settings rows (56 px, value on the right), even with no value row among them.</summary>
+        public bool Compact;
+        /// <summary>Show another tab (Q / E, the shoulder buttons), on a screen with tabs.</summary>
+        public Action<int> TabGo;
+        public int Tab;
+
+        private readonly VisualElement _list, _aside;
+        private readonly Label _asideTitle, _asideText;
+        private VisualElement _tabs;
+        private bool IsCompact => Compact || Items.Exists(i => i.Adjust != null);
 
         public MenuScreen(string heading, string note)
         {
             Root = new VisualElement { pickingMode = PickingMode.Ignore };
             Root.style.flexDirection = FlexDirection.Row;
-            var bar = new VisualElement { pickingMode = PickingMode.Ignore };
-            bar.style.width = 5f;
-            bar.style.backgroundColor = UiTheme.Accent;
-            Root.Add(bar);
+            Root.style.alignItems = Align.FlexStart;
 
-            Body = new VisualElement { pickingMode = PickingMode.Position };       // takes the pointer, so a click on the panel goes no further
-            Body.style.backgroundColor = UiTheme.Panel;
-            Body.style.paddingLeft = 22f; Body.style.paddingRight = 22f; Body.style.paddingTop = 16f; Body.style.paddingBottom = 18f;
-            Body.style.width = 520f * Mathf.Max(1f, UiTheme.TextScale);
-            Label h = MenuUi.Text(heading, 20f, UiTheme.Ink, true);
-            h.style.letterSpacing = 3f;
-            Body.Add(h);
+            Body = new VisualElement { pickingMode = PickingMode.Position };       // takes the pointer, so a click on it goes no further
+            Body.style.width = 760f * Mathf.Max(1f, UiTheme.TextScale);
+            if (!string.IsNullOrEmpty(heading))
+            {
+                Label h = UiKit.Text(heading, 40f, UiTheme.Paper, UiKit.Face.CondBold, 0.03f);
+                Body.Add(h);
+            }
             if (!string.IsNullOrEmpty(note))
             {
-                Label n = MenuUi.Text(note, 12f, UiTheme.Accent, true);
-                n.style.letterSpacing = 1.5f;
+                Label n = UiKit.Text(note, 20f, UiTheme.Soft, UiKit.Face.Body);
                 n.style.whiteSpace = WhiteSpace.Normal;
                 n.style.marginTop = 4f;
                 Body.Add(n);
             }
-            var gap = new VisualElement { pickingMode = PickingMode.Ignore };
-            gap.style.height = 8f;
-            Body.Add(gap);
+            _list = new VisualElement { pickingMode = PickingMode.Ignore };
+            _list.style.marginTop = string.IsNullOrEmpty(heading) && string.IsNullOrEmpty(note) ? 0f : 18f;
+            Body.Add(_list);
             Root.Add(Body);
+
+            // The help panel, right of the rows, on screens whose rows say what they do.
+            _aside = UiKit.Box(520f);
+            _aside.style.backgroundColor = UiTheme.Card;
+            _aside.style.marginLeft = 64f;
+            _aside.style.marginTop = 110f;
+            UiKit.Pad(_aside, 28f, 24f);
+            _aside.style.borderTopWidth = 3f; _aside.style.borderTopColor = UiTheme.Amber;
+            _asideTitle = UiKit.Text("", 28f, UiTheme.Paper, UiKit.Face.CondBold, 0.02f);
+            _aside.Add(_asideTitle);
+            _asideText = UiKit.Text("", 20f, UiTheme.Soft, UiKit.Face.Body);
+            _asideText.style.whiteSpace = WhiteSpace.Normal;
+            _asideText.style.marginTop = 10f;
+            _aside.Add(_asideText);
+            _aside.style.display = DisplayStyle.None;
+            Root.Add(_aside);
         }
 
-        /// <summary>A row that does something when chosen. <paramref name="right"/> is fixed text on its right (a map's progress), or null.</summary>
+        /// <summary>A strip of tabs under the heading; the active one amber with a 4 px rule under it, each clickable.</summary>
+        public void SetTabs(string[] keys, int active, Action<int> go)
+        {
+            Tab = active;
+            TabGo = go;
+            _tabs?.RemoveFromHierarchy();
+            _tabs = UiKit.Row();
+            _tabs.style.marginTop = 14f;
+            _tabs.style.borderBottomWidth = 1f; _tabs.style.borderBottomColor = UiTheme.Line;
+            for (int i = 0; i < keys.Length; i++)
+            {
+                int index = i;
+                bool on = i == active;
+                Label t = UiKit.Text(MenuUi.T(keys[i]), 24f, on ? UiTheme.Amber : UiTheme.Muted, UiKit.Face.CondSemi, 0.05f);
+                t.pickingMode = PickingMode.Position;
+                t.style.paddingBottom = 8f;
+                t.style.marginRight = 32f;
+                t.style.borderBottomWidth = 4f;
+                t.style.borderBottomColor = on ? UiTheme.Amber : Color.clear;
+                t.RegisterCallback<ClickEvent>(_ => { if (index != Tab) go?.Invoke(index); });
+                _tabs.Add(t);
+            }
+            Body.Insert(Body.IndexOf(_list), _tabs);
+        }
+
+        /// <summary>A row that does something when chosen. <paramref name="right"/> is a line under it (a map's progress), or null.</summary>
         public MenuRow Add(string label, Action activate, string right = null)
         {
             MenuRow item = Row(label);
             item.Activate = activate;
-            if (right != null) item.Read = () => right;
+            if (right != null) { item.Sub.text = right; item.Sub.style.display = DisplayStyle.Flex; }
             Draw(Items.Count - 1);
             return item;
         }
@@ -277,19 +398,25 @@ namespace Breaker.Vehicle
             int index = Items.Count;
             var row = new VisualElement { pickingMode = PickingMode.Position };
             row.style.flexDirection = FlexDirection.Row;
-            row.style.justifyContent = Justify.SpaceBetween;
             row.style.alignItems = Align.Center;
-            row.style.marginTop = 4f;
-            row.style.paddingLeft = 12f; row.style.paddingRight = 12f; row.style.paddingTop = 9f; row.style.paddingBottom = 9f;
-            item.Name = MenuUi.Text(label, 15f, UiTheme.Ink, true);
-            item.Name.style.letterSpacing = 2f;
-            row.Add(item.Name);
-            item.Value = MenuUi.Text("", 13f, UiTheme.Ink, true);
-            item.Value.style.letterSpacing = 1.5f;
+            item.Mark = UiKit.Box(6f, 40f, UiTheme.Amber);
+            item.Mark.style.position = Position.Absolute;
+            item.Mark.style.left = 0f; item.Mark.style.top = 12f;
+            row.Add(item.Mark);
+            var words = UiKit.Box();
+            words.style.flexGrow = 1f;
+            item.Name = UiKit.Text(label, 40f, UiTheme.Paper, UiKit.Face.CondSemi, 0.02f);
+            words.Add(item.Name);
+            item.Sub = UiKit.Text("", 16f, UiTheme.Muted, UiKit.Face.Mono, 0.04f);
+            item.Sub.style.display = DisplayStyle.None;
+            words.Add(item.Sub);
+            row.Add(words);
+            item.Value = UiKit.Text("", 22f, UiTheme.Paper, UiKit.Face.MonoMedium);
+            item.Value.style.marginLeft = 16f;
             row.Add(item.Value);
             item.Row = row;
 
-            // Pointing at a row selects it; clicking it chooses it, or steps its value (left of the value = down, right = up).
+            // Pointing at a row selects it; clicking it chooses it, or steps its value (left of the value's middle = down, right = up).
             row.RegisterCallback<PointerEnterEvent>(e => Select(index));
             row.RegisterCallback<ClickEvent>(e =>
             {
@@ -298,7 +425,7 @@ namespace Breaker.Vehicle
                 else item.Activate?.Invoke();
             });
             Items.Add(item);
-            Body.Add(row);
+            _list.Add(row);
             return item;
         }
 
@@ -313,10 +440,8 @@ namespace Breaker.Vehicle
             if (Items.Count == 0) { Selected = -1; return; }
             index = Mathf.Clamp(index, 0, Items.Count - 1);
             if (index == Selected) return;
-            int was = Selected;
             Selected = index;
-            if (was >= 0 && was < Items.Count) Draw(was);
-            Draw(index);
+            Refresh();
         }
 
         public void Move(int by)
@@ -344,32 +469,69 @@ namespace Breaker.Vehicle
             Draw(Selected);
         }
 
-        // The selected row is the HUD's button: white, with black lettering. The rest are plain lines on the panel.
+        /// <summary>Show the tab <paramref name="by"/> along, on a screen with tabs.</summary>
+        public void StepTab(int by) => TabGo?.Invoke(Tab + by);
+
+        // Two kinds of row. A menu of things to do: 64 px rows, 40 px words; the selected one amber with an amber bar on
+        // its left. A screen of settings: 56 px rows, the label 26 px, the value in mono on the right; the selected one
+        // on a dark amber ground with an amber outline, its value between ‹ ›.
         private void Draw(int index)
         {
             MenuRow item = Items[index];
-            bool on = index == Selected;
-            item.Row.style.backgroundColor = on ? UiTheme.Ink : new Color(1f, 1f, 1f, 0.04f);
-            item.Name.style.color = on ? MenuUi.Dark : UiTheme.Ink;
-            item.Value.style.color = on ? MenuUi.Dark : UiTheme.Dim;
+            bool on = index == Selected, compact = IsCompact;
+            VisualElement row = item.Row;
+            if (compact)
+            {
+                row.style.minHeight = 56f;
+                row.style.marginBottom = 4f;
+                row.style.paddingLeft = 20f; row.style.paddingRight = 20f;
+                row.style.backgroundColor = on ? MenuUi.Selected : new Color(1f, 1f, 1f, 0.03f);
+                UiKit.Border(row, 2f, on ? UiTheme.Amber : Color.clear);
+                item.Name.style.fontSize = UiTheme.Size(26f);
+                item.Mark.style.display = DisplayStyle.None;
+            }
+            else
+            {
+                row.style.minHeight = 64f;
+                row.style.marginBottom = 0f;
+                row.style.paddingLeft = 24f; row.style.paddingRight = 0f;
+                row.style.backgroundColor = Color.clear;
+                UiKit.Border(row, 0f, Color.clear);
+                item.Name.style.fontSize = UiTheme.Size(40f);
+                item.Mark.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+            item.Name.style.color = on ? UiTheme.Amber : UiTheme.Paper;
+            item.Value.style.color = on ? UiTheme.Paper : UiTheme.Soft;
             string value = item.Read != null ? item.Read() : "";
-            item.Value.text = on && item.Adjust != null ? "<   " + value + "   >" : value;
+            item.Value.text = on && item.Adjust != null ? "‹  " + value + "  ›" : value;
+            item.Value.style.display = value.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+
+            if (on)
+            {
+                bool help = !string.IsNullOrEmpty(item.Help);
+                _aside.style.display = help ? DisplayStyle.Flex : DisplayStyle.None;
+                if (help) { _asideTitle.text = item.Name.text; _asideText.text = item.Help; }
+            }
         }
     }
 
     /// <summary>
-    /// The keyboard and the gamepad on a menu: up and down move the selection, left and right step a value, Enter,
-    /// Space or the bottom face button choose, Escape or the right face button go back. A held direction repeats.
-    /// Uses unscaled time, so it works while the game is stopped.
+    /// The keyboard and the gamepad on a menu: up and down move the selection, left and right step a value, Q and E
+    /// (or the shoulder buttons) change tab, Enter, Space or the bottom face button choose, Escape or the right face
+    /// button go back. A held direction repeats: first after 350 ms, then every 80 ms. Uses unscaled time, so it works
+    /// while the game is stopped.
     /// </summary>
     public sealed class MenuNav
     {
+        public const float RepeatDelay = 0.35f, RepeatEvery = 0.08f;
         private int _heldX, _heldY;
         private float _repeatAt;
 
         public void Step(MenuScreen screen)
         {
-            if (screen == null || Controls.Rebinding != null) return;       // the next key belongs to the control being set
+            if (screen == null) return;
+            MenuUi.Hints(screen);
+            if (Controls.Rebinding != null) return;       // the next key belongs to the control being set
             Keyboard kb = Keyboard.current;
             Gamepad gp = Gamepad.current;
 
@@ -395,11 +557,19 @@ namespace Breaker.Vehicle
             bool fresh = x != _heldX || y != _heldY;
             if ((x != 0 || y != 0) && (fresh || now >= _repeatAt))
             {
-                _repeatAt = now + (fresh ? 0.38f : y != 0 ? 0.13f : 0.07f);
+                _repeatAt = now + (fresh ? RepeatDelay : RepeatEvery);
                 if (y != 0) screen.Move(y);
                 else screen.Step(x);
             }
             _heldX = x; _heldY = y;
+
+            if (screen.TabGo != null)
+            {
+                bool prev = (kb != null && kb.qKey.wasPressedThisFrame) || (gp != null && gp.leftShoulder.wasPressedThisFrame);
+                bool next = (kb != null && kb.eKey.wasPressedThisFrame) || (gp != null && gp.rightShoulder.wasPressedThisFrame);
+                if (prev) { screen.StepTab(-1); return; }
+                if (next) { screen.StepTab(1); return; }
+            }
 
             bool choose = (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
                        || (gp != null && gp.buttonSouth.wasPressedThisFrame);
@@ -412,7 +582,7 @@ namespace Breaker.Vehicle
         public void Reset(int x = 0, int y = 0)
         {
             _heldX = x; _heldY = y;
-            _repeatAt = Time.unscaledTime + 0.38f;
+            _repeatAt = Time.unscaledTime + RepeatDelay;
         }
     }
 }

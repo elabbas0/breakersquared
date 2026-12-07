@@ -76,6 +76,8 @@ namespace Breaker.Vehicle
         private VehicleElectrics _electrics;
         private VehicleAudio _audio;
         private NetVehicle _net;
+        private VehicleBreakage _breakage;
+        private VehicleMudDeposits _mud;
         private float _next;
         private bool _found;
 
@@ -101,6 +103,14 @@ namespace Breaker.Vehicle
             _electrics = GetComponent<VehicleElectrics>();
             _audio = GetComponent<VehicleAudio>();
             _net = GetComponent<NetVehicle>();
+            _breakage = GetComponent<VehicleBreakage>();
+            if (_breakage == null) _breakage = gameObject.AddComponent<VehicleBreakage>();
+        }
+
+        /// <summary>A part that has come off the vehicle (<see cref="VehicleBreakage"/>): its panels take no more of its dents.</summary>
+        public void Forget(Transform part)
+        {
+            _panels.RemoveAll(p => p.Filter == null || p.Filter.transform.IsChildOf(part));
         }
 
         /// <summary>The body's rigid parts that can take a dent: not glass, lamps, dials, the cab's inside, mud or glare.</summary>
@@ -152,6 +162,7 @@ namespace Breaker.Vehicle
             Dent(best.point, n, depth, radius);
 
             if (closing >= LampBreakFrom && _electrics != null) _electrics.BreakNear(best.point, radius * 0.8f);
+            if (_breakage != null) _breakage.Hit(best.point, n, closing, share);
             float strength = Mathf.Clamp01((closing - DentFrom) / Mathf.Max(0.1f, SoundFull));
             if (_audio != null) _audio.Crash(best.point, strength);
 
@@ -186,21 +197,10 @@ namespace Breaker.Vehicle
                 bool moved = false;
                 for (int i = 0; i < p.Now.Length; i++)
                 {
-                    Vector3 world = tf.TransformPoint(p.Now[i]);
-                    float d2 = (world - at).sqrMagnitude;
-                    if (d2 >= r2) continue;
-                    float w = 0.5f * (1f + Mathf.Cos(Mathf.PI * Mathf.Sqrt(d2) / radius));
-                    // Pressed in, and buckled: metal folds sideways into creases rather than sinking smooth.
-                    Vector3 rest = tf.TransformPoint(p.Rest[i]);
-                    Vector3 fold = transform.TransformDirection(Fold(transform.InverseTransformPoint(rest) / FoldSize)) * (Wrinkle * depth * w);
-                    Vector3 local = tf.InverseTransformPoint(world + inward * (depth * w) + fold);
-                    Vector3 off = local - p.Rest[i];
-                    float most = MaxTotal / Mathf.Max(1e-4f, tf.lossyScale.x);
-                    if (off.sqrMagnitude > most * most) local = p.Rest[i] + off.normalized * most;
-                    p.Now[i] = local;
+                    if (!Press(tf, ref p.Now[i], p.Rest[i], at, inward, depth, radius)) continue;
                     p.Moved[i] = true;
                     moved = true;
-                    Worst = Mathf.Max(Worst, (local - p.Rest[i]).magnitude * tf.lossyScale.x);
+                    Worst = Mathf.Max(Worst, (p.Now[i] - p.Rest[i]).magnitude * tf.lossyScale.x);
                 }
                 if (!moved) continue;
                 any = true;
@@ -209,6 +209,32 @@ namespace Breaker.Vehicle
                 p.Mesh.RecalculateBounds();
             }
             if (any) Dents++;
+            // The mud on the body is pressed with the metal under it.
+            if (_mud == null) _mud = GetComponent<VehicleMudDeposits>();
+            if (_mud != null) _mud.Dented(this, at, inward, depth, radius);
+        }
+
+        /// <summary>
+        /// One point of something fixed to a part (in <paramref name="tf"/>'s space; <paramref name="rest"/> where the
+        /// model has it, <paramref name="now"/> where it is) pressed by a dent: in by <paramref name="depth"/> at
+        /// <paramref name="at"/>, fading to nothing at <paramref name="radius"/>, and buckled sideways into folds.
+        /// False if the dent does not reach it. The panels and the mud on them both move by this.
+        /// </summary>
+        internal bool Press(Transform tf, ref Vector3 now, Vector3 rest, Vector3 at, Vector3 inward, float depth, float radius)
+        {
+            Vector3 world = tf.TransformPoint(now);
+            float d2 = (world - at).sqrMagnitude;
+            if (d2 >= radius * radius) return false;
+            float w = 0.5f * (1f + Mathf.Cos(Mathf.PI * Mathf.Sqrt(d2) / radius));
+            // Pressed in, and buckled: metal folds sideways into creases rather than sinking smooth.
+            Vector3 restWorld = tf.TransformPoint(rest);
+            Vector3 fold = transform.TransformDirection(Fold(transform.InverseTransformPoint(restWorld) / FoldSize)) * (Wrinkle * depth * w);
+            Vector3 local = tf.InverseTransformPoint(world + inward * (depth * w) + fold);
+            Vector3 off = local - rest;
+            float most = MaxTotal / Mathf.Max(1e-4f, tf.lossyScale.x);
+            if (off.sqrMagnitude > most * most) local = rest + off.normalized * most;
+            now = local;
+            return true;
         }
 
         /// <summary>

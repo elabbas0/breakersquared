@@ -37,7 +37,8 @@ namespace Breaker.Vehicle
     {
         private static UsePrompt _instance;
         private BreakerHud _hud;
-        private VisualElement _layer, _box;
+        private VisualElement _layer;
+        private UiKit.Prompt _box;
         private WorldUse _shown;
         private string _text = "";
         private Camera _camera;
@@ -57,11 +58,8 @@ namespace Breaker.Vehicle
             if (_layer == null)
             {
                 _layer = MenuUi.Fill(new VisualElement { pickingMode = PickingMode.Ignore });
-                _box = new VisualElement { pickingMode = PickingMode.Ignore };
-                _box.style.position = Position.Absolute;
-                _box.style.left = 0f; _box.style.right = 0f; _box.style.bottom = 120f;
-                _box.style.alignItems = Align.Center;
-                _layer.Add(_box);
+                _box = new UiKit.Prompt();
+                _layer.Add(_box.Root);
             }
             if (_layer.parent != root) root.Add(_layer);
             if (_camera == null) _camera = Camera.main;
@@ -88,8 +86,9 @@ namespace Breaker.Vehicle
             {
                 _shown = best;
                 _text = text;
-                _box.Clear();
-                if (best != null) _box.Add(JobHud.KeyWord(Controls.Read.Key, text));
+                // "TAKE THE GRAB KEYS": the first word is the verb, the rest what it is done to.
+                int space = text.IndexOf(' ');
+                if (best != null) _box.Set(Controls.Read.Key, space > 0 ? text.Substring(0, space) : text, space > 0 ? text.Substring(space + 1) : null);
             }
             _layer.style.display = best != null ? DisplayStyle.Flex : DisplayStyle.None;
             if (best != null && Controls.Read.Pressed) best.Use();

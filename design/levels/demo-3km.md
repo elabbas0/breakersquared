@@ -33,6 +33,11 @@ Landmarks to steer by, in the order they are met:
 Six yards, 4.8 km of metalled road (west edge → depot → east edge), 10.1 km of track, two bridges, 38 stretches
 of mud (about a quarter of the track), fords where tracks meet the river.
 
+**The ford south of the long bridge** (added 2026-12-06, design/quick-specs/demo-ford-2026-12-06.md): a 500 m track from the
+metalled road at about (−48, 180) across the river to the east's tracks at about (431, 144), 46 m of it through water no
+deeper than 0.17 m, kept 90 m clear of the bridge. With the long bridge out on day 1 it is the only way from the depot's
+side to the east: depot to mast is 3.7 km by road and track.
+
 | Yard | x, z (m) | Above water | Off the road by | Fuel | Role |
 |---|---|---|---|---|---|
 | DEPOT | −239, −206 | 24 m | 74 m | yes | start; three trucks; the three notes that explain the job |

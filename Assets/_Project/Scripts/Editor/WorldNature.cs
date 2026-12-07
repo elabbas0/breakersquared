@@ -693,7 +693,7 @@ namespace Breaker.EditorTools
             EditorUtility.SetDirty(n.Water);
 
             n.Mud = PhotoMud("M_Mud_Bog", new Color(0.62f, 0.56f, 0.50f), 0.55f, 0.45f);
-            n.MudWater = Mat("M_MudWater", new Color(0.050f, 0.043f, 0.035f), 0.93f);
+            n.MudWater = MudLook.Water();                               // slurry, not a black mirror (design/quick-specs/rut-water-look-2026-12-07.md)
 
             // Bark and foliage.
             Material firBark = NatureMaterial("M_Bark_Fir", PhColour("bark_brown_02"), PhNormal("bark_brown_02"), MaskFromArm("bark_brown_02"), new Color(0.75f, 0.70f, 0.66f), 0.1f, false);

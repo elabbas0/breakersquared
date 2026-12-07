@@ -15,6 +15,8 @@ namespace Breaker.Vehicle
         public static float MasterVolume = 1f;
         /// <summary>Index into <see cref="QualitySettings.names"/>.</summary>
         public static int Quality;
+        /// <summary>Share of the window's resolution the world is rendered at (0.5–1), brought back up by STP. The player's choice, apart from the graphics level.</summary>
+        public static float RenderScale = 1f;
         public static bool Fullscreen = true;
         public static bool VSync = true;
         /// <summary>Degrees of view turned per count of mouse movement.</summary>
@@ -41,6 +43,13 @@ namespace Breaker.Vehicle
         {
             get => PlayerPrefs.GetString("menu.last_map", "");
             set { PlayerPrefs.SetString("menu.last_map", value ?? ""); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>This player's own voice: 0 a man's, 1 a woman's (<see cref="VoiceLines.DriverClip"/>). Kept on this machine.</summary>
+        public static int DriverVoice
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt("settings.driver_voice", 0), 0, 1);
+            set { PlayerPrefs.SetInt("settings.driver_voice", Mathf.Clamp(value, 0, 1)); PlayerPrefs.Save(); }
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -73,6 +82,7 @@ namespace Breaker.Vehicle
                 ? (integrated || SystemInfo.graphicsMemorySize < 3500 ? Named("Performant", levels - 1) : SystemInfo.graphicsMemorySize < 7000 ? Named("Balanced", 0) : Named("High", 0))
                 : QualitySettings.GetQualityLevel();
             Quality = Mathf.Clamp(PlayerPrefs.GetInt("settings.quality", fit), 0, levels - 1);
+            RenderScale = Mathf.Clamp(PlayerPrefs.GetFloat("settings.render_scale", 1f), 0.5f, 1f);
             Fullscreen = PlayerPrefs.GetInt("settings.fullscreen", Screen.fullScreen ? 1 : 0) == 1;
             VSync = PlayerPrefs.GetInt("settings.vsync", QualitySettings.vSyncCount > 0 ? 1 : 0) == 1;
             MouseSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat("settings.mouse", 0.12f), 0.02f, 0.4f);
@@ -83,6 +93,7 @@ namespace Breaker.Vehicle
         {
             PlayerPrefs.SetFloat("settings.volume", MasterVolume);
             PlayerPrefs.SetInt("settings.quality", Quality);
+            PlayerPrefs.SetFloat("settings.render_scale", RenderScale);
             PlayerPrefs.SetInt("settings.fullscreen", Fullscreen ? 1 : 0);
             PlayerPrefs.SetInt("settings.vsync", VSync ? 1 : 0);
             PlayerPrefs.SetFloat("settings.mouse", MouseSensitivity);

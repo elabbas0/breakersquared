@@ -40,14 +40,15 @@ namespace Breaker.Vehicle
     public sealed class NoteReader : MonoBehaviour
     {
         private static NoteReader _instance;
-        private static readonly Color Paper = new Color(0.87f, 0.83f, 0.72f, 0.98f), InkOnPaper = new Color(0.10f, 0.09f, 0.08f), Faded = new Color(0.10f, 0.09f, 0.08f, 0.55f);
+        private static readonly Color Paper = UiTheme.NotePaper, InkOnPaper = UiTheme.NoteInk, Faded = new Color(UiTheme.NoteFaded.r, UiTheme.NoteFaded.g, UiTheme.NoteFaded.b, 0.7f);
 
         /// <summary>A note is open on screen.</summary>
         public static bool Reading => _instance != null && _instance._open != null;
 
         private BreakerHud _hud;
         private DeliveryGame _game;
-        private VisualElement _layer, _prompt, _sheet;
+        private VisualElement _layer, _sheet;
+        private UiKit.Prompt _prompt;
         private Label _title, _body;
         private WorldNote _open;
         private Camera _camera;
@@ -62,20 +63,16 @@ namespace Breaker.Vehicle
         {
             _layer = MenuUi.Fill(new VisualElement { pickingMode = PickingMode.Ignore });
 
-            _prompt = new VisualElement { pickingMode = PickingMode.Ignore };
-            _prompt.style.position = Position.Absolute;
-            _prompt.style.left = 0f; _prompt.style.right = 0f; _prompt.style.bottom = 120f;
-            _prompt.style.alignItems = Align.Center;
-            _prompt.Add(JobHud.KeyWord(Controls.Read.Key, "READ"));
-            _layer.Add(_prompt);
+            _prompt = new UiKit.Prompt();
+            _layer.Add(_prompt.Root);
 
             var holder = MenuUi.Fill(new VisualElement { pickingMode = PickingMode.Ignore });
             holder.style.alignItems = Align.Center;
             holder.style.justifyContent = Justify.Center;
             _sheet = new VisualElement { pickingMode = PickingMode.Ignore };
-            _sheet.style.width = 430f;
+            _sheet.style.width = 560f;
             _sheet.style.backgroundColor = Paper;
-            _sheet.style.paddingLeft = 30f; _sheet.style.paddingRight = 30f; _sheet.style.paddingTop = 26f; _sheet.style.paddingBottom = 30f;
+            _sheet.style.paddingLeft = 44f; _sheet.style.paddingRight = 44f; _sheet.style.paddingTop = 30f; _sheet.style.paddingBottom = 40f;
             _sheet.style.rotate = new Rotate(new Angle(-1.3f, AngleUnit.Degree));
             // A pin through the top of it.
             var pin = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -85,8 +82,7 @@ namespace Breaker.Vehicle
             pin.style.backgroundColor = new Color(0.55f, 0.12f, 0.08f);
             pin.style.borderTopLeftRadius = 5f; pin.style.borderTopRightRadius = 5f; pin.style.borderBottomLeftRadius = 5f; pin.style.borderBottomRightRadius = 5f;
             _sheet.Add(pin);
-            _title = MenuUi.Text("", 17f, InkOnPaper, true);
-            _title.style.letterSpacing = 3f;
+            _title = UiKit.Text("", 28f, InkOnPaper, UiKit.Face.Typewriter, 0.02f);
             _title.style.whiteSpace = WhiteSpace.Normal;
             _sheet.Add(_title);
             var rule = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -94,9 +90,8 @@ namespace Breaker.Vehicle
             rule.style.marginTop = 8f; rule.style.marginBottom = 12f;
             rule.style.backgroundColor = Faded;
             _sheet.Add(rule);
-            _body = MenuUi.Text("", 15f, InkOnPaper, false);
+            _body = UiKit.Text("", 21f, InkOnPaper, UiKit.Face.Typewriter);
             _body.style.whiteSpace = WhiteSpace.Normal;
-            _body.style.letterSpacing = 0.5f;
             _sheet.Add(_body);
             holder.Add(_sheet);
             _layer.Add(holder);
@@ -154,7 +149,9 @@ namespace Breaker.Vehicle
                 }
             }
             _sheet.style.display = _open != null ? DisplayStyle.Flex : DisplayStyle.None;
-            _prompt.style.display = _open == null && aimed != null ? DisplayStyle.Flex : DisplayStyle.None;
+            bool prompt = _open == null && aimed != null;
+            if (prompt) _prompt.Set(Controls.Read.Key, MenuUi.T("note.read"), UiKit.Clip(aimed.Title, 32));
+            _prompt.Root.style.display = prompt ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private void OnDestroy()

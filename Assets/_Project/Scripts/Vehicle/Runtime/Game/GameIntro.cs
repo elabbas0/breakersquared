@@ -65,11 +65,10 @@ namespace Breaker.Vehicle
             var words = MenuUi.Fill(new VisualElement { pickingMode = PickingMode.Ignore });
             words.style.alignItems = Align.Center;
             words.style.justifyContent = Justify.Center;
-            _title = MenuUi.Text("BREAKER²", 46f, UiTheme.Ink, true);
-            _title.style.letterSpacing = 14f;
+            _title = UiKit.Text($"BREAKER<color=#{ColorUtility.ToHtmlStringRGB(UiTheme.Amber)}>²</color>", 120f, UiTheme.Paper, UiKit.Face.CondBold, 0.01f);
+            _title.enableRichText = true;
             words.Add(_title);
-            _place = MenuUi.Text(_where, 14f, UiTheme.Dim, true);
-            _place.style.letterSpacing = 5f;
+            _place = UiKit.Caps(_where, UiTheme.Soft, 20f);
             _place.style.marginTop = 16f;
             words.Add(_place);
             _layer.Add(words);

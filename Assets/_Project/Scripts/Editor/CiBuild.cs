@@ -69,6 +69,23 @@ namespace Breaker.EditorTools
             EditorApplication.Exit(problem == null ? 0 : 1);
         }
 
+        /// <summary>
+        /// Lays the ford into the demo map as it stands (<see cref="FordPatch"/>) and bakes its roads again, from the
+        /// command line: exits 0 if both went through (or the ford was already there).
+        /// </summary>
+        public static void DemoFord()
+        {
+            string ford, roads = "not baked";
+            try
+            {
+                ford = FordPatch.Apply();
+                if (ford.StartsWith("ok")) roads = RoadBake.Bake();
+            }
+            catch (System.Exception e) { ford = "failed: " + e; }
+            Debug.Log($"[breaker²] Ford: {ford} | Roads: {roads}");
+            EditorApplication.Exit(ford.StartsWith("ok") && roads.StartsWith("ok") ? 0 : 1);
+        }
+
         [MenuItem("Breaker/Build/Demo (Windows)", priority = 200)]
         public static void DemoFromMenu()
         {

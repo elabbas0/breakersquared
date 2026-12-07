@@ -1,0 +1,32 @@
+## THANKS FOR PLAYING
+
+The village has its bridge, its power and its mast.
+This is where the demo ends.
+
+
+## BREAKER²
+
+# MADE BY
+elabbas0
+
+
+# SOUND
+[fmod]
+Made with FMOD Studio by Firelight Technologies Pty Ltd.
+
+Tyre skid: "screeching tyres / tires" by johnnydekk
+Footsteps: mountain boots by Nox_Sound
+from Freesound, CC0
+
+
+# TEXTURES, TREES AND ROCKS
+Poly Haven
+polyhaven.com, CC0
+
+
+# ENGINE
+Made with Unity
+
+
+# THANK YOU
+To everyone who drove it, got stuck, and kept going.

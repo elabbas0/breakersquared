@@ -49,14 +49,18 @@ namespace Breaker.Net
     public static class Subtitle
     {
         public static string Text { get; private set; } = "";
+        /// <summary>Who says it (shown before the line in their colour), or "" for the player's own voice.</summary>
+        public static string Speaker { get; private set; } = "";
         public static float Until { get; private set; }
         public static bool Showing => Time.unscaledTime < Until && Text.Length > 0;
         private static int _last = -1;
 
-        public static void Say(string text, float seconds = 3.5f)
+        /// <summary>Show a line. It stays <paramref name="seconds"/>, and never less than 1.5 s or 15 characters a second to read.</summary>
+        public static void Say(string text, float seconds = 3.5f, string speaker = null)
         {
             Text = text ?? "";
-            Until = Time.unscaledTime + seconds;
+            Speaker = speaker ?? "";
+            Until = Time.unscaledTime + Mathf.Max(seconds, 1.5f, Text.Length / 15f);
         }
 
         /// <summary>One of several ways of saying the same thing, never the same one twice running.</summary>

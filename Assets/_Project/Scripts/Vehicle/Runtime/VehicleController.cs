@@ -287,6 +287,29 @@ namespace Breaker.Vehicle
             {
                 ref WheelRuntime wr = ref Wheels[i];
                 ref ContactPatch cp = ref _patches[i];
+                // Mud bears a tyre some way down (design/quick-specs/mud-bearing-2026-12-07.md): where that level is
+                // above what the casts found, the tyre stands on the mud, not on the bed under it.
+                if (MudField.All.Count > 0)
+                {
+                    WheelSampleSetup su = _setups[i];
+                    if (MudField.Bear(su.Hub, su.Axle, su.Radius, su.Width, Sim.Wheels[i].AvgStrutForce, out float pen, out Vector3 mudUp) && pen > 0f && (!cp.Grounded || pen > cp.Penetration))
+                    {
+                        Vector3 lat = su.Axle - mudUp * Vector3.Dot(su.Axle, mudUp);
+                        if (lat.sqrMagnitude > 1e-6f)
+                        {
+                            lat.Normalize();
+                            cp.Grounded = true;
+                            cp.Penetration = pen;
+                            cp.Normal = mudUp;
+                            cp.Point = su.Hub + su.Down * (su.Radius - pen);
+                            cp.Lateral = lat;
+                            cp.Forward = Vector3.Cross(lat, mudUp);
+                            // Collider and body stay those of the bed below (none if the casts found nothing): what the
+                            // wheel is on comes from the field's surface all the same (MudField.Plough below).
+                            cp.HitCount = Mathf.Max(1, cp.HitCount);
+                        }
+                    }
+                }
                 wr.Patch = cp;
 
                 Vector3 strutTopWorld = pos + rot * wr.LocalStrutTop;

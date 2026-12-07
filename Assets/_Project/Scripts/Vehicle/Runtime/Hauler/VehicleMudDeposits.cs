@@ -8,23 +8,25 @@ namespace Breaker.Vehicle
     /// <summary>
     /// Mud with volume that stays where it lands. In a <see cref="MudField"/> whatever is under the mud's surface is
     /// coated (tread, sidewall, and any part of the chassis dragged through it); elsewhere the tread picks it up
-    /// from the contact patch. A wheel turning in mud also sprays the chassis round it continuously. Every lump is a small solid dome fixed to the part it hit, in that
-    /// part's own space: on a tyre it is carried by the tyre's ring bone, so it goes round with the wheel, bulges with
-    /// the carcass and is pressed flat in the contact patch; on the chassis it belongs to the axle, knuckle, mud flap,
-    /// cab or frame piece it struck and moves with that piece.
+    /// from the contact patch. A wheel turning in mud also sprays the chassis round it continuously. Mud is kept on
+    /// landing points fixed to the part they are on, in that part's own space: on a tyre a point is carried by the
+    /// tyre's ring bone, so it goes round with the wheel, and the tyre's coat bulges with the carcass and is pressed flat
+    /// in the contact patch; on the body a point belongs to the axle, knuckle, mud flap, panel or frame piece it is on.
+    /// The body's mud is drawn as a skin on each part (VehicleMudSkin.cs): the part's own surface pushed out by the mud
+    /// on it, so it follows the panel and wraps its edges.
     ///
-    /// Life of a lump: the tread and the sunk part of the sidewall pick mud up while the wheel works in soft ground
-    /// and the lump thickens; wheel speed tears thick wet lumps off (thin and dried ones hold on longer) and each one
-    /// torn off flies as a clod, part of it landing on a chassis point that faces that wheel; on firm ground the patch
-    /// squeezes the tread clean again; wet lumps on the chassis creep downhill and drip when they get too heavy; all
-    /// of it dries, turning paler and stiffer.
+    /// Life of the mud: the tread and the sunk part of the sidewall pick mud up while the wheel works in soft ground
+    /// and it thickens; wheel speed tears thick wet lumps off (thin and dried ones hold on longer) and each one torn off
+    /// flies as a clod, part of it landing on a body point that wheel can throw to; on firm ground the patch squeezes
+    /// the tread clean again; too much on a body point drips off; all of it dries, turning paler and stiffer.
     ///
-    /// Where mud can land on the chassis is found once at start by sampling the model's own triangles around each
-    /// wheel (the meshes must be imported readable). Whether a wall stands between the wheel and that point is not
-    /// tested: a point only has to be near a wheel and face it.
+    /// Where mud can be on the body is found once at start from the model's own triangles round each wheel (the meshes
+    /// must be imported readable): a face the wheel can throw to (it faces the wheel and a clear line runs from the
+    /// tread to it), or a face open to the outside (wading mud). Nothing inside the cab, under the bonnet, or on the
+    /// back of a panel. Spec: design/quick-specs/mud-skin-2026-12-07.md.
     /// </summary>
     [DefaultExecutionOrder(64)]
-    public sealed class VehicleMudDeposits : MonoBehaviour
+    public sealed partial class VehicleMudDeposits : MonoBehaviour
     {
         public VehicleController Vehicle;
         public VehicleMud Mud;
@@ -51,8 +53,6 @@ namespace Breaker.Vehicle
         [Tooltip("Share of a thrown lump that lands on the vehicle instead of the ground.")]
         [Range(0f, 1f)] public float CaughtShare = 0.5f;
         public float MaxOnChassis = 0.06f;
-        [Tooltip("How fast a thick wet lump creeps downhill on a panel (m/s).")]
-        public float CreepSpeed = 0.012f;
         [Tooltip("Splashes per second a wheel churning deep mud at speed lands on the chassis around it.")]
         public float SprayRate = 9f;
 
@@ -68,9 +68,11 @@ namespace Breaker.Vehicle
         private struct Site
         {
             public Transform Parent;
-            public Vector3 Local, Normal, Creep;      // parent space
+            public Vector3 Local, Normal;             // parent space
             public float Amount, Wet, Size, Spin;
             public bool Tread;
+            public int Skin;                          // the body part's mud skin it feeds, or −1 (a tyre)
+            public float DrawnAmount, DrawnWet;       // what the skin last showed
         }
 
         private Site[] _sites = Array.Empty<Site>();
@@ -106,6 +108,8 @@ namespace Breaker.Vehicle
             _roost = new float[n];
             var hubs = new Vector3[n];
             var radii = new float[n];
+            var widths = new float[n];
+            var wheels = new Transform[n];
             Vector3 fwd = transform.forward, up = transform.up, right = transform.right;
             var ring = new List<Transform>(40);
             for (int i = 0; i < n; i++)
@@ -113,8 +117,10 @@ namespace Breaker.Vehicle
                 _tyreStart[i] = sites.Count;
                 TireParams tp = Vehicle.Sim.Wheels[i].Tire;
                 radii[i] = tp.Radius;
+                widths[i] = tp.Width;
                 if (!byName.TryGetValue("wheel_" + WheelNames[i], out Transform wheel)) { hubs[i] = transform.position; continue; }
                 hubs[i] = wheel.position;
+                wheels[i] = wheel;
                 ring.Clear();
                 string prefix = "ts_" + WheelNames[i] + "_";
                 foreach (Transform t in all) if (t.name.StartsWith(prefix, StringComparison.Ordinal)) ring.Add(t);
@@ -143,7 +149,7 @@ namespace Breaker.Vehicle
             _chassisStart = sites.Count;
             var perWheel = new List<int>[n];
             for (int i = 0; i < n; i++) perWheel[i] = new List<int>(256);
-            SampleChassis(sites, hubs, radii, perWheel);
+            SampleChassis(sites, hubs, radii, widths, wheels, perWheel, out List<MeshFilter> parts, out List<int>[] eligible, out float[] partArea);
             _targets = new int[n][];
             for (int i = 0; i < n; i++) _targets[i] = perWheel[i].ToArray();
             _sites = sites.ToArray();
@@ -161,6 +167,7 @@ namespace Breaker.Vehicle
             _wet = WetMaterial != null ? new Material(WetMaterial) { enableInstancing = true } : MakeMaterial(sh, "MudWet", WetColor, 0.62f);
             _dry = DryMaterial != null ? new Material(DryMaterial) { enableInstancing = true } : MakeMaterial(sh, "MudDry", DryColor, 0.10f);
             for (int b = 0; b < 4; b++) _batch[b] = new Matrix4x4[Mathf.Max(64, _sites.Length)];
+            BuildSkins(parts, eligible, partArea);
             Active = true;
             Mud.Deposits = this;
         }
@@ -187,6 +194,7 @@ namespace Breaker.Vehicle
             Size = size,
             Spin = (float)_rng.NextDouble() * 360f,
             Tread = tread,
+            Skin = -1,
         };
 
         private static Material MakeMaterial(Shader sh, string name, Color c, float smoothness)
@@ -251,73 +259,121 @@ namespace Breaker.Vehicle
             || nm.StartsWith("steering_", StringComparison.Ordinal) || nm.StartsWith("pedal_", StringComparison.Ordinal) || nm.StartsWith("tell_", StringComparison.Ordinal)
             || nm.StartsWith("dial_", StringComparison.Ordinal) || nm.Contains("headliner");
 
-        private void SampleChassis(List<Site> sites, Vector3[] hubs, float[] radii, List<int>[] perWheel)
+        /// <summary>
+        /// Where mud can be on the body, from the model's triangles near a wheel: a face that wheel can throw to (it
+        /// faces the wheel and a clear line runs from the tread to it) or one open to the outside (wading mud). The
+        /// underside below the hubs is left out (nobody sees it). Landing points are spread over those faces; only the
+        /// thrown-to ones catch a wheel's spray. Each part's faces are kept for its mud skin.
+        /// </summary>
+        private void SampleChassis(List<Site> sites, Vector3[] hubs, float[] radii, float[] widths, Transform[] wheels, List<int>[] perWheel,
+                                   out List<MeshFilter> parts, out List<int>[] eligible, out float[] partArea)
         {
             int n = hubs.Length;
-            var found = new List<(Transform part, Vector3 world, Vector3 normal, int wheel)>(8192);
-            var verts = new List<Vector3>(4096);
-            var tris = new List<int>(8192);
-            float area = 0f;
+            Vector3 up = transform.up, axle = transform.right;
+            float floor = float.MaxValue;
+            for (int i = 0; i < n; i++) floor = Mathf.Min(floor, Vector3.Dot(hubs[i], up));
+            parts = new List<MeshFilter>();
+            var blockers = new List<MeshFilter>();
             int unreadable = 0;
             foreach (MeshFilter mf in Model.GetComponentsInChildren<MeshFilter>(true))
             {
                 Mesh mesh = mf.sharedMesh;
                 string nm = mf.name;
-                if (mesh == null || nm.StartsWith("lens_", StringComparison.Ordinal) || nm.StartsWith("bulb_", StringComparison.Ordinal) || nm.StartsWith("mud_", StringComparison.Ordinal)
-                    || nm.StartsWith("needle_", StringComparison.Ordinal) || nm.Contains("glass") || nm.Contains("instrument") || nm.StartsWith("reflector_", StringComparison.Ordinal) || InCab(nm)) continue;
+                if (mesh == null) continue;
                 if (!mesh.isReadable) { unreadable++; continue; }
+                bool onWheel = nm.StartsWith("rim_", StringComparison.Ordinal) || nm.StartsWith("tire_", StringComparison.Ordinal) || nm.StartsWith("tyre_", StringComparison.Ordinal);
+                foreach (Transform w in wheels) if (w != null && mf.transform.IsChildOf(w)) onWheel = true;
+                // What stands in the way of mud: the whole vehicle but the wheels it comes off and the hidden clumps.
+                if (!onWheel && !nm.StartsWith("mud", StringComparison.Ordinal)) blockers.Add(mf);
+                if (nm.StartsWith("lens_", StringComparison.Ordinal) || nm.StartsWith("bulb_", StringComparison.Ordinal) || nm.StartsWith("mud", StringComparison.Ordinal)
+                    || nm.StartsWith("needle_", StringComparison.Ordinal) || nm.Contains("glass") || nm.Contains("instrument") || nm.StartsWith("reflector_", StringComparison.Ordinal) || InCab(nm)) continue;
                 var rend = mf.GetComponent<Renderer>();
                 if (rend == null) continue;
                 Bounds wb = rend.bounds;
                 bool near = false;
                 for (int i = 0; i < n && !near; i++) near = wb.SqrDistance(hubs[i]) < Sq(radii[i] * 1.7f + 0.75f);
-                if (!near) continue;
-                mesh.GetVertices(verts);
-                Transform tf = mf.transform;
-                for (int sub = 0; sub < mesh.subMeshCount; sub++)
+                if (near) parts.Add(mf);
+            }
+
+            var found = new List<(int part, Vector3 world, Vector3 normal, int wheel)>(8192);
+            eligible = new List<int>[parts.Count];
+            partArea = new float[parts.Count];
+            var verts = new List<Vector3>(4096);
+            var tris = new List<int>(8192);
+            using (var sight = new MudSight("MudSight_" + GetInstanceID(), blockers))
+            {
+                for (int p = 0; p < parts.Count; p++)
                 {
-                    mesh.GetTriangles(tris, sub);
-                    for (int k = 0; k + 2 < tris.Count; k += 3)
+                    MeshFilter mf = parts[p];
+                    Mesh mesh = mf.sharedMesh;
+                    mesh.GetVertices(verts);
+                    Transform tf = mf.transform;
+                    var keep = new List<int>();
+                    for (int sub = 0; sub < mesh.subMeshCount; sub++)
                     {
-                        Vector3 a = tf.TransformPoint(verts[tris[k]]), b = tf.TransformPoint(verts[tris[k + 1]]), c = tf.TransformPoint(verts[tris[k + 2]]);
-                        Vector3 cross = Vector3.Cross(b - a, c - a);
-                        float ar = cross.magnitude * 0.5f;
-                        if (ar < 1e-7f) continue;
-                        Vector3 centre = (a + b + c) / 3f, nrm = cross / (2f * ar);
-                        int wheel = -1;
-                        float best = float.MaxValue;
-                        for (int i = 0; i < n; i++)
+                        if (mesh.GetTopology(sub) != MeshTopology.Triangles) continue;
+                        mesh.GetTriangles(tris, sub);
+                        for (int k = 0; k + 2 < tris.Count; k += 3)
                         {
-                            Vector3 d = hubs[i] - centre;
-                            float reach = radii[i] * 1.7f + 0.75f, d2 = d.sqrMagnitude;
-                            if (d2 > reach * reach || d2 >= best) continue;
-                            if (centre.y > hubs[i].y + radii[i] * 1.6f + 0.35f) continue;            // mud does not climb onto the bonnet
-                            if (Vector3.Dot(nrm, d) < 0.12f * Mathf.Sqrt(d2)) continue;              // the surface has to face the wheel
-                            best = d2; wheel = i;
-                        }
-                        if (wheel < 0) continue;
-                        float want = ar * SiteDensity;
-                        int count = (int)want + (_rng.NextDouble() < want - (int)want ? 1 : 0);
-                        area += ar;
-                        for (int q = 0; q < count; q++)
-                        {
-                            float u = (float)_rng.NextDouble(), w = (float)_rng.NextDouble();
-                            if (u + w > 1f) { u = 1f - u; w = 1f - w; }
-                            found.Add((tf, a + (b - a) * u + (c - a) * w, nrm, wheel));
+                            Vector3 a = tf.TransformPoint(verts[tris[k]]), b = tf.TransformPoint(verts[tris[k + 1]]), c = tf.TransformPoint(verts[tris[k + 2]]);
+                            Vector3 cross = Vector3.Cross(b - a, c - a);
+                            float ar = cross.magnitude * 0.5f;
+                            if (ar < 1e-7f) continue;
+                            Vector3 centre = (a + b + c) / 3f, nrm = cross / (2f * ar);
+                            if (Vector3.Dot(nrm, up) < -0.6f && Vector3.Dot(centre, up) < floor + 0.05f) continue;     // the underside
+                            int any = -1, facing = -1;
+                            float bestAny = float.MaxValue, bestFacing = float.MaxValue;
+                            for (int i = 0; i < n; i++)
+                            {
+                                Vector3 d = hubs[i] - centre;
+                                float reach = radii[i] * 1.7f + 0.75f, d2 = d.sqrMagnitude;
+                                if (d2 > reach * reach) continue;
+                                if (centre.y > hubs[i].y + radii[i] * 1.6f + 0.35f) continue;            // mud does not climb onto the roof
+                                if (d2 < bestAny) { bestAny = d2; any = i; }
+                                if (d2 < bestFacing && Vector3.Dot(nrm, d) >= 0.12f * Mathf.Sqrt(d2)) { bestFacing = d2; facing = i; }
+                            }
+                            if (any < 0) continue;
+                            bool thrown = facing >= 0 && Thrown(sight, centre, nrm, hubs[facing], radii[facing], widths[facing], axle);
+                            if (!thrown && !sight.Open(centre, nrm, OpenReach)) continue;
+                            keep.Add(tris[k]); keep.Add(tris[k + 1]); keep.Add(tris[k + 2]);
+                            partArea[p] += ar;
+                            float want = ar * SiteDensity;
+                            int count = (int)want + (_rng.NextDouble() < want - (int)want ? 1 : 0);
+                            for (int q = 0; q < count; q++)
+                            {
+                                float u = (float)_rng.NextDouble(), w = (float)_rng.NextDouble();
+                                if (u + w > 1f) { u = 1f - u; w = 1f - w; }
+                                found.Add((p, a + (b - a) * u + (c - a) * w, nrm, thrown ? facing : -1));
+                            }
                         }
                     }
+                    eligible[p] = keep;
                 }
             }
             if (unreadable > 0 && found.Count == 0)
                 Debug.LogWarning("[breaker²] Mud cannot stick to the chassis: the model's meshes are not readable (enable Read/Write on the FBX import, or rebuild the test scene).");
             // Too many: keep an even random share.
-            float keep = found.Count > MaxChassisSites ? MaxChassisSites / (float)found.Count : 1f;
+            float share = found.Count > MaxChassisSites ? MaxChassisSites / (float)found.Count : 1f;
             foreach (var f in found)
             {
-                if (keep < 1f && _rng.NextDouble() > keep) continue;
-                perWheel[f.wheel].Add(sites.Count);
-                sites.Add(MakeSite(f.part, f.world, f.normal, 0.045f + 0.06f * (float)_rng.NextDouble(), false));
+                if (share < 1f && _rng.NextDouble() > share) continue;
+                if (f.wheel >= 0) perWheel[f.wheel].Add(sites.Count);
+                Site site = MakeSite(parts[f.part].transform, f.world, f.normal, 0.045f + 0.06f * (float)_rng.NextDouble(), false);
+                site.Skin = f.part;
+                sites.Add(site);
             }
+        }
+
+        /// <summary>Can mud thrown off this tyre's tread reach <paramref name="point"/>: a clear line from any of three places across the tread facing it.</summary>
+        private static bool Thrown(MudSight sight, Vector3 point, Vector3 normal, Vector3 hub, float radius, float width, Vector3 axle)
+        {
+            Vector3 v = point - hub;
+            v -= axle * Vector3.Dot(v, axle);
+            if (v.sqrMagnitude < 1e-8f) return false;
+            Vector3 target = point + normal * 0.004f, rim = hub + v.normalized * (radius * 0.95f);
+            for (int o = -1; o <= 1; o++)
+                if (sight.Clear(rim + axle * (o * 0.4f * width), target)) return true;
+            return false;
         }
 
         private static float Sq(float v) => v * v;
@@ -337,7 +393,6 @@ namespace Breaker.Vehicle
             VehicleSim sim = Vehicle.Sim;
             WheelRuntime[] wr = Vehicle.Wheels;
             Vector3 up = transform.up, right = transform.right;
-            Vector3 gravity = Physics.gravity.normalized;
             float dry = dt / Mathf.Max(1f, DryTime);
             for (int b = 0; b < 4; b++) _batchCount[b] = 0;
             _clods = 0;
@@ -432,23 +487,16 @@ namespace Breaker.Vehicle
                 }
                 if (st.Amount <= 0.0015f) { st.Amount = 0f; continue; }
                 st.Wet = Mathf.Max(0f, st.Wet - dry);
-                Vector3 nrm = st.Parent.TransformDirection(st.Normal);
-                if (st.Wet > 0.3f && st.Amount > 0.012f)
-                {
-                    Vector3 slide = gravity - nrm * Vector3.Dot(gravity, nrm);
-                    st.Creep += st.Parent.InverseTransformDirection(slide) * (CreepSpeed * st.Wet * Mathf.Min(2f, st.Amount / 0.025f) * dt);
-                    if (st.Creep.sqrMagnitude > 0.08f * 0.08f) st.Creep = st.Creep.normalized * 0.08f;
-                }
-                Vector3 p = st.Parent.TransformPoint(st.Local + st.Creep);
                 if (st.Amount > MaxOnChassis)
                 {
                     st.Amount -= 0.014f;                                                                   // too heavy to hang on: it drips
+                    Vector3 p = st.Parent.TransformPoint(st.Local);
                     if (_clods++ < MaxClodsPerFrame) Mud.EmitClod(0, p, Vehicle.Body.GetPointVelocity(p), 0.05f);
                 }
-                Draw(ref st, p, nrm, false, s);
                 live++;
             }
             LiveLumps = live;
+            UpdateSkins();                                                                                 // the body's mud is drawn by its skins
 
             for (int i = 0; i < _tyreStart.Length; i++) UpdateShell(i, sim.Wheels[i].Grounded, wr[i].HubWorld, up, sim.Wheels[i].CurrentRadius);
 
@@ -634,6 +682,7 @@ namespace Breaker.Vehicle
             if (_wet != null) Destroy(_wet);
             if (_dry != null) Destroy(_dry);
             if (_lump != null) foreach (Mesh m in _lump) if (m != null) Destroy(m);
+            DestroySkins();
         }
     }
 }

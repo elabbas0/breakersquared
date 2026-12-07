@@ -31,6 +31,15 @@ namespace Breaker.EditorTools
         public static float SiteSpacing = 1700f, Margin = 700f, LinkReach = 3600f;
         /// <summary>The metalled road crosses water on bridges (the builder makes the decks) instead of causeways.</summary>
         public static bool Bridges;
+        /// <summary>
+        /// A site the depot's side must reach by a ford as well as by the bridge (empty = none). The demo's story takes
+        /// the bridge out on the first morning and sends the scout car up to the radio mast across the river: without
+        /// a ford, no road or track on the depot's side reaches it. See design/quick-specs/demo-ford-2026-12-06.md.
+        /// </summary>
+        public static string FordTo = "";
+        /// <summary>Metres the ford keeps from a bridge (from any road over water), so that it is a crossing of its own and clear of the piers.</summary>
+        public static float FordClear = 90f;
+        private bool[] _byBridge;
         private static float Cell = 24f;
         private static int Coarse = 417;
         private static bool Demo;
@@ -40,7 +49,7 @@ namespace Breaker.EditorTools
         public static void ConfigureWorld()
         {
             Size = 10000f; Grid = 4097; Macro = 1f; Relief = 1f; MaxSites = 10; MaxMuds = 160; MudGap = 55; SiteSpacing = 1700f; Margin = 700f; LinkReach = 3600f;
-            Bridges = false; Cell = 24f; Demo = false;
+            Bridges = false; Cell = 24f; Demo = false; FordTo = "";
             Derive();
         }
 
@@ -48,7 +57,7 @@ namespace Breaker.EditorTools
         public static void ConfigureDemo()
         {
             Size = 3000f; Grid = 2049; Macro = 0.40f; Relief = 0.55f; MaxSites = 6; MaxMuds = 60; MudGap = 30; SiteSpacing = 640f; Margin = 300f; LinkReach = 1500f;
-            Bridges = true; Cell = 12f; Demo = true;
+            Bridges = true; Cell = 12f; Demo = true; FordTo = "RADIO MAST";
             Derive();
         }
 
@@ -64,7 +73,7 @@ namespace Breaker.EditorTools
 
         public struct Site { public string Name; public float X, Z, Y; }
         /// <summary>A road or a track, sampled every two metres. <see cref="Site"/> is the site a track runs out to from the network (−1 = none: the metalled road, or a track between two sites); such a track starts in the yard and ends at the junction.</summary>
-        public sealed class Path { public bool Paved; public float[] X, Z, Y; public int Site = -1; public int[] BridgeFrom = new int[0], BridgeTo = new int[0]; }
+        public sealed class Path { public bool Paved; public float[] X, Z, Y; public int Site = -1; public int[] BridgeFrom = new int[0], BridgeTo = new int[0]; /** <summary>The track across the river at a ford (<see cref="FordTo"/>).</summary> */ public bool Ford; }
         public struct Mud { public float X, Z, Y, Yaw, Pitch, Length, Width, Depth; }
         public struct Tree { public float X, Z, Scale, Turn; public byte Kind; public bool Solid; }
 
@@ -359,8 +368,11 @@ namespace Breaker.EditorTools
             return cz * Coarse + cx;
         }
 
-        /// <summary>Cheapest way from <paramref name="from"/> to <paramref name="to"/> (or, with to &lt; 0, to anything already on the network).</summary>
-        private List<int> Route(int from, int to, bool paved)
+        /// <summary>
+        /// Cheapest way from <paramref name="from"/> to <paramref name="to"/> (or, with to &lt; 0, to anything already on
+        /// the network). With <paramref name="ford"/> the network is no help over water: the way may not cross on a bridge.
+        /// </summary>
+        private List<int> Route(int from, int to, bool paved, bool ford = false)
         {
             int n = Coarse * Coarse;
             var cost = new float[n];
@@ -393,7 +405,8 @@ namespace Breaker.EditorTools
                         c += d * (paved ? 2f : 1.5f) * MathF.Min(1f, _cs[b] / (paved ? 0.25f : 0.35f));       // a road along a hillside is cut and fill all the way
                         if (wet < (paved ? 0.8f : 0.3f)) c += d * (paved ? 5f : 3f);                       // a causeway or a ford
                         if (wet < -1.4f) c += d * (paved ? 14f : 30f);
-                        if (_net[b]) c *= 0.3f;                                                              // an existing road is the cheapest road
+                        if (ford && _byBridge[b]) c += d * 1000f;                                            // the bridge is what the ford is for doing without: keep well clear of it and its piers
+                        else if (_net[b]) c *= 0.3f;                                                         // an existing road is the cheapest road
                         float gb = ga + c;
                         if (gb >= cost[b]) continue;
                         cost[b] = gb;
@@ -472,7 +485,38 @@ namespace Breaker.EditorTools
                 if (nearest > a) { Add(Route(CoarseNode(Sites[a].X, Sites[a].Z), CoarseNode(Sites[nearest].X, Sites[nearest].Z), false), false); extra++; }
             }
 
-            foreach ((List<int> nodes, bool paved, int site) in raw) { Path p = Refine(nodes, paved); p.Site = site; Paths.Add(p); }
+            // The ford, last, so that every road and track before it comes out as it did without it. The cheapest way from
+            // the depot to the site, not on the bridge; of that, only the stretch off the network: from the last road
+            // before the water to the first after it. Through the water a track is laid just under the surface.
+            int ford = -1;
+            int fordSite = SiteNames.Length > 0 && FordTo.Length > 0 ? Sites.FindIndex(s => s.Name == FordTo) : -1;
+            if (fordSite > 0)
+            {
+                // The ground within FordClear of a road over water: the bridges.
+                _byBridge = new bool[n];
+                int clear = (int)MathF.Ceiling(FordClear / Cell);
+                for (int k = 0; k < n; k++)
+                {
+                    if (!_net[k] || _ch[k] - WaterLevel >= 0.3f) continue;
+                    int kx = k % Coarse, kz = k / Coarse;
+                    for (int dz = -clear; dz <= clear; dz++)
+                        for (int dx = -clear; dx <= clear; dx++)
+                            if (dx * dx + dz * dz <= clear * clear && kx + dx >= 0 && kz + dz >= 0 && kx + dx < Coarse && kz + dz < Coarse)
+                                _byBridge[(kz + dz) * Coarse + kx + dx] = true;
+                }
+                List<int> way = Route(CoarseNode(Sites[0].X, Sites[0].Z), CoarseNode(Sites[fordSite].X, Sites[fordSite].Z), false, true);
+                int w = way.FindIndex(k => _ch[k] - WaterLevel < 0.3f);
+                if (w >= 0)
+                {
+                    int a = w, b = w;
+                    while (a > 0 && !_net[way[a]]) a--;
+                    while (b < way.Count - 1 && !_net[way[b]]) b++;
+                    ford = raw.Count;
+                    Add(way.GetRange(a, b - a + 1), false);
+                }
+            }
+
+            for (int r = 0; r < raw.Count; r++) { Path p = Refine(raw[r].nodes, raw[r].paved); p.Site = raw[r].site; p.Ford = r == ford; Paths.Add(p); }
             // Which ground is near a road: trees there are solid, the rest of the forest is scenery.
             _near = new bool[n];
             foreach (Path p in Paths)
@@ -650,7 +694,8 @@ namespace Breaker.EditorTools
             foreach (Path p in Paths)
             {
                 index++;
-                if (p.Paved) continue;
+                // No mud on the ford: it is wet enough, and the forest that is grown after the mud then comes out as before.
+                if (p.Paved || p.Ford) continue;
                 int n = p.X.Length;
                 int next = 30 + _rng.Next(40);                    // samples are 2 m apart
                 while (next < n - 40 && Muds.Count < MaxMuds)

@@ -123,9 +123,13 @@ namespace Breaker.Vehicle
         [Range(-30f, 0f)] public float DrivelineDb = -9f;
         [Range(-30f, 0f)] public float TyreDb = -10f;
         [Tooltip("Tyres sliding on a hard road.")]
-        [Range(-30f, 6f)] public float SkidDb = 0f;
+        [Range(-30f, 6f)] public float SkidDb = -10f;
         [Tooltip("Slide speed on a hard road (m/s) where the tyres start to be heard, and where they are at full voice. Below the first, an ordinary corner's scrub, they are silent.")]
         public Vector2 SquealSlide = new Vector2(1.8f, 7.5f);
+        [Tooltip("Added to where the squeal starts, per m/s of road speed (m/s per m/s): at speed a small steering correction slides the tread sideways a little faster, which is not a skid.")]
+        public float SquealSpeedAllow = 0.08f;
+        [Tooltip("Highest pitch the gearbox whine and the tyres' roar are played at: the recordings sound wrong pushed much past it at high road speed.")]
+        public float RoadPitchMax = 1.45f;
         [Range(-30f, 0f)] public float CabDb = -12f;
         [Range(-30f, 0f)] public float AmbientDb = -15f;
         [Tooltip("How far a stall, a door slam or the parking brake pushes everything else down (dB), and for how long (s).")]
@@ -364,6 +368,24 @@ namespace Breaker.Vehicle
             Play(_shotCab, RattleShot, 0.4f + 0.6f * s);
         }
 
+        /// <summary>Glass broke at <paramref name="at"/>; <paramref name="strength"/> 0..1 from a light hit to a hard one.</summary>
+        public void Glass(Vector3 at, float strength)
+        {
+            if (_shotCrash == null) return;
+            float s = Mathf.Clamp01(strength);
+            _shotCrash.Source.transform.position = at;
+            Play(_shotCrash, GlassSound.Shatter(), 0.55f + 0.45f * s);
+        }
+
+        /// <summary>A pitch that rises freely to about three quarters of <paramref name="max"/>, then bends over towards it and never passes it.</summary>
+        private static float SoftCap(float pitch, float max)
+        {
+            float knee = max * 0.75f;
+            if (pitch <= knee) return pitch;
+            float room = max - knee;
+            return knee + room * (1f - Mathf.Exp(-(pitch - knee) / room));
+        }
+
         /// <summary>Someone has sat down in this truck (<paramref name="entered"/>) or climbed out of it.</summary>
         public void SeatChanged(bool entered) => Play(_shotCab, entered ? SeatEnter : SeatExit, 0.8f);
 
@@ -464,7 +486,7 @@ namespace Breaker.Vehicle
             {
                 for (int i = 0; i < n; i++) _eng[i].Level = 0f;
                 Vector3 engineAt = transform.TransformPoint(EnginePosition);
-                float fmodGain = FmodEngineLevel * Master * GameSettings.MasterVolume;       // FMOD plays outside Unity's mixer, so the volume setting is applied here
+                float fmodGain = FmodEngineLevel * Master * GameSettings.MasterVolume * DemoEnding.Hush;       // FMOD plays outside Unity's mixer, so the volume setting is applied here
                 if (running != _wasRunning) _fmod.Running(running, engineAt, _inside, fmodGain);
                 if (running)
                 {
@@ -526,7 +548,7 @@ namespace Breaker.Vehicle
             if (tr.GrindCount != _lastGrind) { Play(_shotChassis, GearGrind, 1f); _lastGrind = tr.GrindCount; }
             float speed = Mathf.Abs(Vehicle.ForwardSpeed);
             _whine.Level = tr.Gear != 0 ? Mathf.Clamp01(speed / 2.5f) * (0.18f + 0.3f * _load) : 0f;
-            _whine.Source.pitch = Mathf.Clamp(0.45f + speed / 11f, 0.4f, 2.6f);
+            _whine.Source.pitch = SoftCap(Mathf.Max(0.4f, 0.45f + speed / 11f), RoadPitchMax);
 
             // ---- air
             if (Cabin != null && Cabin.Air != null)
@@ -574,13 +596,14 @@ namespace Breaker.Vehicle
             if (ground > 0f) { mud /= ground; slip /= ground; tread /= ground; }
             float contact = ground / Mathf.Max(1, sim.Wheels.Length);
             _roll.Level = contact * Mathf.Clamp01(tread / 14f) * (1f - 0.75f * mud);
-            _roll.Source.pitch = Mathf.Clamp(0.55f + tread / 22f, 0.5f, 1.8f);
+            _roll.Source.pitch = SoftCap(Mathf.Max(0.5f, 0.55f + tread / 22f), RoadPitchMax);
             _mud.Level = contact * mud * Mathf.Clamp01((tread + slip) / 3.5f);
             _mud.Source.pitch = Mathf.Clamp(0.75f + tread / 14f, 0.7f, 1.5f);
             // Loose ground scrabbles and hisses under a sliding tyre; a hard road howls. A wet road howls much less.
             _scrub.Level = contact * (1f - mud) * Mathf.Clamp01((slideLoose - 0.8f) / 5f);
             _scrub.Source.pitch = Mathf.Clamp(0.7f + slideLoose / 16f, 0.7f, 1.35f);
-            float slid = Mathf.Clamp01((slideHard - SquealSlide.x) / Mathf.Max(0.1f, SquealSlide.y - SquealSlide.x));
+            float squealFrom = SquealSlide.x + SquealSpeedAllow * speed;
+            float slid = Mathf.Clamp01((slideHard - squealFrom) / Mathf.Max(0.1f, SquealSlide.y - SquealSlide.x));
             float howl = ground > 0f ? slid * slid * Mathf.Clamp01(onHard / ground * 2f) * (1f - 0.6f * Weather.Wetness) : 0f;
             _squeal.Level = Mathf.MoveTowards(_squeal.Level, howl, dt * (howl > _squeal.Level ? 9f : 4f));
             if (_squealer != null) _squealer.Slide = slideHard;

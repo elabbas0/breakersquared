@@ -55,7 +55,7 @@ The first real trouble is the first mud stretch on day 1, about 10 minutes in: a
 - [x] Morning in the hut: tea at the table, key board, your truck flashes
 - [x] The phone: calls, texts, mast coverage, the day's notes, mouse controls
 - [x] Day 1 story "The village is cut off" (written; never played through)
-- [ ] Ending after day 1: credits (with the FMOD logo, Poly Haven and Freesound credits), Thanks for playing, back to the menu
+- [x] Ending after day 1: credits (with the FMOD logo, Poly Haven and Freesound credits), Thanks for playing, back to the menu (built, not yet seen in play)
 - [x] Hunger, thirst, warmth and the vitals panel
 - [x] Fainting and death when alone
 - [ ] Rescue by the other player (find, warm, carry, the clinic)
@@ -72,6 +72,8 @@ The first real trouble is the first mud stretch on day 1, about 10 minutes in: a
 - [ ] Art: driver clothing, cargo props, hut props
 - [ ] Map dressing: shaped, feathered mud edges, tyre-track decals, water in ruts and fords
 - [x] Crashes and visible damage
+- [x] Glass that breaks in a crash (built, not yet seen in play)
+- [x] Parts that come off in a crash: mirrors, mudflaps, aerial, plate, beacon, steps, bumpers, wings (built, not yet seen in play)
 - [x] Release build: demo profile, no dev controls, key rebinding
 - [ ] Store page, trailer, closed playtest, itch.io launch
 
@@ -117,3 +119,6 @@ The first real trouble is the first mud stretch on day 1, about 10 minutes in: a
 **Games you love / don't:** not recorded.
 
 **Dates:** target 2027-02-28 (the pitch or demo) · freeze 2026-12-06
+
+**Frozen 2026-12-06:** the last additions (the ending, glass breaking, parts coming off) are in; from now on only
+the polish list and fixes. Spec of the last additions: `design/quick-specs/ending-and-breakage-2026-12-06.md`.

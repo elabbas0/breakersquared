@@ -1,0 +1,100 @@
+# key	voice	text spoken (the subtitle may show digits or capitals; this is how it is said)
+marta.day1.brief.1	marta	Still on your tea? Finish it. I've got a job and it won't wait.
+marta.day1.brief.2	marta	Storm took the long bridge out last night. The village has been on generators for two days.
+marta.day1.brief.3	marta	Diesel's nearly gone, and the clinic needs its supplies.
+marta.day1.brief.4	marta	Take the Banz up to the old radio mast, east past the river. It's on your compass. From up there you'll see what's left of the bridge and which tracks are still standing.
+marta.day1.brief.5	marta	Stake the ones that'll hold a truck. Then the bridge section comes from the sawmill to the washout, and the drums go over.
+marta.day1.brief.6	marta	Low range and the diff lock where it's soup. Let some air out of the tyres if you're sinking.
+marta.day1.brief.7	marta	Get it there before dark. Signal's rubbish down by the river, so get up high if you need me. I'll text you the list.
+marta.day1.mast.1	marta	You're at the mast? Good. Then you've seen it for yourself.
+marta.day1.mast.2	marta	The section is on the deck at the sawmill. Mind the soft ground on the way back.
+marta.day1.bridge.1	marta	They tell me the bridge is holding. Well done.
+marta.day1.bridge.2	marta	Drums and the clinic box are waiting at the depot. Straight over to the village with them.
+marta.day1.end.1	marta	That's the lot. The village has its diesel and the clinic has its box.
+marta.day1.end.2	marta	Go and get warm. There's tea. Tomorrow it's the power line.
+marta.dial.open	marta	What is it? I'm up to my neck here.
+marta.dial.next.0	marta	It's on your list: up to the mast, to see the way. That's next.
+marta.dial.next.1	marta	It's on your list: the bridge section to the washout. That's next.
+marta.dial.next.2	marta	It's on your list: the drums and the box to the village. That's next.
+marta.dial.stakes	marta	Follow the stakes where there are any. And mind the soft ground.
+marta.dial.done	marta	Nothing left for you today. Go and get warm.
+0000.names.2	eerie	Halvorsen. Lindqvist. Aro. Petrov. Halvorsen. Niemi.
+0000.names.3	eerie	... and you.
+driver.keys.scout	driver_m	The scout car. I find the way, then.
+driver.keys.scout.f	driver_f	The scout car. I find the way, then.
+driver.keys.forilla	driver_m	Forilla. Right.
+driver.keys.forilla.f	driver_f	Forilla. Right.
+driver.keys.grog	driver_m	Grog. Right.
+driver.keys.grog.f	driver_f	Grog. Right.
+driver.keys.none	driver_m	No keys. They are on the board in the hut.
+driver.keys.none.f	driver_f	No keys. They are on the board in the hut.
+driver.keys.not_mine	driver_m	Not my keys.
+driver.keys.not_mine.f	driver_f	Not my keys.
+driver.flask.full	driver_m	Flask's full. Six cups.
+driver.flask.full.f	driver_f	Flask's full. Six cups.
+driver.sandwiches.take	driver_m	Sandwiches. Two.
+driver.sandwiches.take.f	driver_f	Sandwiches. Two.
+driver.tea.better	driver_m	That's better.
+driver.tea.better.f	driver_f	That's better.
+driver.stew.good	driver_m	Hot stew. Good.
+driver.stew.good.f	driver_f	Hot stew. Good.
+driver.tea.left.1	driver_m	Tea. One left in the flask.
+driver.tea.left.1.f	driver_f	Tea. One left in the flask.
+driver.tea.left.2	driver_m	Tea. Two left in the flask.
+driver.tea.left.2.f	driver_f	Tea. Two left in the flask.
+driver.tea.left.3	driver_m	Tea. Three left in the flask.
+driver.tea.left.3.f	driver_f	Tea. Three left in the flask.
+driver.tea.left.4	driver_m	Tea. Four left in the flask.
+driver.tea.left.4.f	driver_f	Tea. Four left in the flask.
+driver.tea.left.5	driver_m	Tea. Five left in the flask.
+driver.tea.left.5.f	driver_f	Tea. Five left in the flask.
+driver.tea.last	driver_m	That's the last of the tea.
+driver.tea.last.f	driver_f	That's the last of the tea.
+driver.flask.none	driver_m	No flask. There's one in the hut.
+driver.flask.none.f	driver_f	No flask. There's one in the hut.
+driver.flask.empty	driver_m	Flask's empty.
+driver.flask.empty.f	driver_f	Flask's empty.
+driver.sandwich.eat	driver_m	Sandwich.
+driver.sandwich.eat.f	driver_f	Sandwich.
+driver.food.none	driver_m	Nothing to eat on me.
+driver.food.none.f	driver_f	Nothing to eat on me.
+driver.thirst	driver_m	Mouth's like sandpaper.
+driver.thirst.f	driver_f	Mouth's like sandpaper.
+driver.hunger	driver_m	I could eat a horse.
+driver.hunger.f	driver_f	I could eat a horse.
+driver.cold	driver_m	Can't feel my fingers.
+driver.cold.f	driver_f	Can't feel my fingers.
+driver.stake.out	driver_m	Out of stakes.
+driver.stake.out.f	driver_f	Out of stakes.
+driver.stake.left.0	driver_m	Stake in. That was the last one.
+driver.stake.left.0.f	driver_f	Stake in. That was the last one.
+driver.stake.left.1	driver_m	Stake in. One left.
+driver.stake.left.1.f	driver_f	Stake in. One left.
+driver.stake.left.2	driver_m	Stake in. Two left.
+driver.stake.left.2.f	driver_f	Stake in. Two left.
+driver.stake.left.3	driver_m	Stake in. Three left.
+driver.stake.left.3.f	driver_f	Stake in. Three left.
+driver.stake.left.4	driver_m	Stake in. Four left.
+driver.stake.left.4.f	driver_f	Stake in. Four left.
+driver.stake.left.5	driver_m	Stake in. Five left.
+driver.stake.left.5.f	driver_f	Stake in. Five left.
+driver.stake.left.6	driver_m	Stake in. Six left.
+driver.stake.left.6.f	driver_f	Stake in. Six left.
+driver.stake.left.7	driver_m	Stake in. Seven left.
+driver.stake.left.7.f	driver_f	Stake in. Seven left.
+driver.stake.left.8	driver_m	Stake in. Eight left.
+driver.stake.left.8.f	driver_f	Stake in. Eight left.
+driver.stake.left.9	driver_m	Stake in. Nine left.
+driver.stake.left.9.f	driver_f	Stake in. Nine left.
+driver.stake.left.10	driver_m	Stake in. Ten left.
+driver.stake.left.10.f	driver_f	Stake in. Ten left.
+driver.stake.left.11	driver_m	Stake in. Eleven left.
+driver.stake.left.11.f	driver_f	Stake in. Eleven left.
+driver.held.1	driver_m	Not going anywhere without the others.
+driver.held.1.f	driver_f	Not going anywhere without the others.
+driver.held.2	driver_m	I can't go alone. Wait for the crew.
+driver.held.2.f	driver_f	I can't go alone. Wait for the crew.
+driver.held.3	driver_m	Better let the others get here first.
+driver.held.3.f	driver_f	Better let the others get here first.
+driver.held.4	driver_m	Not yet. We go together.
+driver.held.4.f	driver_f	Not yet. We go together.

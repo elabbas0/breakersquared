@@ -30,6 +30,7 @@ namespace Breaker.Vehicle
         private readonly List<Map> _maps = new List<Map>();
         private bool _loading;
         private VisualElement _loadFill;
+        private Label _loadText;
 
         private void OnEnable()
         {
@@ -95,7 +96,7 @@ namespace Breaker.Vehicle
 
         private void ShowMain()
         {
-            var s = new MenuScreen(MenuUi.T("menu.play"), null);
+            var s = new MenuScreen(null, null);
             string last = GameSettings.LastMap;
             int lastIndex = _maps.FindIndex(m => m.Scene == last);
             if (lastIndex >= 0)
@@ -110,7 +111,7 @@ namespace Breaker.Vehicle
             if (hasDemo) s.Add(MenuUi.T("menu.new_game"), () => { DeliveryGame.ClearSave("Demo"); Breaker.Net.SessionPlan.Solo(); Play(demo); });
             if (hasDemo) s.Add(MenuUi.T("menu.together"), ShowTogether);
             if (BreakerBuild.Dev || !hasDemo) s.Add(MenuUi.T("menu.maps"), ShowMaps);
-            s.Add(MenuUi.T("menu.settings"), () => ShowSettings(0));
+            s.Add(MenuUi.T("menu.settings"), () => ShowSettings(0, 0));
             s.Add(MenuUi.T("menu.quit"), Quit);
             s.Select(0);
             Show(s);
@@ -182,14 +183,14 @@ namespace Breaker.Vehicle
 
         private void ShowControls(int page)
         {
-            Show(MenuUi.ControlsPage(page, () => ShowSettings(0), ShowControls));
+            Show(MenuUi.ControlsPage(page, () => ShowSettings(2, 1), ShowControls));
         }
 
-        private void ShowSettings(int selected)
+        private void ShowSettings(int tab, int selected)
         {
             MenuScreen s = null;
             // Text size and contrast change the menu itself: draw all of it again and come back to the same row.
-            s = MenuUi.Settings(ShowMain, () => { int at = s.Selected; Rebuild(); ShowSettings(at); }, () => ShowControls(0));
+            s = MenuUi.Settings(tab, ShowMain, () => { int at = s.Selected; Rebuild(); ShowSettings(s.Tab, at); }, t => ShowSettings(t, 0), () => ShowControls(0));
             s.Select(selected);
             Show(s);
         }
@@ -203,24 +204,14 @@ namespace Breaker.Vehicle
         private IEnumerator Load(Map map)
         {
             _loading = true;
-            var s = new MenuScreen(MenuUi.T("menu.loading"), map.Name);
-            var track = new VisualElement { pickingMode = PickingMode.Ignore };
-            track.style.height = 6f;
-            track.style.marginTop = 10f;
-            track.style.backgroundColor = new Color(1f, 1f, 1f, 0.14f);
-            _loadFill = new VisualElement { pickingMode = PickingMode.Ignore };
-            _loadFill.style.height = 6f;
-            _loadFill.style.width = Length.Percent(0f);
-            _loadFill.style.backgroundColor = UiTheme.Accent;
-            track.Add(_loadFill);
-            s.Body.Add(track);
-            Show(s);
+            LoadingScreen(map.Name);
             yield return null;              // let the loading screen be drawn before the load takes the frame
 
             AsyncOperation op = SceneManager.LoadSceneAsync(map.Path, LoadSceneMode.Single);
             if (op == null)
             {
                 _loading = false;
+                Rebuild();
                 var failed = new MenuScreen(MenuUi.T("menu.load_failed"), map.Name) { Back = ShowMaps };
                 failed.Add(MenuUi.T("menu.back"), ShowMaps);
                 failed.Select(0);
@@ -230,9 +221,45 @@ namespace Breaker.Vehicle
             GameSettings.LastMap = map.Scene;
             while (!op.isDone)
             {
-                _loadFill.style.width = Length.Percent(Mathf.Clamp01(op.progress / 0.9f) * 100f);
+                float share = Mathf.Clamp01(op.progress / 0.9f);
+                _loadFill.style.width = Length.Percent(share * 100f);
+                _loadText.text = $"{MenuUi.T("menu.loading")}  ·  {Mathf.RoundToInt(share * 100f)} %";
                 yield return null;
             }
+        }
+
+        /// <summary>The loading screen (F2): the map's name 64 px, a 4 px bar across the safe width at the bottom, how far it is.</summary>
+        private void LoadingScreen(string name)
+        {
+            VisualElement root = _doc.rootVisualElement;
+            root.Clear();
+            _screen = null;
+            var ground = MenuUi.Fill(new VisualElement { pickingMode = PickingMode.Ignore });
+            ground.style.backgroundColor = UiTheme.Menu;
+            root.Add(ground);
+            Label title = UiKit.Text(name, 64f, UiTheme.Paper, UiKit.Face.CondBold, 0.02f);
+            title.style.position = Position.Absolute;
+            title.style.left = 96f; title.style.bottom = 200f;
+            root.Add(title);
+            VisualElement track = UiKit.Box(-1f, 4f, UiTheme.Line);
+            track.style.position = Position.Absolute;
+            track.style.left = 96f; track.style.right = 96f; track.style.bottom = 58f;
+            _loadFill = UiKit.Box(-1f, 4f, UiTheme.Amber);
+            _loadFill.style.width = Length.Percent(0f);
+            track.Add(_loadFill);
+            root.Add(track);
+            _loadText = UiKit.Caps(MenuUi.T("menu.loading") + "  ·  0 %", UiTheme.Muted, 15f);
+            _loadText.style.position = Position.Absolute;
+            _loadText.style.right = 96f; _loadText.style.bottom = 74f;
+            root.Add(_loadText);
+        }
+
+        /// <summary>For the screenshot run (<see cref="UiShots"/>): show a screen by name ("main", "settings" with a tab, "play").</summary>
+        internal void Shot(string what, int tab = 0)
+        {
+            if (what == "settings") ShowSettings(tab, 0);
+            else if (what == "play") { int at = _maps.FindIndex(m => m.Scene == "Map_Demo"); if (at >= 0) Play(_maps[at]); }
+            else ShowMain();
         }
 
         private static void Quit()

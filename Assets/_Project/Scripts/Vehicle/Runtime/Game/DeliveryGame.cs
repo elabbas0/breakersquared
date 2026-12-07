@@ -130,7 +130,7 @@ namespace Breaker.Vehicle
         {
             foreach (string what in new[] { "money", "runs", "known", "story", "story.drums", "story.box", "needs" })
                 PlayerPrefs.DeleteKey($"breaker.{map}.{what}");
-            PlayerPrefs.Save();
+            GameSave.Flush();
         }
 
         private void Awake()
@@ -195,8 +195,8 @@ namespace Breaker.Vehicle
             if (amount <= 0) return;
             Money -= amount;
             PlayerPrefs.SetInt(Key("money"), Money);
-            PlayerPrefs.Save();
-            Say($"{what}   -{amount}", 5f);
+            GameSave.Flush();
+            Say(News.Kind.Money, "CHARGED", $"{what}   −{amount:N0}", 4f);
         }
 
         /// <summary>Has this yard been found?</summary>
@@ -210,8 +210,8 @@ namespace Breaker.Vehicle
             int bits = 0;
             for (int k = 0; k < _known.Length && k < 31; k++) if (_known[k]) bits |= 1 << k;
             PlayerPrefs.SetInt(Key("known"), bits);
-            PlayerPrefs.Save();
-            if (!quiet) Say($"FOUND  {SiteName(i)}", 4f);
+            GameSave.Flush();
+            if (!quiet) Say(News.Kind.Found, "FOUND", SiteName(i), 3.5f);
         }
 
         /// <summary>"2.4 KM NE" to a yard, or nothing if it has not been found.</summary>
@@ -244,7 +244,7 @@ namespace Breaker.Vehicle
                 if (dx * dx + dz * dz > _radius[i] * _radius[i]) continue;
                 bool any = false;
                 for (int k = 0; k < _known.Length; k++) if (!_known[k]) { any = true; Reveal(k, true); }
-                if (any) Say("FROM THE MAST: EVERY YARD FOUND", 5f);
+                if (any) Say(News.Kind.Found, "FROM THE MAST", "EVERY YARD FOUND", 5f);
             }
         }
 
@@ -283,7 +283,7 @@ namespace Breaker.Vehicle
             return best;
         }
 
-        private void Say(string text, float seconds = 5f) { Note = text; NoteUntil = Time.time + seconds; }
+        private void Say(News.Kind kind, string label, string title, float seconds = 3.5f) { Note = title; NoteUntil = Time.time + seconds; News.Post(kind, label, title, seconds); }
 
         private int Inside(Vector3 p)
         {
@@ -332,7 +332,7 @@ namespace Breaker.Vehicle
             _loading = true;
             _handling = 0f;
             _offers.Clear();
-            Say($"{o.Cargo.Name} FOR {SiteName(o.To)}", 4f);
+            Say(News.Kind.Job, "JOB", $"{o.Cargo.Name} → {SiteName(o.To)}", 3.5f);
         }
 
         private void Update()
@@ -367,7 +367,7 @@ namespace Breaker.Vehicle
                 {
                     bool was = Winch.Hooked;
                     bool now = Winch.Toggle();
-                    Say(now ? "WINCH ON" : was ? "WINCH OFF" : "NOTHING TO HOOK", 3f);
+                    Say(News.Kind.Job, "WINCH", now ? "ON" : was ? "OFF" : "NOTHING TO HOOK", 2.5f);
                 }
                 Winch.Wind = Controls.WinchIn.Down ? 1f : Controls.WinchOut.Down ? -1f : 0f;
             }
@@ -425,7 +425,7 @@ namespace Breaker.Vehicle
                 if (_handling < 1f) return;
                 int paid = Pay;
                 Delivered?.Invoke(Cargo.What, To);
-                Say($"DELIVERED {Cargo.What} TO {SiteName(To)}   +{paid}");
+                Say(News.Kind.Money, "PAID", $"{Cargo.What} → {SiteName(To)}   +{paid:N0}", 4f);
                 Cargo.Clear();
                 Money += paid;
                 Runs++;
@@ -433,7 +433,7 @@ namespace Breaker.Vehicle
                 _offersFor = -1;
                 PlayerPrefs.SetInt(Key("money"), Money);
                 PlayerPrefs.SetInt(Key("runs"), Runs);
-                PlayerPrefs.Save();
+                GameSave.Flush();
             }
             else if (_handling > 0f)
             {

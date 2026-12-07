@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Surface_DeepMud
   m_EditorClassIdentifier: Breaker.Vehicle::Breaker.Vehicle.SurfaceConfig
   Params:
-    Grip: 0.36
-    RollingResistance: 9
+    Grip: 0.4
+    RollingResistance: 7
   Mud: 1
   DebugColor: {r: 0.3, g: 0.2, b: 0.1, a: 1}

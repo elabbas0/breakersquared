@@ -6,79 +6,95 @@ using UnityEngine.UIElements;
 namespace Breaker.Vehicle
 {
     /// <summary>
-    /// The job on screen, as part of the one interface (<see cref="BreakerHud"/>'s document, <see cref="UiTheme"/>'s
-    /// look). There is no map: under the clock runs a compass, a strip of the horizon with the winds on it and a
-    /// mark for every yard that has been found (<see cref="DeliveryGame.Known"/>), and under that the name of the
-    /// yard the load is for and how far off it is. In a truck, top left, a small panel says what is on the bed, the
-    /// fuel, and the winch keys; when an empty truck is stopped in a yard, the loads that yard has for that truck
-    /// are listed under it, to be chosen with 4 5 6 or by pointing (hold ALT) and clicking. News comes up under the
-    /// compass. It says what is, not what to do: how things work is written on the notes in the world
-    /// (<see cref="WorldNote"/>).
+    /// The job on screen, as part of the one interface (<see cref="BreakerHud"/>'s document), laid out to the UI
+    /// system's zones (design/quick-specs/ui-overhaul-2026-12-07.md). There is no map on screen:
+    /// <list type="bullet">
+    /// <item><b>Compass</b> (H1, zone A): a 560×36 strip of the horizon, 180° wide, with the winds, a tick every 15°, a
+    /// square for every yard that has been found (<see cref="DeliveryGame.Known"/>), a triangle where there is fuel, and
+    /// the place being gone to as an amber diamond that never leaves the strip.</item>
+    /// <item><b>Objective</b> (H2, under it): the story's line, or where the load is for, with the way in amber; a new one
+    /// flashes amber twice.</item>
+    /// <item><b>Job panel</b> (H4, zone B, top right): in a truck, what is on it and where it goes; for
+    /// <see cref="CollapseAfter"/> s after anything changes, also the fuel, the handling, the winch keys and the money,
+    /// then one line.</item>
+    /// <item><b>Loads on offer</b> (top left): when an empty truck stands in a yard, chosen with 4 5 6 or by pointing
+    /// (hold ALT) and clicking.</item>
+    /// </list>
+    /// It says what is, not what to do: how things work is written on the notes in the world (<see cref="WorldNote"/>).
+    /// News, speech and saving are <see cref="Toasts"/>, <see cref="SubtitleView"/> and <see cref="SaveIndicator"/>.
     /// <para>It only reads <see cref="DeliveryGame"/> and asks it to take a load. It lives on the HUD's document
     /// and puts itself back if the HUD rebuilds.</para>
     /// </summary>
     public sealed class JobHud : MonoBehaviour
     {
         public DeliveryGame Game;
+        [Tooltip("Seconds the job panel stays open after something on it changes, before it folds to one line.")]
+        public float CollapseAfter = 6f;
 
-        private const float TapeWidth = 440f, TapeArc = 150f;        // pixels, and the degrees of horizon they show
+        /// <summary>Below this panel width (reference px) the top right is too narrow for the job panel beside the compass.</summary>
+        public const float NarrowWidth = 1620f;
+        private const float TapeWidth = 560f, TapeHeight = 36f, TapeArc = 180f;     // pixels, and the degrees of horizon they show
+
+        /// <summary>A compass marker: ◆ the place being gone to, ■ a yard, ▲ fuel. Shape first, colour second.</summary>
+        private sealed class Marker : VisualElement
+        {
+            public int Shape;           // 0 diamond, 1 square, 2 triangle
+            public Color Ink = Color.white;
+            public Marker()
+            {
+                pickingMode = PickingMode.Ignore;
+                style.position = Position.Absolute;
+                generateVisualContent += ctx =>
+                {
+                    Painter2D p = ctx.painter2D;
+                    float w = contentRect.width, h = contentRect.height;
+                    p.fillColor = new Color(0f, 0f, 0f, 0.55f);
+                    Draw(p, w, h, 1.5f);
+                    p.fillColor = Ink;
+                    Draw(p, w, h, 0f);
+                };
+            }
+            private void Draw(Painter2D p, float w, float h, float grow)
+            {
+                p.BeginPath();
+                if (Shape == 0) { p.MoveTo(new Vector2(w * 0.5f, -grow)); p.LineTo(new Vector2(w + grow, h * 0.5f)); p.LineTo(new Vector2(w * 0.5f, h + grow)); p.LineTo(new Vector2(-grow, h * 0.5f)); }
+                else if (Shape == 1) { p.MoveTo(new Vector2(-grow, -grow)); p.LineTo(new Vector2(w + grow, -grow)); p.LineTo(new Vector2(w + grow, h + grow)); p.LineTo(new Vector2(-grow, h + grow)); }
+                else { p.MoveTo(new Vector2(w * 0.5f, -grow * 1.6f)); p.LineTo(new Vector2(w + grow * 1.6f, h + grow)); p.LineTo(new Vector2(-grow * 1.6f, h + grow)); }
+                p.ClosePath();
+                p.Fill();
+            }
+        }
 
         private BreakerHud _hud;
-        private VisualElement _layer, _panel, _offersBox, _offerRows, _progress, _progressFill, _fuelFill, _keys, _toastBox, _tape;
-        private Label _stats, _main, _sub, _fuelText, _offersTitle, _toast, _bearing, _crew, _spoken, _tag;
+        private VisualElement _layer, _compass, _tape, _objective, _panel, _details, _offersBox, _offerRows, _progress, _progressFill, _fuelRow, _fuelFill, _keys;
+        private Label _objMain, _objWay, _objNote, _title, _right, _sub, _fuelText, _money, _offersTitle, _tag;
         private Camera _camera;
         private readonly List<VisualElement> _marks = new List<VisualElement>();
         private readonly List<float> _markAt = new List<float>();
-        private readonly List<VisualElement> _pips = new List<VisualElement>();
-        private string _keysShown = "", _offersShown = "";
-        private float _slow;
+        private readonly List<Marker> _pips = new List<Marker>();
+        private string _keysShown = "", _offersShown = "", _objShown = "", _signature = "";
+        private float _slow, _flash = 99f, _expandUntil, _kCompass, _kObjective, _kPanel;
 
         // ------------------------------------------------------------------ building
 
-        private static VisualElement Barred(out VisualElement body, float pad, float width)
+        private static VisualElement Bar(out VisualElement fill, Color colour)
         {
-            var row = new VisualElement { pickingMode = PickingMode.Ignore };
-            row.style.flexDirection = FlexDirection.Row;
-            var bar = new VisualElement { pickingMode = PickingMode.Ignore };
-            bar.style.width = 5f;
-            bar.style.backgroundColor = UiTheme.Accent;
-            row.Add(bar);
-            body = new VisualElement { pickingMode = PickingMode.Ignore };
-            body.style.backgroundColor = UiTheme.Panel;
-            body.style.paddingLeft = pad; body.style.paddingRight = pad; body.style.paddingTop = pad * 0.7f; body.style.paddingBottom = pad * 0.7f;
-            if (width > 0f) body.style.width = width;
-            row.Add(body);
-            return row;
-        }
-
-        private static VisualElement Track(out VisualElement fill, Color colour)
-        {
-            var track = new VisualElement { pickingMode = PickingMode.Ignore };
-            track.style.height = 5f;
-            track.style.marginTop = 4f;
-            track.style.backgroundColor = new Color(1f, 1f, 1f, 0.18f);
-            fill = new VisualElement { pickingMode = PickingMode.Ignore };
-            fill.style.height = 5f;
-            fill.style.backgroundColor = colour;
+            VisualElement track = UiKit.Box(-1f, 8f, UiTheme.Line);
+            track.style.flexGrow = 1f;
+            fill = UiKit.Box(-1f, 8f, colour);
             track.Add(fill);
             return track;
         }
 
-        /// <summary>A key cap and what it does: white square, black letter, then the word (the HUD's own form).</summary>
+        /// <summary>A key cap and what it does (the HUD's own form).</summary>
         internal static VisualElement KeyWord(string key, string word)
         {
-            var row = new VisualElement { pickingMode = PickingMode.Ignore };
-            row.style.flexDirection = FlexDirection.Row;
-            row.style.alignItems = Align.Center;
-            row.style.marginRight = 12f;
-            Label cap = MenuUi.Text(key, 11f, MenuUi.Dark, true);
-            cap.style.backgroundColor = UiTheme.Ink;
-            cap.style.paddingLeft = 6f; cap.style.paddingRight = 6f; cap.style.paddingTop = 2f; cap.style.paddingBottom = 2f;
-            cap.style.marginRight = 6f;
+            VisualElement row = UiKit.Row();
+            row.style.marginRight = 16f;
+            Label cap = UiKit.KeyCap(key, UiTheme.Paper);
+            cap.style.marginRight = 8f;
             row.Add(cap);
-            Label w = MenuUi.Text(word, 12f, UiTheme.Ink, true);
-            w.style.letterSpacing = 1.5f;
-            row.Add(w);
+            row.Add(UiKit.Text(word, 22f, UiTheme.Paper, UiKit.Face.CondSemi, 0.03f));
             return row;
         }
 
@@ -92,140 +108,147 @@ namespace Breaker.Vehicle
             return e;
         }
 
-        /// <summary>The compass: a strip of the horizon. Every 15° a tick, every 45° a wind; north is red.</summary>
+        /// <summary>The compass (H1): a strip of the horizon. Every 15° a tick, every 45° a wind.</summary>
         private VisualElement Compass()
         {
-            var box = new VisualElement { pickingMode = PickingMode.Ignore };
+            var box = UiKit.Box();
             box.style.position = Position.Absolute;
-            box.style.left = 0f; box.style.right = 0f; box.style.top = 56f;
+            box.style.left = 0f; box.style.right = 0f; box.style.top = 54f;
             box.style.alignItems = Align.Center;
 
-            _tape = new VisualElement { pickingMode = PickingMode.Ignore };
-            _tape.style.width = TapeWidth; _tape.style.height = 34f;
+            _tape = UiKit.Box(TapeWidth, TapeHeight, UiTheme.Plate);
             _tape.style.overflow = Overflow.Hidden;
-            _tape.style.backgroundColor = UiTheme.PanelSoft;
             string[] winds = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
             for (int k = 0; k < 24; k++)
             {
-                bool wind = k % 3 == 0;
-                _marks.Add(Abs(new VisualElement(), 0f, wind ? 2f : 1f, wind ? 9f : 5f, wind ? UiTheme.Ink : UiTheme.Dim));
+                _marks.Add(Abs(new VisualElement(), TapeHeight - 9f, 2f, 9f, UiTheme.Muted));
                 _markAt.Add(k * 15f);
                 _tape.Add(_marks[_marks.Count - 1]);
-                if (!wind) continue;
+                if (k % 3 != 0) continue;
                 int w = k / 3;
-                Label l = MenuUi.Text(winds[w], w % 2 == 0 ? 14f : 11f, w == 0 ? UiTheme.Alert : w % 2 == 0 ? UiTheme.Ink : UiTheme.Dim, true);
+                bool cardinal = w % 2 == 0;
+                Label l = UiKit.Text(winds[w], cardinal ? 22f : 16f, cardinal ? UiTheme.Paper : UiTheme.Muted, cardinal ? UiKit.Face.CondBold : UiKit.Face.Cond);
                 l.style.position = Position.Absolute;
-                l.style.top = 11f;
+                l.style.top = cardinal ? 2f : 6f;
                 l.style.width = 40f;
                 l.style.unityTextAlign = TextAnchor.UpperCenter;
-                l.style.letterSpacing = 1f;
                 _marks.Add(l);
                 _markAt.Add(k * 15f);
                 _tape.Add(l);
             }
             box.Add(_tape);
             // The lubber line: what is under it is dead ahead.
-            var line = Abs(new VisualElement(), 0f, 2f, 34f, UiTheme.Accent);
+            var line = Abs(new VisualElement(), 0f, 2f, TapeHeight, UiTheme.Amber);
             line.style.left = Length.Percent(50f);
             line.style.marginLeft = -1f;
+            line.style.opacity = 0.6f;
             box.Add(line);
+            return box;
+        }
 
-            _bearing = MenuUi.Text("", 12f, UiTheme.Accent, true);
-            _bearing.style.letterSpacing = 2f;
-            _bearing.style.marginTop = 5f;
-            _bearing.style.backgroundColor = UiTheme.PanelSoft;
-            _bearing.style.paddingLeft = 10f; _bearing.style.paddingRight = 10f; _bearing.style.paddingTop = 3f; _bearing.style.paddingBottom = 3f;
-            box.Add(_bearing);
-            // Waiting for the crew: quiet and small, under the compass.
-            _crew = MenuUi.Text("", 12f, UiTheme.Ink, true);
-            _crew.style.letterSpacing = 2f;
-            _crew.style.marginTop = 6f;
-            _crew.style.unityTextAlign = TextAnchor.UpperCenter;
-            _crew.style.whiteSpace = WhiteSpace.Normal;
-            _crew.style.backgroundColor = UiTheme.PanelSoft;
-            _crew.style.paddingLeft = 12f; _crew.style.paddingRight = 12f; _crew.style.paddingTop = 4f; _crew.style.paddingBottom = 4f;
-            box.Add(_crew);
+        /// <summary>The objective line (H2): centred, its top 98 px down, 26 px capitals on a plate, the way in amber.</summary>
+        private VisualElement Objective()
+        {
+            var box = UiKit.Box();
+            box.style.position = Position.Absolute;
+            box.style.left = 0f; box.style.right = 0f; box.style.top = 98f;
+            box.style.alignItems = Align.Center;
+            VisualElement plate = UiKit.Plate(14f, 4f);
+            plate.style.alignItems = Align.Center;
+            VisualElement row = UiKit.Row();
+            _objMain = UiKit.Text("", 26f, UiTheme.Paper, UiKit.Face.CondSemi, 0.04f);
+            _objWay = UiKit.Text("", 26f, UiTheme.Amber, UiKit.Face.CondSemi, 0.04f);
+            _objWay.style.marginLeft = 10f;
+            row.Add(_objMain);
+            row.Add(_objWay);
+            plate.Add(row);
+            _objNote = UiKit.Text("", 16f, UiTheme.Soft, UiKit.Face.Mono);
+            _objNote.style.marginTop = 2f; _objNote.style.marginBottom = 2f;
+            plate.Add(_objNote);
+            box.Add(plate);
             return box;
         }
 
         private void Build()
         {
             _layer = MenuUi.Fill(new VisualElement { pickingMode = PickingMode.Ignore });
-            _layer.Add(Compass());
+            _compass = Compass();
+            _layer.Add(_compass);
+            _objective = Objective();
+            _layer.Add(_objective);
 
-            // Top left, in a truck: what is on it, and under that the loads on offer.
-            var column = new VisualElement { pickingMode = PickingMode.Ignore };
-            column.style.position = Position.Absolute;
-            column.style.left = 44f; column.style.top = 44f;
-            _panel = Barred(out VisualElement body, 14f, 300f);
-            column.Add(_panel);
-            var head = new VisualElement { pickingMode = PickingMode.Ignore };
-            head.style.flexDirection = FlexDirection.Row;
+            // Zone B, top right: the job panel.
+            _panel = UiKit.Plate(18f, 7f);
+            _panel.style.position = Position.Absolute;
+            _panel.style.right = 96f; _panel.style.top = 54f;
+            _panel.style.width = 360f;
+            _panel.style.borderTopWidth = 3f; _panel.style.borderTopColor = UiTheme.Amber;
+            VisualElement head = UiKit.Row();
             head.style.justifyContent = Justify.SpaceBetween;
-            _main = MenuUi.Text("", 15f, UiTheme.Ink, true);
-            _main.style.letterSpacing = 1.5f;
-            head.Add(_main);
-            _stats = MenuUi.Text("", 11f, UiTheme.Dim, true);
-            _stats.style.letterSpacing = 1.5f;
-            _stats.style.marginTop = 3f;
-            head.Add(_stats);
-            body.Add(head);
-            _sub = MenuUi.Text("", 12f, UiTheme.Accent, true);
-            _sub.style.letterSpacing = 1.5f;
-            _sub.style.marginTop = 2f;
-            body.Add(_sub);
-            _progress = Track(out _progressFill, UiTheme.Accent);
+            head.style.minHeight = 26f;
+            _title = UiKit.Text("", 22f, UiTheme.Paper, UiKit.Face.CondSemi);
+            _title.style.flexShrink = 1f;
+            _title.style.overflow = Overflow.Hidden;
+            _title.style.textOverflow = TextOverflow.Ellipsis;
+            _title.style.whiteSpace = WhiteSpace.NoWrap;
+            head.Add(_title);
+            _right = UiKit.Text("", 17f, UiTheme.Paper, UiKit.Face.Mono);
+            _right.style.marginLeft = 12f;
+            _right.style.flexShrink = 0f;
+            head.Add(_right);
+            _panel.Add(head);
+
+            _details = UiKit.Box();
+            _details.style.paddingTop = 6f; _details.style.paddingBottom = 7f;
+            _sub = UiKit.Text("", 20f, UiTheme.Amber, UiKit.Face.Cond);
+            _details.Add(_sub);
+            _progress = UiKit.Row();
             _progress.style.marginTop = 8f;
-            body.Add(_progress);
-            _fuelText = MenuUi.Text("", 11f, UiTheme.Ink, true);
-            _fuelText.style.letterSpacing = 1.5f;
-            _fuelText.style.marginTop = 8f;
-            body.Add(_fuelText);
-            body.Add(Track(out _fuelFill, UiTheme.Ink));
-            _keys = new VisualElement { pickingMode = PickingMode.Ignore };
-            _keys.style.flexDirection = FlexDirection.Row;
+            _progress.Add(Bar(out _progressFill, UiTheme.Amber));
+            _details.Add(_progress);
+            _fuelRow = UiKit.Row();
+            _fuelRow.style.marginTop = 10f;
+            Label fuelCap = UiKit.Caps("FUEL", UiTheme.Muted);
+            fuelCap.style.width = 58f;
+            _fuelRow.Add(fuelCap);
+            _fuelRow.Add(Bar(out _fuelFill, UiTheme.Paper));
+            _fuelText = UiKit.Text("", 16f, UiTheme.Paper, UiKit.Face.Mono);
+            _fuelText.style.width = 74f;
+            _fuelText.style.unityTextAlign = TextAnchor.MiddleRight;
+            _fuelRow.Add(_fuelText);
+            _details.Add(_fuelRow);
+            _keys = UiKit.Row();
             _keys.style.marginTop = 10f;
-            body.Add(_keys);
+            _details.Add(_keys);
+            VisualElement moneyRow = UiKit.Row();
+            moneyRow.style.marginTop = 10f;
+            moneyRow.style.justifyContent = Justify.SpaceBetween;
+            moneyRow.Add(UiKit.Caps("MONEY", UiTheme.Muted));
+            _money = UiKit.Text("", 18f, UiTheme.Paper, UiKit.Face.MonoMedium);
+            moneyRow.Add(_money);
+            _details.Add(moneyRow);
+            _panel.Add(_details);
+            _layer.Add(_panel);
 
-            _offersBox = Barred(out VisualElement offers, 14f, 300f);
-            _offersBox.style.marginTop = 10f;
-            _offersTitle = MenuUi.Text("", 11f, UiTheme.Dim, true);
-            _offersTitle.style.letterSpacing = 2f;
-            offers.Add(_offersTitle);
-            _offerRows = new VisualElement { pickingMode = PickingMode.Ignore };
-            offers.Add(_offerRows);
-            column.Add(_offersBox);
-            _layer.Add(column);
-
-            // Under the compass: the news.
-            _toastBox = new VisualElement { pickingMode = PickingMode.Ignore };
-            _toastBox.style.position = Position.Absolute;
-            _toastBox.style.left = 0f; _toastBox.style.right = 0f; _toastBox.style.top = 128f;
-            _toastBox.style.alignItems = Align.Center;
-            _toast = MenuUi.Text("", 14f, UiTheme.Ink, true);
-            _toast.style.letterSpacing = 2f;
-            _toast.style.backgroundColor = UiTheme.Panel;
-            _toast.style.paddingLeft = 16f; _toast.style.paddingRight = 16f; _toast.style.paddingTop = 7f; _toast.style.paddingBottom = 7f;
-            _toastBox.Add(_toast);
-            _layer.Add(_toastBox);
+            // Top left: the loads this yard has for this truck.
+            _offersBox = UiKit.Plate(18f, 14f);
+            _offersBox.style.position = Position.Absolute;
+            _offersBox.style.left = 96f; _offersBox.style.top = 200f;
+            _offersBox.style.width = 600f;
+            _offersBox.style.borderTopWidth = 3f; _offersBox.style.borderTopColor = UiTheme.Amber;
+            _offersTitle = UiKit.Caps("", UiTheme.Muted);
+            _offersBox.Add(_offersTitle);
+            _offerRows = UiKit.Box();
+            _offersBox.Add(_offerRows);
+            _layer.Add(_offersBox);
 
             // Over the vehicle whose keys you hold, for a while after you take them or press the fob.
-            _tag = MenuUi.Text("", 12f, MenuUi.Dark, true);
+            _tag = UiKit.Caps("", UiTheme.OnAmber);
             _tag.style.position = Position.Absolute;
-            _tag.style.letterSpacing = 2f;
-            _tag.style.backgroundColor = UiTheme.Warn;
-            _tag.style.paddingLeft = 8f; _tag.style.paddingRight = 8f; _tag.style.paddingTop = 3f; _tag.style.paddingBottom = 3f;
+            _tag.style.backgroundColor = UiTheme.Amber;
+            _tag.style.paddingLeft = 10f; _tag.style.paddingRight = 10f; _tag.style.paddingTop = 4f; _tag.style.paddingBottom = 4f;
             _tag.style.display = DisplayStyle.None;
             _layer.Add(_tag);
-
-            // What is said out loud, written across the bottom.
-            _spoken = MenuUi.Text("", 17f, UiTheme.Ink, false);
-            _spoken.style.position = Position.Absolute;
-            _spoken.style.left = 0f; _spoken.style.right = 0f; _spoken.style.bottom = 150f;
-            _spoken.style.unityTextAlign = TextAnchor.LowerCenter;
-            _spoken.style.whiteSpace = WhiteSpace.Normal;
-            _spoken.style.textShadow = new TextShadow { color = new Color(0f, 0f, 0f, 0.9f), offset = new Vector2(0f, 1.5f), blurRadius = 3f };
-            _layer.Add(_spoken);
         }
 
         private void Offers()
@@ -234,10 +257,10 @@ namespace Breaker.Vehicle
             bool show = offers.Count > 0;
             _offersBox.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
             if (!show) { _offersShown = ""; return; }
-            string key = $"{Game.TruckName}|{Game.SiteHere}|{Game.Runs}|{offers.Count}";
+            string key = $"{Game.TruckName}|{Game.SiteHere}|{Game.Runs}|{offers.Count}|{UiKit.PadUsed}";
             if (key == _offersShown) return;
             _offersShown = key;
-            _offersTitle.text = $"{Game.SiteName(Game.SiteHere)}  ·  {Game.TruckName}";
+            _offersTitle.text = $"LOADS AT {Game.SiteName(Game.SiteHere)}  ·  {Game.TruckName.ToUpperInvariant()}";
             _offerRows.Clear();
             for (int i = 0; i < offers.Count; i++)
             {
@@ -246,42 +269,29 @@ namespace Breaker.Vehicle
                 var row = new VisualElement { pickingMode = PickingMode.Position };
                 row.style.flexDirection = FlexDirection.Row;
                 row.style.alignItems = Align.Center;
-                row.style.marginTop = 6f;
-                row.style.paddingLeft = 8f; row.style.paddingRight = 8f; row.style.paddingTop = 6f; row.style.paddingBottom = 6f;
-                row.style.backgroundColor = UiTheme.PanelSoft;
-                row.RegisterCallback<PointerEnterEvent>(_ => row.style.backgroundColor = new Color(UiTheme.Accent.r, UiTheme.Accent.g, UiTheme.Accent.b, 0.28f));
-                row.RegisterCallback<PointerLeaveEvent>(_ => row.style.backgroundColor = UiTheme.PanelSoft);
+                row.style.marginTop = 8f;
+                row.style.paddingLeft = 10f; row.style.paddingRight = 10f; row.style.paddingTop = 8f; row.style.paddingBottom = 8f;
+                UiKit.Border(row, 2f, UiTheme.Line);
+                row.RegisterCallback<PointerEnterEvent>(_ => UiKit.Border(row, 2f, UiTheme.Amber));
+                row.RegisterCallback<PointerLeaveEvent>(_ => UiKit.Border(row, 2f, UiTheme.Line));
                 row.RegisterCallback<ClickEvent>(_ => Game.Choose(index));
 
-                Label cap = MenuUi.Text((i == 0 ? Controls.Load1 : i == 1 ? Controls.Load2 : Controls.Load3).Key, 12f, MenuUi.Dark, true);
-                cap.style.backgroundColor = UiTheme.Ink;
-                cap.style.paddingLeft = 7f; cap.style.paddingRight = 7f; cap.style.paddingTop = 3f; cap.style.paddingBottom = 3f;
-                cap.style.marginRight = 10f;
+                Label cap = UiKit.KeyCap((i == 0 ? Controls.Load1 : i == 1 ? Controls.Load2 : Controls.Load3).Key, UiTheme.Paper);
+                cap.style.marginRight = 12f;
                 row.Add(cap);
-                var words = new VisualElement { pickingMode = PickingMode.Ignore };
+                var words = UiKit.Box();
                 words.style.flexGrow = 1f;
                 words.style.flexShrink = 1f;          // a long destination wraps under the name; it never runs into the pay
                 words.style.minWidth = 0f;
-                Label name = MenuUi.Text(o.Cargo.Name, 14f, UiTheme.Ink, true);
-                name.style.letterSpacing = 1.5f;
-                words.Add(name);
-                if (o.Story)
-                {
-                    row.style.borderLeftWidth = 3f;
-                    row.style.borderLeftColor = UiTheme.Accent;
-                    Label marta = MenuUi.Text("FOR MARTA", 10f, UiTheme.Accent, true);
-                    marta.style.letterSpacing = 2f;
-                    words.Add(marta);
-                }
-                Label detail = MenuUi.Text($"{o.Cargo.Kg / 1000f:0.0} T   {Game.SiteName(o.To)}   {Game.WayTo(o.To).Replace(' ', ' ')}", 11f, Game.Known(o.To) ? UiTheme.Dim : UiTheme.Warn, true);
-                detail.style.letterSpacing = 1f;
-                detail.style.marginTop = 1f;
+                words.Add(UiKit.Text(o.Cargo.Name, 24f, UiTheme.Paper, UiKit.Face.CondSemi));
+                if (o.Story) words.Add(UiKit.Caps("FOR MARTA", UiTheme.BlueLight));
+                Label detail = UiKit.Text($"{o.Cargo.Kg / 1000f:0.0} T  ·  {Game.SiteName(o.To)}  ·  {Game.WayTo(o.To)}", 16f, Game.Known(o.To) ? UiTheme.Soft : UiTheme.AmberLight, UiKit.Face.Mono);
+                detail.style.marginTop = 2f;
                 detail.style.whiteSpace = WhiteSpace.Normal;
                 words.Add(detail);
                 row.Add(words);
-                Label pay = MenuUi.Text($"+{o.Pay:N0}", 14f, UiTheme.Accent, true);
-                pay.style.letterSpacing = 1f;
-                pay.style.marginLeft = 8f;
+                Label pay = UiKit.Text($"+{o.Pay:N0}", 22f, UiTheme.Amber, UiKit.Face.MonoMedium);
+                pay.style.marginLeft = 10f;
                 pay.style.flexShrink = 0f;
                 row.Add(pay);
                 _offerRows.Add(row);
@@ -290,44 +300,34 @@ namespace Breaker.Vehicle
 
         private void Words()
         {
-            bool inTruck = Game.Truck != null;
-            _panel.style.display = inTruck ? DisplayStyle.Flex : DisplayStyle.None;
-            int to = Game.To;
-            // The story's own line already gives the way when the load is Marta's; the bearing would say it twice.
-            bool storySays = StoryDirector.Instance != null && StoryDirector.Instance.Goal == to;
-            _bearing.style.display = to >= 0 && !storySays ? DisplayStyle.Flex : DisplayStyle.None;
-            if (to >= 0)
-            {
-                _bearing.text = Game.Known(to) ? $"{Game.SiteName(to)}  {DeliveryGame.Way(Game.Here(), Game.SiteAt(to))}" : $"{Game.SiteName(to)}  ?";
-                _bearing.style.color = Game.Known(to) ? UiTheme.Accent : UiTheme.Warn;
-            }
-            if (!inTruck) return;
-
-            _stats.text = $"{Game.Money:N0}";
             VehicleCargo cargo = Game.Cargo;
-            if (cargo == null || cargo.Type == null)
+            bool loaded = cargo != null && cargo.Type != null;
+            int to = Game.To;
+            if (!loaded)
             {
-                _main.text = Game.TruckName;
-                _sub.text = "EMPTY";
-                _sub.style.color = UiTheme.Dim;
+                _title.text = $"{Game.TruckName.ToUpperInvariant()}  ·  EMPTY";
+                _right.text = $"{Game.Money:N0}";
             }
             else
             {
-                _main.text = $"{cargo.What}  {cargo.Load / 1000f:0.0} T";
-                _sub.text = Game.Handling > 0f ? (Game.Unloading ? "UNLOADING" : "LOADING") : to < 0 ? "" : $"{Game.SiteName(to)}   +{Game.Pay:N0}";
-                _sub.style.color = UiTheme.Accent;
+                _title.text = to >= 0 ? $"{cargo.What} → {Game.SiteName(to)}" : cargo.What;
+                _right.text = $"{cargo.Load / 1000f:0.0} T";
             }
+            _sub.text = Game.Handling > 0f ? (Game.Unloading ? "UNLOADING" : "LOADING")
+                      : loaded && to >= 0 ? $"+{Game.Pay:N0} ON DELIVERY" : loaded ? "" : "NOTHING ON THE BED";
+            _sub.style.color = loaded || Game.Handling > 0f ? UiTheme.Amber : UiTheme.Muted;
+            _sub.style.display = _sub.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            _money.text = $"{Game.Money:N0}";
 
             VehicleFuel fuel = Game.Fuel;
             bool hasFuel = fuel != null;
-            _fuelText.style.display = hasFuel ? DisplayStyle.Flex : DisplayStyle.None;
-            _fuelFill.parent.style.display = hasFuel ? DisplayStyle.Flex : DisplayStyle.None;
+            bool low = hasFuel && fuel.Share < 0.12f;
+            _fuelRow.style.display = hasFuel ? DisplayStyle.Flex : DisplayStyle.None;
             if (hasFuel)
             {
-                bool low = fuel.Share < 0.12f;
-                _fuelText.text = fuel.Litres <= 0f ? "NO FUEL" : $"FUEL  {fuel.Litres:0} L{(Game.Refuelling ? "   FILLING" : "")}";
-                _fuelText.style.color = low ? UiTheme.Alert : UiTheme.Ink;
-                _fuelFill.style.backgroundColor = low ? UiTheme.Alert : Game.Refuelling ? UiTheme.Accent : UiTheme.Ink;
+                _fuelText.text = fuel.Litres <= 0f ? "EMPTY" : Game.Refuelling ? $"{fuel.Litres:0} L ↑" : $"{fuel.Litres:0} L";
+                _fuelText.style.color = low ? UiTheme.Alert : UiTheme.Paper;
+                _fuelFill.style.backgroundColor = low ? UiTheme.Alert : Game.Refuelling ? UiTheme.Amber : UiTheme.Paper;
                 _fuelFill.style.width = Length.Percent(fuel.Share * 100f);
             }
 
@@ -341,6 +341,40 @@ namespace Breaker.Vehicle
                 if (keys == "hooked") { _keys.Add(KeyWord(Controls.WinchIn.Key, "IN")); _keys.Add(KeyWord(Controls.WinchOut.Key, "OUT")); _keys.Add(KeyWord(Controls.WinchHook.Key, "OFF")); }
             }
             _keys.style.display = keys == "" ? DisplayStyle.None : DisplayStyle.Flex;
+
+            // Open the panel again when anything on it changes.
+            string sig = $"{Game.TruckName}|{cargo?.What}|{to}|{Game.Handling > 0f}|{Game.Refuelling}|{low}|{keys}";
+            if (sig != _signature) { _signature = sig; _expandUntil = Time.unscaledTime + CollapseAfter; }
+        }
+
+        /// <summary>What the objective line says: the crew being waited for, the story's step, or where the load goes.</summary>
+        private void ObjectiveText(NetSession net, out string main, out string way, out string note)
+        {
+            main = ""; way = ""; note = "";
+            StoryDirector story = StoryDirector.Instance;
+            if (net != null && net.CrewHold)
+            {
+                main = $"WAITING FOR THE CREW  {net.Present}/{net.ExpectedCrew}";
+                if (net.Hosting && net.Present < 2 && net.JoinAddress.Length > 0) note = $"JOIN AT  {net.JoinAddress}";
+                return;
+            }
+            if (story != null && story.Objective.Length > 0 && (Time.time < story.ObjectiveUntil || story.Goal >= 0))
+            {
+                main = story.Objective.ToUpperInvariant();
+                if (story.Goal >= 0)
+                {
+                    Vector3 here = Game.Here(), there = Game.SiteAt(story.Goal);
+                    float dx = there.x - here.x, dz = there.z - here.z;
+                    if (dx * dx + dz * dz > 40f * 40f) way = "· " + DeliveryGame.Way(here, there);
+                }
+                return;
+            }
+            int to = Game.To;
+            if (to >= 0)
+            {
+                main = $"DELIVER TO {Game.SiteName(to)}";
+                way = "· " + Game.WayTo(to);
+            }
         }
 
         /// <summary>Slide the strip to the heading, and set a mark on it for every yard that has been found.</summary>
@@ -350,38 +384,41 @@ namespace Breaker.Vehicle
             for (int k = 0; k < _marks.Count; k++)
             {
                 float off = Mathf.DeltaAngle(heading, _markAt[k]);
-                bool seen = Mathf.Abs(off) < TapeArc * 0.5f + 6f;
                 VisualElement e = _marks[k];
+                bool seen = Mathf.Abs(off) < TapeArc * 0.5f - (e is Label ? 22f : 1f) / perDegree;     // a wind whole or not at all: never cut by the end of the strip
                 e.style.display = seen ? DisplayStyle.Flex : DisplayStyle.None;
                 if (seen) e.style.left = mid + off * perDegree - (e is Label ? 20f : 1f);
             }
             int sites = Game.SiteCount, to = Game.To, goal = StoryDirector.Instance != null ? StoryDirector.Instance.Goal : -1;
             while (_pips.Count < sites)
             {
-                VisualElement pip = Abs(new VisualElement(), 26f, 7f, 7f, UiTheme.Ink);
+                var pip = new Marker();
                 _pips.Add(pip);
                 _tape.Add(pip);
             }
             Vector3 here = Game.Here();
+            float edge = TapeArc * 0.5f - 12f / perDegree;         // the place being gone to waits 12 px in from the end
             for (int i = 0; i < _pips.Count; i++)
             {
-                VisualElement pip = _pips[i];
+                Marker pip = _pips[i];
                 Vector3 at = Game.SiteAt(i);
                 float dx = at.x - here.x, dz = at.z - here.z;
                 bool show = i < sites && Game.Known(i) && dx * dx + dz * dz > 20f * 20f;
                 float off = show ? Mathf.DeltaAngle(heading, Mathf.Atan2(dx, dz) * Mathf.Rad2Deg) : 0f;
-                bool target = i == to, story = i == goal;
-                // The yard the load is for never leaves the strip: off to one side, it waits at that end.
-                if (target || story) off = Mathf.Clamp(off, -TapeArc * 0.5f + 2f, TapeArc * 0.5f - 2f);
+                bool target = i == to || i == goal;
+                if (target) off = Mathf.Clamp(off, -edge, edge);
                 show &= Mathf.Abs(off) < TapeArc * 0.5f;
                 pip.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
                 if (!show) continue;
-                float size = story ? 11f : target ? 9f : 6f;
+                bool fuel = Game.SiteHasFuel(i);
+                float size = target ? 18f : 13f;
+                int shape = target ? 0 : fuel ? 2 : 1;
+                Color ink = target ? UiTheme.Amber : fuel ? UiTheme.AmberLight : UiTheme.Paper;
+                if (pip.Shape != shape || pip.Ink != ink) { pip.Shape = shape; pip.Ink = ink; pip.MarkDirtyRepaint(); }
                 pip.style.width = size; pip.style.height = size;
-                pip.style.top = story ? 22f : target ? 24f : 26f;
-                pip.style.rotate = new Rotate(story ? 45f : 0f);          // the story's place is a diamond, a yard a square
+                pip.style.top = target ? 9f : 12f;
                 pip.style.left = mid + off * perDegree - size * 0.5f;
-                pip.style.backgroundColor = target || story ? UiTheme.Accent : Game.SiteHasFuel(i) ? UiTheme.Warn : UiTheme.Dim;
+                if (target) pip.BringToFront();
             }
         }
 
@@ -399,48 +436,48 @@ namespace Breaker.Vehicle
             bool hidden = !Game.enabled || (net != null && net.MenuOpen) || !_hud.enabled || DayResults.Open;
             _layer.style.display = hidden ? DisplayStyle.None : DisplayStyle.Flex;
             if (hidden) return;
+            float dt = Time.unscaledDeltaTime, now = Time.unscaledTime;
+            bool phone = Phone.Instance != null && Phone.Instance.Out;
+            bool inTruck = Game.Truck != null;
 
-            // The words change slowly; only the bars and the marks move every frame.
-            _slow -= Time.unscaledDeltaTime;
-            if (_slow <= 0f) { _slow = 0.2f; Words(); }
+            // The words change slowly; only the strip and the marks move every frame.
+            _slow -= dt;
+            if (_slow <= 0f) { _slow = 0.2f; if (inTruck) Words(); }
             Offers();
             Turn();
             bool working = Game.Handling > 0f;
             _progress.style.display = working ? DisplayStyle.Flex : DisplayStyle.None;
             if (working) _progressFill.style.width = Length.Percent(Game.Handling * 100f);
 
-            bool waiting = net != null && net.CrewHold;
-            StoryDirector story = StoryDirector.Instance;
-            bool bright = story != null && Time.time < story.ObjectiveUntil;
-            bool told = !waiting && story != null && story.Objective.Length > 0 && (bright || story.Goal >= 0);
-            _crew.style.display = waiting || told ? DisplayStyle.Flex : DisplayStyle.None;
-            if (told)
+            _kCompass = UiKit.Fade(_kCompass, !phone, dt);
+            UiKit.Show(_compass, _kCompass, new Vector2(0f, -8f));
+            // A narrow window (4:3): the panel would run into the compass and the objective, so it goes under them.
+            float width = root.resolvedStyle.width;
+            _panel.style.top = !float.IsNaN(width) && width < NarrowWidth ? 150f : 54f;
+            _kPanel = UiKit.Fade(_kPanel, inTruck && !phone, dt);
+            UiKit.Show(_panel, _kPanel, new Vector2(8f, 0f));
+            _details.style.display = now < _expandUntil || working ? DisplayStyle.Flex : DisplayStyle.None;
+            if (phone) _offersBox.style.display = DisplayStyle.None;
+
+            ObjectiveText(net, out string main, out string way, out string note);
+            if (main != _objShown)
             {
-                // The story's line stays while the step lasts, with the way to its place; new, it stands out for a moment.
-                string line = story.Objective;
-                if (story.Goal >= 0)
-                {
-                    Vector3 here = Game.Here(), there = Game.SiteAt(story.Goal);
-                    float dx = there.x - here.x, dz = there.z - here.z;
-                    if (dx * dx + dz * dz > 40f * 40f) line += "  ·  " + DeliveryGame.Way(here, there);
-                }
-                if (_crew.text != line) _crew.text = line;
-                _crew.style.color = bright ? UiTheme.Accent : UiTheme.Ink;
-                _crew.style.fontSize = bright ? 14f : 12f;
+                if (main.Length > 0) _flash = 0f;            // a new objective: two amber flashes
+                _objShown = main;
+                _objMain.text = UiKit.Clip(main, 48);
             }
-            else { _crew.style.color = UiTheme.Ink; _crew.style.fontSize = 12f; }
-            if (waiting)
-            {
-                string line = $"WAITING FOR THE CREW  {net.Present}/{net.ExpectedCrew}";
-                if (net.Hosting && net.Present < 2 && net.JoinAddress.Length > 0) line += $"\nJOIN AT  {net.JoinAddress}";
-                if (_crew.text != line) _crew.text = line;
-            }
-            _spoken.style.display = Subtitle.Showing ? DisplayStyle.Flex : DisplayStyle.None;
-            if (Subtitle.Showing && _spoken.text != Subtitle.Text) _spoken.text = Subtitle.Text;
+            if (_objWay.text != way) _objWay.text = way;
+            if (_objNote.text != note) { _objNote.text = note; _objNote.style.display = note.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None; }
+            _objWay.style.display = way.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            _flash += dt;
+            bool lit = (_flash < 0.3f) || (_flash >= 0.6f && _flash < 0.9f);
+            _objMain.style.color = lit ? UiTheme.Amber : UiTheme.Paper;
+            _kObjective = UiKit.Fade(_kObjective, main.Length > 0, dt);
+            UiKit.Show(_objective, _kObjective, new Vector2(0f, -8f));
 
             if (_camera == null) _camera = Camera.main;
             NetVehicle mine = CrewKeys.Mine;
-            bool tagged = mine != null && _camera != null && Time.time < CrewKeys.TagUntil && Game.Truck != mine.Vehicle;
+            bool tagged = mine != null && _camera != null && Time.time < CrewKeys.TagUntil && Game.Truck != mine.Vehicle && !phone;
             if (tagged)
             {
                 Vector3 over = mine.transform.position + Vector3.up * 3.7f;
@@ -450,15 +487,12 @@ namespace Breaker.Vehicle
                     Vector2 at = RuntimePanelUtils.CameraTransformWorldToPanel(root.panel, over, _camera);
                     string words = (CrewKeys.Scout ? "YOUR SCOUT  ·  " : "YOUR TRUCK  ·  ") + mine.DisplayName.ToUpperInvariant();
                     if (_tag.text != words) _tag.text = words;
-                    _tag.style.left = at.x - 70f;
+                    float tw = _tag.resolvedStyle.width;
+                    _tag.style.left = at.x - (float.IsNaN(tw) ? 90f : tw * 0.5f);
                     _tag.style.top = at.y;
                 }
             }
             _tag.style.display = tagged ? DisplayStyle.Flex : DisplayStyle.None;
-
-            bool news = Time.time < Game.NoteUntil && !string.IsNullOrEmpty(Game.Note);
-            _toastBox.style.display = news ? DisplayStyle.Flex : DisplayStyle.None;
-            if (news && _toast.text != Game.Note) _toast.text = Game.Note;
         }
 
         private void OnDisable()

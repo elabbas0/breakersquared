@@ -39,18 +39,18 @@ namespace Breaker.Vehicle
         private struct Mark { public InteractionPoint Point; public Vector2 Pos; public float Alpha; public bool Usable; }
 
         private UIDocument _doc;
-        private VisualElement _root, _overlay, _tag, _tagBar, _actions, _cluster, _chips, _ctis, _ctisRows, _net, _netBody;
+        private VisualElement _root, _overlay, _tag, _tagBar, _actions, _cluster, _ctis, _ctisRows, _net, _netBody, _clockBox, _hint;
         private bool _hintSeated;
-        private float _hintUntil;
-        private Label _tagTitle, _tagState, _speed, _speedUnit, _gear, _mode, _clock, _hint, _ctisTitle, _netStatus;
+        private float _hintUntil, _hintK;
+        private string _hintShown = "";
+        private Label _tagTitle, _tagState, _gear, _mode, _clock, _ctisTitle, _netStatus;
         private TextField _address;
-        private readonly List<Label> _chipLabels = new List<Label>();
         private readonly List<(VisualElement fill, Label text)> _ctisBars = new List<(VisualElement, Label)>();
         private readonly List<Mark> _marks = new List<Mark>(48);
         private VehicleInteractions[] _vehicles = new VehicleInteractions[0];
         private InteractionPoint _focus, _shownFocus, _pressed;
         private Vector2 _focusPos, _pointer;
-        private float _focusT, _spin, _pressTime, _rpm01, _redline01, _clusterT, _rescan;
+        private float _focusT, _spin, _pressTime, _clusterT, _rescan;
         private bool _holding, _netBuiltOnline, _netBuiltLink;
         private string _lastActionsKey = "";
 
@@ -73,19 +73,37 @@ namespace Breaker.Vehicle
             BuildCtis();
             BuildNet();
 
-            _clock = Text("", 26f, UiTheme.Ink, true);
-            Place(_clock, null, 18f, null, null);
-            _clock.style.left = 0f; _clock.style.right = 0f;
-            _clock.style.unityTextAlign = TextAnchor.UpperCenter;
-            _clock.style.letterSpacing = 4f;
-            _root.Add(_clock);
+            // The clock, when the time is being changed: left of the compass strip (zone A starts at x 680).
+            _clock = UiKit.Text("", 22f, UiTheme.Paper, UiKit.Face.MonoMedium);
+            _clock.style.backgroundColor = UiTheme.Plate;
+            _clock.style.height = 36f;
+            _clock.style.paddingLeft = 12f; _clock.style.paddingRight = 12f;
+            _clock.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _clockBox = new VisualElement { pickingMode = PickingMode.Ignore };
+            Place(_clockBox, 0f, 54f, 0f, null);
+            _clockBox.style.flexDirection = FlexDirection.Row;
+            _clockBox.style.justifyContent = Justify.Center;
+            var clockSlot = new VisualElement { pickingMode = PickingMode.Ignore };
+            clockSlot.style.width = 560f + 2f * 140f;
+            clockSlot.style.flexDirection = FlexDirection.Row;
+            clockSlot.Add(_clock);
+            _clockBox.Add(clockSlot);
+            _root.Add(_clockBox);
 
-            _hint = Text("", 12f, UiTheme.Dim, true);
-            Place(_hint, null, null, null, 22f);
-            _hint.style.left = 0f; _hint.style.right = 0f;
-            _hint.style.unityTextAlign = TextAnchor.LowerCenter;
-            _hint.style.letterSpacing = 1.5f;
+            // The keys, for a few seconds after getting in or out: key caps along the bottom, under the subtitles.
+            _hint = new VisualElement { pickingMode = PickingMode.Ignore };
+            Place(_hint, 0f, null, 0f, 54f);
+            _hint.style.flexDirection = FlexDirection.Row;
+            _hint.style.justifyContent = Justify.Center;
             _root.Add(_hint);
+        }
+
+        private void Awake()
+        {
+            // The parts of the screen that only listen (news, saving, speech) live beside the HUD, on its document.
+            if (GetComponent<Toasts>() == null) gameObject.AddComponent<Toasts>();
+            if (GetComponent<SaveIndicator>() == null) gameObject.AddComponent<SaveIndicator>();
+            if (GetComponent<SubtitleView>() == null) gameObject.AddComponent<SubtitleView>();
         }
 
         // ------------------------------------------------------------------------------------------- building blocks
@@ -105,44 +123,25 @@ namespace Breaker.Vehicle
             if (bottom.HasValue) e.style.bottom = bottom.Value;
         }
 
-        private static Label Text(string text, float size, Color color, bool bold)
-        {
-            var l = new Label(text) { pickingMode = PickingMode.Ignore };
-            l.style.fontSize = UiTheme.Size(size);
-            l.style.color = color;
-            l.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
-            l.style.marginLeft = 0f; l.style.marginRight = 0f; l.style.marginTop = 0f; l.style.marginBottom = 0f;
-            l.style.paddingLeft = 0f; l.style.paddingRight = 0f; l.style.paddingTop = 0f; l.style.paddingBottom = 0f;
-            return l;
-        }
+        // Text in the system's faces: bold is Barlow Condensed 700, plain 500 (UiKit).
+        private static Label Text(string text, float size, Color color, bool bold) =>
+            UiKit.Text(text, size, color, bold ? UiKit.Face.CondBold : UiKit.Face.Cond);
 
-        private static VisualElement Panel(float pad)
-        {
-            var p = new VisualElement { pickingMode = PickingMode.Ignore };
-            p.style.backgroundColor = UiTheme.Panel;
-            p.style.paddingLeft = pad; p.style.paddingRight = pad; p.style.paddingTop = pad * 0.7f; p.style.paddingBottom = pad * 0.7f;
-            return p;
-        }
+        private static VisualElement Panel(float pad) => UiKit.Plate(pad + 2f, pad);
 
-        /// <summary>A key cap and what it does: white square, black letter, then the word.</summary>
+        /// <summary>A key cap and what it does (the cap outlined, the word beside it), and the keyboard key for the same thing.</summary>
         private static VisualElement Action(string key, string word, string alsoKey)
         {
-            var row = new VisualElement { pickingMode = PickingMode.Ignore };
-            row.style.flexDirection = FlexDirection.Row;
-            row.style.alignItems = Align.Center;
-            row.style.marginTop = 5f;
-            Label cap = Text(key, 11f, new Color(0.02f, 0.02f, 0.03f), true);
-            cap.style.backgroundColor = UiTheme.Ink;
-            cap.style.paddingLeft = 6f; cap.style.paddingRight = 6f; cap.style.paddingTop = 2f; cap.style.paddingBottom = 2f;
-            cap.style.marginRight = 8f;
+            VisualElement row = UiKit.Row();
+            row.style.marginTop = 8f;
+            Label cap = UiKit.KeyCap(key, UiTheme.Paper);
+            cap.style.marginRight = 10f;
             row.Add(cap);
-            Label w = Text(word, 13f, UiTheme.Ink, true);
-            w.style.letterSpacing = 1.5f;
-            row.Add(w);
+            row.Add(UiKit.Text(word, 22f, UiTheme.Paper, UiKit.Face.CondSemi, 0.03f));
             if (!string.IsNullOrEmpty(alsoKey))
             {
-                Label k = Text("[" + alsoKey + "]", 11f, UiTheme.Dim, false);
-                k.style.marginLeft = 10f;
+                Label k = UiKit.Caps(alsoKey, UiTheme.Muted);
+                k.style.marginLeft = 12f;
                 row.Add(k);
             }
             return row;
@@ -152,19 +151,17 @@ namespace Breaker.Vehicle
         {
             _tag = new VisualElement { pickingMode = PickingMode.Ignore };
             _tag.style.position = Position.Absolute;
-            _tag.style.flexDirection = FlexDirection.Row;
+            _tag.style.flexDirection = FlexDirection.Column;
             _tag.style.opacity = 0f;
             _tag.style.transformOrigin = new TransformOrigin(Length.Percent(0f), Length.Percent(100f));
             _tagBar = new VisualElement { pickingMode = PickingMode.Ignore };
-            _tagBar.style.width = 5f;
+            _tagBar.style.height = 3f;
             _tagBar.style.backgroundColor = UiTheme.Accent;
             _tag.Add(_tagBar);
-            VisualElement body = Panel(14f);
-            body.style.minWidth = 190f;
-            _tagTitle = Text("", 17f, UiTheme.Ink, true);
-            _tagTitle.style.letterSpacing = 2.5f;
-            _tagState = Text("", 12f, UiTheme.Accent, true);
-            _tagState.style.letterSpacing = 2f;
+            VisualElement body = UiKit.Plate(18f, 12f);
+            body.style.minWidth = 220f;
+            _tagTitle = UiKit.Text("", 26f, UiTheme.Paper, UiKit.Face.CondBold, 0.03f);
+            _tagState = UiKit.Caps("", UiTheme.Accent);
             _tagState.style.marginTop = 2f;
             _actions = new VisualElement { pickingMode = PickingMode.Ignore };
             body.Add(_tagTitle);
@@ -174,74 +171,43 @@ namespace Breaker.Vehicle
             _root.Add(_tag);
         }
 
+        /// <summary>
+        /// The optional gear readout (Settings › Accessibility): the dashboard is the speed, rpm and warning display,
+        /// so the screen never shows speed. Bottom right, above the save indicator.
+        /// </summary>
         private void BuildCluster()
         {
-            _cluster = new VisualElement { pickingMode = PickingMode.Ignore };
-            Place(_cluster, null, null, 44f, 40f);
-            _cluster.style.alignItems = Align.FlexEnd;
+            _cluster = UiKit.Plate(16f, 8f);
+            Place(_cluster, null, null, 96f, 166f);
+            _cluster.style.flexDirection = FlexDirection.Row;
+            _cluster.style.alignItems = Align.Center;
             _cluster.style.opacity = 0f;
-
-            var top = new VisualElement { pickingMode = PickingMode.Ignore };
-            top.style.flexDirection = FlexDirection.Row;
-            top.style.alignItems = Align.FlexEnd;
-            _gear = Text("N", 44f, new Color(0.02f, 0.02f, 0.03f), true);
-            _gear.style.backgroundColor = UiTheme.Ink;
-            _gear.style.paddingLeft = 14f; _gear.style.paddingRight = 14f;
-            _gear.style.marginRight = 16f;
+            _cluster.Add(UiKit.Caps("GEAR", UiTheme.Muted));
+            _gear = UiKit.Text("N", 36f, UiTheme.Paper, UiKit.Face.MonoMedium);
+            _gear.style.marginLeft = 12f; _gear.style.marginRight = 14f;
+            _gear.style.minWidth = 52f;
             _gear.style.unityTextAlign = TextAnchor.MiddleCenter;
-            _gear.style.minWidth = 64f;
-            top.Add(_gear);
-            _speed = Text("0", 84f, UiTheme.Ink, true);
-            _speed.style.unityTextAlign = TextAnchor.LowerRight;
-            _speed.style.minWidth = 150f;
-            top.Add(_speed);
-            _speedUnit = Text(UiStrings.Get("hud.kmh"), 13f, UiTheme.Dim, true);
-            _speedUnit.style.marginLeft = 8f; _speedUnit.style.marginBottom = 16f;
-            _speedUnit.style.letterSpacing = 2f;
-            top.Add(_speedUnit);
-            _cluster.Add(top);
-
-            _mode = Text("", 12f, UiTheme.Accent, true);
-            _mode.style.letterSpacing = 3f;
-            _mode.style.marginTop = 26f;          // room for the rev band, painted on the overlay
+            _cluster.Add(_gear);
+            _mode = UiKit.Caps("", UiTheme.Accent);
             _cluster.Add(_mode);
-
-            _chips = new VisualElement { pickingMode = PickingMode.Ignore };
-            _chips.style.flexDirection = FlexDirection.Row;
-            _chips.style.marginTop = 8f;
-            foreach (string key in new[] { "chip.ign", "chip.park", "chip.low", "chip.diff", "chip.lights", "chip.beam", "chip.hazard", "chip.wipers", "chip.air" })
-            {
-                Label c = Text(UiStrings.Get(key), 11f, UiTheme.Dim, true);
-                c.style.letterSpacing = 1.5f;
-                c.style.paddingLeft = 7f; c.style.paddingRight = 7f; c.style.paddingTop = 3f; c.style.paddingBottom = 3f;
-                c.style.marginLeft = 4f;
-                c.style.backgroundColor = UiTheme.PanelSoft;
-                _chipLabels.Add(c);
-                _chips.Add(c);
-            }
-            _cluster.Add(_chips);
             _root.Add(_cluster);
         }
 
         private void BuildCtis()
         {
+            // Above the vitals (zone E) on the left.
             _ctis = new VisualElement { pickingMode = PickingMode.Ignore };
-            Place(_ctis, 44f, null, null, 60f);
-            _ctis.style.flexDirection = FlexDirection.Row;
+            Place(_ctis, 96f, null, null, 270f);
             _ctis.style.opacity = 0f;
-            var bar = new VisualElement { pickingMode = PickingMode.Ignore };
-            bar.style.width = 5f;
-            bar.style.backgroundColor = UiTheme.Accent;
-            _ctis.Add(bar);
-            VisualElement body = Panel(14f);
-            _ctisTitle = Text("", 14f, UiTheme.Ink, true);
-            _ctisTitle.style.letterSpacing = 2f;
+            VisualElement body = UiKit.Plate(18f, 14f);
+            body.style.borderTopWidth = 3f; body.style.borderTopColor = UiTheme.Accent;
+            _ctisTitle = UiKit.Caps("", UiTheme.Paper);
             body.Add(_ctisTitle);
             _ctisRows = new VisualElement { pickingMode = PickingMode.Ignore };
             _ctisRows.style.flexDirection = FlexDirection.Row;
             _ctisRows.style.flexWrap = Wrap.Wrap;
-            _ctisRows.style.width = 268f;
-            _ctisRows.style.marginTop = 6f;
+            _ctisRows.style.width = 300f;
+            _ctisRows.style.marginTop = 4f;
             body.Add(_ctisRows);
             _ctis.Add(body);
             _root.Add(_ctis);
@@ -250,43 +216,38 @@ namespace Breaker.Vehicle
         private Button Btn(string key, System.Action onClick)
         {
             var b = new Button(onClick) { text = UiStrings.Get(key) };
-            b.style.fontSize = UiTheme.Size(13f);
-            b.style.unityFontStyleAndWeight = FontStyle.Bold;
-            b.style.letterSpacing = 1.5f;
-            b.style.color = new Color(0.02f, 0.02f, 0.03f);
-            b.style.backgroundColor = UiTheme.Ink;
-            b.style.borderTopLeftRadius = 0f; b.style.borderTopRightRadius = 0f; b.style.borderBottomLeftRadius = 0f; b.style.borderBottomRightRadius = 0f;
-            b.style.borderLeftWidth = 0f; b.style.borderRightWidth = 0f; b.style.borderTopWidth = 0f; b.style.borderBottomWidth = 0f;
-            b.style.marginLeft = 0f; b.style.marginRight = 0f; b.style.marginTop = 8f; b.style.marginBottom = 0f;
-            b.style.paddingTop = 7f; b.style.paddingBottom = 7f;
+            UiKit.Use(b, UiKit.Face.CondSemi);
+            b.style.fontSize = UiTheme.Size(22f);
+            b.style.letterSpacing = 0.9f;
+            b.style.color = UiTheme.Paper;
+            b.style.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            UiKit.Border(b, 2f, UiTheme.Line);
+            b.style.marginLeft = 0f; b.style.marginRight = 0f; b.style.marginTop = 10f; b.style.marginBottom = 0f;
+            b.style.height = 48f;
+            b.RegisterCallback<PointerEnterEvent>(_ => { UiKit.Border(b, 2f, UiTheme.Amber); b.style.color = UiTheme.Amber; });
+            b.RegisterCallback<PointerLeaveEvent>(_ => { UiKit.Border(b, 2f, UiTheme.Line); b.style.color = UiTheme.Paper; });
             return b;
         }
 
         private void BuildNet()
         {
             _net = new VisualElement();
-            Place(_net, 44f, 44f, null, null);
-            _net.style.flexDirection = FlexDirection.Row;
+            Place(_net, 96f, 54f, null, null);
             _net.style.display = DisplayStyle.None;
-            var bar = new VisualElement();
-            bar.style.width = 5f;
-            bar.style.backgroundColor = UiTheme.Accent;
-            _net.Add(bar);
-            VisualElement body = Panel(18f);
+            VisualElement body = UiKit.Plate(24f, 20f);
+            body.style.backgroundColor = new Color(UiTheme.Menu.r, UiTheme.Menu.g, UiTheme.Menu.b, 0.94f);
+            body.style.borderTopWidth = 3f; body.style.borderTopColor = UiTheme.Accent;
             body.pickingMode = PickingMode.Position;
-            body.style.width = 340f;
-            Label title = Text(UiStrings.Get("net.title"), 20f, UiTheme.Ink, true);
-            title.style.letterSpacing = 3f;
-            body.Add(title);
-            _netStatus = Text("", 12f, UiTheme.Accent, true);
-            _netStatus.style.letterSpacing = 1.5f;
+            body.style.width = 420f;
+            body.Add(UiKit.Text(UiStrings.Get("net.title"), 40f, UiTheme.Paper, UiKit.Face.CondBold));
+            _netStatus = UiKit.Text("", 20f, UiTheme.Soft, UiKit.Face.Body);
             _netStatus.style.whiteSpace = WhiteSpace.Normal;
-            _netStatus.style.marginTop = 4f;
+            _netStatus.style.marginTop = 6f;
             body.Add(_netStatus);
             _netBody = new VisualElement();
             body.Add(_netBody);
-            Label close = Text(UiStrings.Get("net.close"), 11f, UiTheme.Dim, true);
-            close.style.marginTop = 12f;
+            Label close = UiKit.Caps(UiStrings.Get("net.close"), UiTheme.Muted);
+            close.style.marginTop = 14f;
             body.Add(close);
             _net.Add(body);
             _root.Add(_net);
@@ -301,11 +262,11 @@ namespace Breaker.Vehicle
                 if (s.SteamBuilt)
                 {
                     _netBody.Add(Btn("net.host_steam", s.HostSteam));
-                    Label j = Text(UiStrings.Get("net.steam_join"), 11f, UiTheme.Dim, false);
+                    Label j = UiKit.Text(UiStrings.Get("net.steam_join"), 18f, UiTheme.Muted, UiKit.Face.Body);
                     j.style.whiteSpace = WhiteSpace.Normal; j.style.marginTop = 6f;
                     _netBody.Add(j);
                 }
-                else _netBody.Add(Text(UiStrings.Get("net.no_steam"), 11f, UiTheme.Dim, false));
+                else _netBody.Add(UiKit.Text(UiStrings.Get("net.no_steam"), 18f, UiTheme.Muted, UiKit.Face.Body));
                 _netBody.Add(Btn("net.host_direct", s.HostDirect));
                 var row = new VisualElement();
                 row.style.flexDirection = FlexDirection.Row;
@@ -348,7 +309,7 @@ namespace Breaker.Vehicle
 
             bool menu = net != null && net.MenuOpen;
             bool alt = kb != null && Controls.Point.Down;
-            Player.FreeCursor = alt || menu;
+            Player.FreeCursor = alt || menu || PlayerCondition.Choosing;
             bool free = UnityEngine.Cursor.lockState != CursorLockMode.Locked;
             float w = _root.resolvedStyle.width, h = _root.resolvedStyle.height;
             if (float.IsNaN(w) || w < 10f) return;
@@ -372,9 +333,23 @@ namespace Breaker.Vehicle
             }
             // The keys are named for a few seconds when you get in or out, then the screen is left alone.
             if (Player.Seated != _hintSeated || _hintUntil == 0f) { _hintSeated = Player.Seated; _hintUntil = Time.unscaledTime + 9f; }
-            _hint.text = menu || Player.Orbit || Time.unscaledTime > _hintUntil ? "" : (Player.Seated
-                ? $"{Controls.Use.Key}  GET OUT      {Controls.Point.Key}  POINT      " + (BreakerBuild.Dev ? "TAB  LOOK FROM OUTSIDE" : "ESC  MENU")
-                : $"{Controls.Use.Key}  GET IN      {Controls.Point.Key}  POINT      {Controls.Read.Key}  READ");
+            bool hint = !menu && !Player.Orbit && Time.unscaledTime <= _hintUntil;
+            _hintK = UiKit.Fade(_hintK, hint, dt);
+            UiKit.Show(_hint, _hintK, new Vector2(0f, 8f));
+            string hintKey = Player.Seated + Controls.Use.Key + Controls.Point.Key + Controls.Read.Key;
+            if (hint && hintKey != _hintShown)
+            {
+                _hintShown = hintKey;
+                _hint.Clear();
+                var plate = UiKit.Plate(14f, 6f);
+                plate.style.flexDirection = FlexDirection.Row;
+                plate.style.alignItems = Align.Center;
+                plate.Add(UiKit.Hint(Player.Seated ? "GET OUT" : "GET IN", UiTheme.Paper, Controls.Use.Key));
+                plate.Add(UiKit.Hint("POINT", UiTheme.Paper, Controls.Point.Key));
+                if (Player.Seated) plate.Add(BreakerBuild.Dev ? UiKit.Hint("LOOK FROM OUTSIDE", UiTheme.Paper, "Tab") : UiKit.Hint("MENU", UiTheme.Paper, "Esc"));
+                else plate.Add(UiKit.Hint("READ", UiTheme.Paper, Controls.Read.Key));
+                _hint.Add(plate);
+            }
             if (!UiTheme.ReducedMotion) _spin += dt * 70f;
             _overlay.MarkDirtyRepaint();
         }
@@ -487,40 +462,21 @@ namespace Breaker.Vehicle
         {
             NetVehicle nv = Player.Current;
             VehicleController vc = nv != null ? nv.Vehicle : null;
-            bool show = vc != null && vc.Sim != null && !(NetSession.Instance != null && NetSession.Instance.MenuOpen);
-            _clusterT = Mathf.MoveTowards(_clusterT, show ? 1f : 0f, dt * 4f);
+            bool show = UiTheme.ScreenGear && vc != null && vc.Sim != null && Player.Driving && !(NetSession.Instance != null && NetSession.Instance.MenuOpen);
+            _clusterT = UiKit.Fade(_clusterT, show, dt);
             _cluster.style.opacity = _clusterT;
+            _cluster.style.display = _clusterT > 0f ? DisplayStyle.Flex : DisplayStyle.None;
             if (!show) return;
 
             VehicleSim sim = vc.Sim;
             TransmissionSim tr = sim.Transmission;
             HaulerDriverInput drv = nv.Driver;
             bool auto = drv != null && drv.Mode == DrivingMode.Automatic;
-            _speed.text = Mathf.RoundToInt(Mathf.Abs(vc.ForwardSpeed) * 3.6f).ToString();
             _gear.text = !auto ? (tr.Shifting ? "·" : tr.GearLabel) : drv.Selector < 0 ? "R" : drv.Selector == 0 ? "N" : tr.Gear > 0 ? "D" + tr.Gear : "D";
-            _mode.text = drv == null ? "" : UiStrings.Get(drv.Mode == DrivingMode.Automatic ? "mode.auto" : drv.Mode == DrivingMode.Assisted ? "mode.assisted" : "mode.manual");
-            float limit = Mathf.Max(500f, sim.Engine.P.LimiterRpm);
-            _rpm01 = Mathf.Clamp01(sim.EngineRpm / (limit * 1.08f));
-            _redline01 = limit / (limit * 1.08f);
-
-            VehicleElectrics el = nv.Electrics;
-            VehicleCabin cab = nv.Cabin;
-            Chip(0, vc.Ignition, sim.Engine.Running ? UiTheme.Ink : UiTheme.Warn);
-            Chip(1, cab != null && cab.ParkBrakeApplied, UiTheme.Alert);
-            Chip(2, vc.Transfer == TransferMode.FourLow, UiTheme.Accent);
-            Chip(3, vc.DiffLock, UiTheme.Warn);
-            Chip(4, el != null && el.Lights != LightSwitch.Off, UiTheme.Ink);
-            Chip(5, el != null && el.HighBeam && el.Lights == LightSwitch.Low, UiTheme.Accent);
-            Chip(6, el != null && (el.Hazard || el.Turn != 0) && el.FlasherOn, UiTheme.Warn);
-            Chip(7, cab != null && cab.Wipers, UiTheme.Ink);
-            Chip(8, cab != null && cab.Air != null && cab.Air.LowPressure, UiTheme.Alert);
-        }
-
-        private void Chip(int i, bool on, Color lit)
-        {
-            Label c = _chipLabels[i];
-            c.style.color = on ? new Color(0.02f, 0.02f, 0.03f) : UiTheme.Dim;
-            c.style.backgroundColor = on ? lit : UiTheme.PanelSoft;
+            string mode = drv == null ? "" : UiStrings.Get(drv.Mode == DrivingMode.Automatic ? "mode.auto" : drv.Mode == DrivingMode.Assisted ? "mode.assisted" : "mode.manual");
+            if (vc.Transfer == TransferMode.FourLow) mode += "  ·  LOW";
+            if (vc.DiffLock) mode += "  ·  DIFF";
+            _mode.text = mode;
         }
 
         private void UpdateCtis()
@@ -530,17 +486,15 @@ namespace Breaker.Vehicle
             if (sys == null || !ctis.Showing) { _ctis.style.opacity = 0f; return; }
             _ctis.style.opacity = ctis.ShowFade;
             string mode = UiStrings.Get(sys.Mode == CtisMode.Road ? "ctis.road" : sys.Mode == CtisMode.Dirt ? "ctis.dirt" : sys.Mode == CtisMode.Mud ? "ctis.mud" : "ctis.sand");
-            _ctisTitle.text = $"{UiStrings.Get("ctis.title")}   {mode}   {sys.Target:0.0} {UiStrings.Get("ctis.bar")}";
+            _ctisTitle.text = $"{UiStrings.Get("ctis.title")}  ·  {mode}  ·  {sys.Target:0.0} {UiStrings.Get("ctis.bar")}";
             while (_ctisBars.Count < sys.WheelCount)
             {
                 var cell = new VisualElement { pickingMode = PickingMode.Ignore };
-                cell.style.width = 124f; cell.style.marginRight = 10f; cell.style.marginTop = 6f;
-                Label t = Text("", 12f, UiTheme.Ink, true);
-                var track = new VisualElement { pickingMode = PickingMode.Ignore };
-                track.style.height = 5f; track.style.marginTop = 3f;
-                track.style.backgroundColor = new Color(1f, 1f, 1f, 0.18f);
-                var fill = new VisualElement { pickingMode = PickingMode.Ignore };
-                fill.style.height = 5f;
+                cell.style.width = 140f; cell.style.marginRight = 10f; cell.style.marginTop = 8f;
+                Label t = UiKit.Text("", 18f, UiTheme.Paper, UiKit.Face.Mono);
+                var track = UiKit.Box(-1f, 8f, UiTheme.Line);
+                track.style.marginTop = 3f;
+                var fill = UiKit.Box(-1f, 8f);
                 track.Add(fill);
                 cell.Add(t);
                 cell.Add(track);
@@ -590,13 +544,22 @@ namespace Breaker.Vehicle
             float w = _overlay.contentRect.width, h = _overlay.contentRect.height;
             if (w < 10f || Player == null) return;
 
-            // where you are pointing, when the pointer is locked to the middle
-            if (UnityEngine.Cursor.lockState == CursorLockMode.Locked && !Player.Orbit)
+            // The focus dot (H9): 6 px at the middle with a 1 px dark halo; a 28 px ring round it while it is on
+            // something. Not while the phone is up: the hands are full.
+            bool phoneUp = Phone.Instance != null && Phone.Instance.Out;
+            if (UnityEngine.Cursor.lockState == CursorLockMode.Locked && !Player.Orbit && !phoneUp)
             {
-                g.fillColor = new Color(1f, 1f, 1f, _focus != null ? 0.95f : 0.5f);
-                g.BeginPath();
-                g.Arc(_pointer, _focus != null ? 2.6f : 1.8f, Angle.Degrees(0f), Angle.Degrees(360f));
-                g.Fill();
+                g.fillColor = new Color(0f, 0f, 0f, 0.5f);
+                g.BeginPath(); g.Arc(_pointer, 4f, Angle.Degrees(0f), Angle.Degrees(360f)); g.Fill();
+                g.fillColor = UiTheme.Paper;
+                g.BeginPath(); g.Arc(_pointer, 3f, Angle.Degrees(0f), Angle.Degrees(360f)); g.Fill();
+                if (_focus != null)
+                {
+                    g.strokeColor = new Color(0f, 0f, 0f, 0.5f); g.lineWidth = 4f;
+                    g.BeginPath(); g.Arc(_pointer, 13f, Angle.Degrees(0f), Angle.Degrees(360f)); g.Stroke();
+                    g.strokeColor = UiTheme.Paper; g.lineWidth = 2f;
+                    g.BeginPath(); g.Arc(_pointer, 13f, Angle.Degrees(0f), Angle.Degrees(360f)); g.Stroke();
+                }
             }
 
             foreach (Mark m in _marks)
@@ -640,25 +603,6 @@ namespace Breaker.Vehicle
                 g.BeginPath(); g.MoveTo(a0); g.LineTo(Vector2.Lerp(a0, elbow, t)); if (t >= 1f) g.LineTo(end); g.Stroke();
                 g.fillColor = acc;
                 g.BeginPath(); g.MoveTo(elbow + new Vector2(-3f, -3f)); g.LineTo(elbow + new Vector2(3f, -3f)); g.LineTo(elbow + new Vector2(3f, 3f)); g.LineTo(elbow + new Vector2(-3f, 3f)); g.ClosePath(); g.Fill();
-            }
-
-            // rev band under the speed: a thin track, a bright fill, a mark at the limit
-            if (_clusterT > 0.01f)
-            {
-                float x1 = w - 44f, x0 = x1 - 330f, y = h - 40f - _chips.resolvedStyle.height - _mode.resolvedStyle.height - 22f;
-                if (!float.IsNaN(y))
-                {
-                    Color track = UiTheme.Ink; track.a = 0.22f * _clusterT;
-                    g.strokeColor = track; g.lineWidth = 4f;
-                    g.BeginPath(); g.MoveTo(new Vector2(x0, y)); g.LineTo(new Vector2(x1, y)); g.Stroke();
-                    Color fill = _rpm01 > _redline01 * 0.96f ? UiTheme.Alert : UiTheme.Ink; fill.a = _clusterT;
-                    g.strokeColor = fill;
-                    g.BeginPath(); g.MoveTo(new Vector2(x0, y)); g.LineTo(new Vector2(Mathf.Lerp(x0, x1, _rpm01), y)); g.Stroke();
-                    Color red = UiTheme.Alert; red.a = _clusterT;
-                    g.strokeColor = red; g.lineWidth = 2f;
-                    float xr = Mathf.Lerp(x0, x1, _redline01);
-                    g.BeginPath(); g.MoveTo(new Vector2(xr, y - 7f)); g.LineTo(new Vector2(xr, y + 7f)); g.Stroke();
-                }
             }
         }
     }

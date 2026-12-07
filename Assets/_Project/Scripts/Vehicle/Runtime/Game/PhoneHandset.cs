@@ -22,10 +22,19 @@ namespace Breaker.Vehicle
         private const float Size = 1.25f;                   // a brick of a phone
         private const int Columns = 13, LineStep = 9;
 
-        private static readonly Color32 Ground = new Color32(118, 153, 92, 255), Dot = new Color32(18, 31, 15, 255), Faint = new Color32(98, 130, 78, 255);
+        private static readonly Color32 Ground = new Color32(118, 153, 92, 255), Dot = new Color32(18, 31, 15, 255), Faint = new Color32(98, 130, 78, 255), Road = new Color32(62, 88, 50, 255);
 
         private Texture2D _picture;
-        private Color32[] _dots;
+        private Color32[] _dots, _grain;
+        /// <summary>Pixels a dot of the screen is drawn in, each way. The last row and column of each are the faint gap between dots.</summary>
+        private const int Grain = 4;
+        /// <summary>The faint grid between the dots, as a share of the way from the dot to the back-lit ground.</summary>
+        private const float GapLight = 0.3f;
+        private static readonly Color32 GapGround = new Color32(134, 170, 108, 255);
+        [Tooltip("Taken out to be read, how near the eyes it is held, as a share of the chest-height distance (it stays in the same place in view). Nearer is bigger on screen: at 1 a dot of the screen is about a pixel at 1080p, too small to read.")]
+        public float ReadReach = 0.55f;
+        [Tooltip("Looking down at it while it is out, the view narrows to this share of its width (1 = not at all). It was 0.52 when the phone was held at chest height; held nearer it needs little.")]
+        public float ReadZoom = 0.85f;
         private string _shown;
         private Renderer _screen;
         private Transform _model;
@@ -332,7 +341,7 @@ namespace Breaker.Vehicle
                     {
                         string line = Phone.HomeLines[i];
                         if (i == 0 && Phone.Unread > 0) line += $" {Phone.Unread}";
-                        if (i == 3) line += Phone.Torch ? " ON" : " OFF";
+                        if (i == 4) line += Phone.Torch ? " ON" : " OFF";
                         Bar(y + i * 13, (i == Phone.Cursor ? "> " : "  ") + line, i == Phone.Cursor);
                     }
                     Foot("OPEN", "AWAY");
@@ -355,6 +364,9 @@ namespace Breaker.Vehicle
                     for (int i = from; i < lines.Count && i < from + fit; i++) Write(3, y + (i - from) * LineStep, lines[i]);
                     if (Phone.Out) Foot(from + fit < lines.Count ? "DOWN" : "", "BACK");
                     break;
+                case Phone.Page.Map:
+                    DrawMap(blink);
+                    break;
                 default:
                     Bar(y, "TODAY", true);
                     y += 12;
@@ -369,6 +381,54 @@ namespace Breaker.Vehicle
                     Foot("", "BACK");
                     break;
             }
+        }
+
+        private DeliveryGame _game;
+
+        /// <summary>
+        /// The MAP page: a bar naming where you are going and how far along the roads, the map itself
+        /// (<see cref="PhoneMap"/>, all from the scene's roads and yards), and the zoom along the bottom.
+        /// </summary>
+        private void DrawMap(bool blink)
+        {
+            if (_game == null) _game = Phone.GetComponent<DeliveryGame>();
+            int goal = -1;
+            if (_game != null)
+            {
+                goal = _game.To >= 0 ? _game.To : StoryDirector.Instance != null ? StoryDirector.Instance.Goal : -1;
+                if (goal >= _game.SiteCount) goal = -1;
+            }
+            float[] spans = Phone.MapSpans;
+            float span = spans != null && spans.Length > 0 ? spans[Mathf.Clamp(Phone.MapZoom, 0, spans.Length - 1)] : 600f;
+            float heading = _game != null ? _game.Heading() * Mathf.Deg2Rad : 0f;
+            var view = new PhoneMap.View
+            {
+                Here = _game != null ? _game.Here() : Vector3.zero,
+                Facing = new Vector3(Mathf.Sin(heading), 0f, Mathf.Cos(heading)),
+                Span = span,
+                Goal = goal,
+                GoalAt = goal >= 0 ? _game.SiteAt(goal) : Vector3.zero,
+                Blink = blink,
+            };
+            const int top = 22;
+            float metres = PhoneMap.Draw(_dots, Wide, High, new RectInt(0, top, Wide, High - 11 - top), view,
+                new PhoneMap.Inks { Ground = Ground, Road = Road, Ink = Dot }, _game);
+
+            // North, in a clear corner of its own.
+            Box(Wide - 9, top + 1, 7, 9, Ground);
+            Write(Wide - 8, top + 2, "N");
+
+            // The bar: where to, and how far.
+            string far = metres < 0f ? "" : metres >= 1000f ? $"{metres / 1000f:0.0}KM" : $"{Mathf.Max(10, Mathf.RoundToInt(metres / 10f) * 10)}M";
+            string name = goal >= 0 ? _game.SiteName(goal).ToUpperInvariant() : "MAP";
+            int room = Columns - (far.Length > 0 ? far.Length + 1 : 0);
+            if (name.Length > room) name = name.Substring(0, Mathf.Max(0, room));
+            Box(0, 12, Wide, 10, Dot);
+            Write(3, 13, name, 1, true);
+            if (far.Length > 0) Write(Wide - 3 - (far.Length * 6 - 1), 13, far, 1, true);
+
+            string zoom = span <= 0f ? "ALL" : span >= 1000f ? $"{span / 1000f:0.#}KM" : $"{Mathf.RoundToInt(span)}M";
+            Foot(zoom, "BACK");
         }
 
         // ------------------------------------------------------------------ the thing itself
@@ -448,7 +508,9 @@ namespace Breaker.Vehicle
 
             // The screen: a picture of dots, lit from behind.
             _dots = new Color32[Wide * High];
-            _picture = new Texture2D(Wide, High, TextureFormat.RGBA32, false) { name = "PhoneScreen", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            _grain = new Color32[Wide * Grain * High * Grain];
+            // Drawn large and mip-mapped: up close each dot is a sharp square, and small the dots blend steadily instead of shimmering.
+            _picture = new Texture2D(Wide * Grain, High * Grain, TextureFormat.RGBA32, true) { name = "PhoneScreen", filterMode = FilterMode.Trilinear, anisoLevel = 8, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
             Material lit = Resources.Load<Material>("Phone/PhoneScreen");
             Material screen = lit != null ? new Material(lit) { hideFlags = HideFlags.HideAndDontSave } : Plain("PhoneScreen", Color.white, 0.6f);
             screen.SetTexture("_BaseColorMap", _picture);
@@ -549,7 +611,7 @@ namespace Breaker.Vehicle
             {
                 // Standing, it is brought up to be read. Walking, nobody reads: it drops to the chest, where it is carried.
                 float carried = Mathf.SmoothStep(0f, 1f, _body != null ? _body.Gait : 0f);
-                want = Vector3.Lerp(Read, Low, carried);
+                want = Vector3.Lerp(Read * Mathf.Clamp(ReadReach, 0.3f, 1f), Low, carried);
                 wantTurn = Quaternion.Slerp(ReadTurn, LowTurn, carried);
                 reading = 1f - carried;
             }
@@ -568,7 +630,7 @@ namespace Breaker.Vehicle
             float eyesOn = up && !outside && Phone.Out ? reading * Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(9f, 27f, off)) : 0f;
             if (_zoom <= 0.001f) _fov = cam.fieldOfView;
             _zoom = Mathf.MoveTowards(_zoom, eyesOn, dt * 3f);
-            if (_zoom > 0.001f) cam.fieldOfView = _fov * Mathf.Lerp(1f, 0.52f, Mathf.SmoothStep(0f, 1f, _zoom));
+            if (_zoom > 0.001f) cam.fieldOfView = _fov * Mathf.Lerp(1f, Mathf.Clamp(ReadZoom, 0.3f, 1f), Mathf.SmoothStep(0f, 1f, _zoom));
             _torch.enabled = Phone.Torch && show;
 
             // A hand that is walking does not hold still: the handset dips twice a stride and sways once, with the body's own step.
@@ -626,12 +688,28 @@ namespace Breaker.Vehicle
             bool blink = Mathf.Repeat(Time.unscaledTime, 0.9f) < 0.55f;
             string time = $"{hh:00}:{mm:00}";
             // Only draw when something on it has changed.
-            string now = $"{time}|{Coverage.Bars}|{Phone.Ringing}|{blink && Phone.Ringing}|{Phone.InCall}|{(Phone.InCall ? Mathf.FloorToInt(Phone.CallSeconds) : 0)}|{Phone.Dialling}|{Phone.Stamp}|{Phone.Out}";
+            string now = $"{time}|{Coverage.Bars}|{Phone.Ringing}|{blink && Phone.Ringing}|{Phone.InCall}|{(Phone.InCall ? Mathf.FloorToInt(Phone.CallSeconds) : 0)}|{Phone.Dialling}|{Phone.Stamp}|{Phone.Out}|{(Phone.Out && Phone.Showing == Phone.Page.Map ? Mathf.FloorToInt(Time.unscaledTime * Mathf.Max(0.5f, Phone.MapRedraw)) : 0)}";
             if (now == _shown) return;
             _shown = now;
             Draw(time, Coverage.Bars, blink);
-            _picture.SetPixels32(_dots);
-            _picture.Apply(false);
+            Enlarge();
+            _picture.SetPixels32(_grain);
+            _picture.Apply(true);
+        }
+
+        /// <summary>The dots, each as a <see cref="Grain"/>-pixel square with a faint gap on two sides, as an LCD shows them.</summary>
+        private void Enlarge()
+        {
+            int wide = Wide * Grain;
+            for (int y = 0; y < High; y++)
+                for (int x = 0; x < Wide; x++)
+                {
+                    Color32 c = _dots[y * Wide + x], gap = Color32.Lerp(c, GapGround, GapLight);
+                    int at = y * Grain * wide + x * Grain;
+                    for (int j = 0; j < Grain; j++)
+                        for (int i = 0; i < Grain; i++)
+                            _grain[at + j * wide + i] = i == Grain - 1 || j == Grain - 1 ? gap : c;
+                }
         }
     }
 }

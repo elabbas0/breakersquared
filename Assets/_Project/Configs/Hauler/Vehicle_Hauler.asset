@@ -28,7 +28,7 @@ MonoBehaviour:
     Differential: 1
     LsdPreload: 0
     LsdBias: 0
-    BrakeTorque: 4000
+    BrakeTorque: 7000
     HandbrakeTorque: 0
   - Name: Middle
     PositionZ: -3.34
@@ -42,7 +42,7 @@ MonoBehaviour:
     Differential: 1
     LsdPreload: 0
     LsdBias: 0
-    BrakeTorque: 4700
+    BrakeTorque: 6400
     HandbrakeTorque: 14000
   - Name: Rear
     PositionZ: -4.66
@@ -56,7 +56,7 @@ MonoBehaviour:
     Differential: 1
     LsdPreload: 0
     LsdBias: 0
-    BrakeTorque: 4700
+    BrakeTorque: 6400
     HandbrakeTorque: 14000
   Engine: {fileID: 11400000, guid: d4f0943038a3b4f40ba48efe43570870, type: 2}
   Transmission: {fileID: 11400000, guid: 554f4d5fcd0d78a47bbaf966949dc0f9, type: 2}

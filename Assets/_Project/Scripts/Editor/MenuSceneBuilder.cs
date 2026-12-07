@@ -165,7 +165,7 @@ namespace Breaker.EditorTools
             ps.scaleMode = PanelScaleMode.ScaleWithScreenSize;
             ps.referenceResolution = new Vector2Int(1920, 1080);
             ps.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
-            ps.match = 0.5f;
+            ps.match = 1f;          // match height (design/quick-specs/ui-overhaul-2026-12-07.md): the HUD keeps its size, a wider window gets more room at the sides
             ps.sortingOrder = 10;
             EditorUtility.SetDirty(ps);
             return ps;
